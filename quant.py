@@ -1349,6 +1349,11 @@ descrizioni_moduli = {
         "del calo attuale rispetto alla storia dell'asset, l'**Ulcer Index**, i **rendimenti medi attesi a 60/90 giorni** dopo un ritracciamento "
         "e la **Leva Massima Prudenziale** per calibrare stop loss e marginazione senza farsi espellere dal rumore di mercato."
     ),
+        "🎯 Confluenza POC & Drawdown": (
+        "**Scopo Operativo:** Incrocia i nodi volumetrici (POC Storico e POC ATH) con il Drawdown medio del paniere "
+        "per isolare i titoli su livelli istituzionali chiave con ritracciamento statisticamente favorevole."
+    ),
+
 
 }
 
@@ -1612,6 +1617,11 @@ if scelta_modulo == "🏠 Home Page":
             "titolo": "📈 Analisi GARCH Volatilità",
             "desc": "Modellazione econometrica GJR-GARCH / EGARCH per individuare Squeeze e picchi di panico prima del trend.",
             "key_btn": "go_garch_home"
+        },
+        {
+            "titolo": "🎯 Confluenza POC & Drawdown",
+            "desc": "Radar combinato: filtra i titoli vicini al POC Storico/ATH e allineati al Drawdown medio del paniere.",
+            "key_btn": "go_conf_home"
         },
     ]
 
