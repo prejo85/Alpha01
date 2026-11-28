@@ -1246,6 +1246,7 @@ opzioni_menu = [
     "🧪 TradingView Pro",
     "📁 Analisi Triple-POC",
     "📉 Studio Drawdown & Futures",
+    "🎯 Confluenza POC & Drawdown",    
     "📈 Analisi GARCH Volatilità",
 ]
 
@@ -3588,3 +3589,176 @@ if scelta_modulo == "📈 Analisi GARCH Volatilità":
                     st.error(f"Errore durante la convergenza del modello GARCH: {ex}")
         else:
             st.warning("Dati storici insufficienti. Prova ad estendere l'orizzonte temporale o verifica il ticker.")
+# ==============================================================================
+# TAB 04: CONFLUENZA POC & DRAWDOWN MEDIO PANIERE
+# ==============================================================================
+if scelta_modulo == "🎯 Confluenza POC & Drawdown":
+
+    st.subheader("🎯 Radar Confluenza: Prossimità POC & Drawdown Medio Paniere")
+    st.caption(
+        "Individua i titoli che si trovano contemporaneamente vicino a un nodo volumetrico chiave "
+        "(POC Storico o POC Dall'ATH) e in una fascia di Drawdown coerente con la media del paniere."
+    )
+
+    # 1. Selezione Paniere e Parametri di Tolleranza
+    c_m1, c_m2, c_m3, c_m4 = st.columns([1.2, 1.3, 1.1, 1.0])
+    with c_m1:
+        conf_macro = st.selectbox("1️⃣ Macro Mercato:", list(GERARCHIA_MERCATI.keys()), key="conf_macro")
+    with c_m2:
+        conf_borse = list(GERARCHIA_MERCATI[conf_macro].keys())
+        conf_borsa = st.selectbox("2️⃣ Borsa / Indice:", conf_borse, key=f"conf_borsa_{conf_macro}")
+    with c_m3:
+        conf_caps = GERARCHIA_MERCATI[conf_macro][conf_borsa]
+        conf_cap = st.selectbox("3️⃣ Capitalizzazione:", conf_caps, key=f"conf_cap_{conf_macro}_{conf_borsa}")
+    with c_m4:
+        conf_per = st.selectbox("4️⃣ Storico Analisi:", ["2y", "5y", "10y", "max"], index=1, key="conf_per")
+
+    s_col1, s_col2, s_col3 = st.columns(3)
+    with s_col1:
+        tolleranza_poc_pct = st.slider(
+            "📏 Distanza massima dal POC (%):",
+            min_value=0.5, max_value=10.0, value=3.0, step=0.5,
+            help="Seleziona titoli con prezzo entro +/- X% dal POC Storico o POC ATH."
+        )
+    with s_col2:
+        tolleranza_dd_pct = st.slider(
+            "📉 Tolleranza rispetto al DD Medio Paniere (±%):",
+            min_value=1.0, max_value=20.0, value=5.0, step=1.0,
+            help="Cerca titoli il cui Drawdown attuale è vicino al Drawdown medio del paniere (o più profondo)."
+        )
+    with s_col3:
+        solo_smart_money = st.checkbox(
+            "💰 Filtra solo con Flussi Positivi (CMF > 0 o RS > EMA20)",
+            value=False
+        )
+
+    tickers_conf_str, fonte_conf = scarica_paniere_universale(conf_macro, conf_borsa, conf_cap)
+    st.caption(f"📌 **{conf_macro} — {conf_borsa}** | {fonte_conf}")
+
+    if st.button("🚀 Avvia Scansione Confluenza POC + Drawdown", type="primary", use_container_width=True):
+        lista_tk = [t.strip().upper() for t in tickers_conf_str.split(",") if t.strip()]
+
+        with st.spinner(f"Calcolo Drawdown e Volume Profile su {len(lista_tk)} titoli..."):
+            # 1. Calcola statistiche Drawdown del paniere
+            df_dd, _ = calcola_stats_drawdown_paniere(lista_tk, periodo_storico=conf_per)
+
+            if df_dd.empty:
+                st.warning("Nessun dato disponibile per il paniere selezionato.")
+                st.stop()
+
+            dd_medio_paniere = float(df_dd["DD Attuale %"].mean())
+            dd_mediano_paniere = float(df_dd["DD Attuale %"].median())
+
+            # 2. Calcola POC Storico e POC ATH per i titoli del paniere
+            risultati_confluenza = []
+            df_batch = yf.download(
+                tickers=df_dd["Ticker"].tolist(),
+                period=conf_per,
+                interval="1d",
+                group_by="ticker",
+                auto_adjust=False,
+                threads=False,
+                progress=False
+            )
+
+            for _, row_dd in df_dd.iterrows():
+                tk = row_dd["Ticker"]
+                try:
+                    df_t = df_batch[tk].dropna(subset=["Close", "High", "Low", "Volume"]) if isinstance(df_batch.columns, pd.MultiIndex) else df_batch.dropna(subset=["Close", "High", "Low", "Volume"])
+                except Exception:
+                    continue
+
+                if len(df_t) < 50:
+                    continue
+
+                p_now = float(row_dd["Prezzo"])
+                dd_att = float(row_dd["DD Attuale %"])
+
+                # POC Storico
+                poc_storico, _, _, _, _ = calc_vp(df_t, div=120)
+                # POC Dall'ATH
+                idx_ath = df_t["High"].astype(float).idxmax()
+                df_ath = df_t.loc[idx_ath:]
+                poc_ath, _, _, _, _ = calc_vp(df_ath if len(df_ath) >= 15 else df_t.tail(15), div=100)
+
+                if poc_storico is None or poc_ath is None:
+                    continue
+
+                dist_poc_storico = ((p_now - poc_storico) / poc_storico) * 100.0
+                dist_poc_ath = ((p_now - poc_ath) / poc_ath) * 100.0
+                diff_da_dd_medio = dd_att - dd_medio_paniere
+
+                # Verifica condizioni di confluenza
+                vicino_poc_storico = abs(dist_poc_storico) <= tolleranza_poc_pct
+                vicino_poc_ath = abs(dist_poc_ath) <= tolleranza_poc_pct
+                in_fascia_dd = abs(diff_da_dd_medio) <= tolleranza_dd_pct or (dd_att <= dd_medio_paniere)
+
+                if (vicino_poc_storico or vicino_poc_ath) and in_fascia_dd:
+                    if solo_smart_money and row_dd["Score Smart Money"] < 40:
+                        continue
+
+                    tipo_poc = []
+                    if vicino_poc_storico:
+                        tipo_poc.append(f"POC Storico ({dist_poc_storico:+.1f}%)")
+                    if vicino_poc_ath:
+                        tipo_poc.append(f"POC ATH ({dist_poc_ath:+.1f}%)")
+
+                    # Score di Confluenza (0-100): premia vicinanza al POC + Smart Money
+                    min_dist_poc = min(abs(dist_poc_storico), abs(dist_poc_ath))
+                    score_prox = max(0.0, (1.0 - (min_dist_poc / tolleranza_poc_pct)) * 60.0)
+                    score_tot = round(score_prox + (float(row_dd["Score Smart Money"]) * 0.4), 1)
+
+                    risultati_confluenza.append({
+                        "Ticker": tk,
+                        "Descrizione": row_dd["Descrizione"],
+                        "Prezzo": p_now,
+                        "Score Confluenza": score_tot,
+                        "Trigger POC": " + ".join(tipo_poc),
+                        "POC Storico": round(poc_storico, 2),
+                        "Dist. POC Storico %": round(dist_poc_storico, 2),
+                        "POC ATH": round(poc_ath, 2),
+                        "Dist. POC ATH %": round(dist_poc_ath, 2),
+                        "DD Attuale %": dd_att,
+                        "Delta vs DD Medio Paniere %": round(diff_da_dd_medio, 2),
+                        "Flusso Capitali": row_dd["Flusso Capitali"],
+                        "Recupero Stimato (gg)": row_dd["Giorni Stimati al Recupero"]
+                    })
+
+            st.session_state["conf_res_df"] = pd.DataFrame(risultati_confluenza)
+            st.session_state["conf_dd_medio"] = dd_medio_paniere
+            st.session_state["conf_dd_mediano"] = dd_mediano_paniere
+
+    # 3. Visualizzazione Risultati e Azioni Rapide
+    if "conf_res_df" in st.session_state:
+        df_c_out = st.session_state["conf_res_df"]
+        dd_m = st.session_state.get("conf_dd_medio", 0.0)
+        dd_med = st.session_state.get("conf_dd_mediano", 0.0)
+
+        k1, k2, k3 = st.columns(3)
+        k1.metric("DD Attuale Medio Paniere", f"{dd_m:.2f}%", f"Mediana: {dd_med:.2f}%")
+        k2.metric("Titoli in Confluenza Trovati", f"{len(df_c_out)}", f"Entro ±{tolleranza_poc_pct}% dal POC")
+        k3.metric("Fascia DD Target", f"{dd_m - tolleranza_dd_pct:.1f}% / {dd_m + tolleranza_dd_pct:.1f}%", "Zona di equilibrio statistico")
+
+        if not df_c_out.empty:
+            df_c_out = df_c_out.sort_values(by="Score Confluenza", ascending=False).reset_index(drop=True)
+            st.caption("💡 Seleziona una riga per aprire immediatamente il grafico su **TradingView Pro**.")
+            ev_conf = st.dataframe(
+                df_c_out,
+                use_container_width=True,
+                hide_index=True,
+                on_select="rerun",
+                selection_mode="single-row",
+                key="tab_confluenza_poc_dd"
+            )
+
+            sel_c = ev_conf.get("selection", {}).get("rows", []) if isinstance(ev_conf, dict) else getattr(ev_conf.selection, "rows", [])
+            if len(sel_c) > 0 and sel_c[0] < len(df_c_out):
+                tk_jump = str(df_c_out.iloc[sel_c[0]]["Ticker"])
+                def _jump_tv_conf(s_tk=tk_jump):
+                    st.session_state["tv_test_tk"] = s_tk
+                    st.session_state["modulo_attivo"] = "🧪 TradingView Pro"
+                    st.session_state["jump_to_modulo"] = "🧪 TradingView Pro"
+
+                st.button(f"🧪 Apri {tk_jump} su TradingView Pro", type="primary", use_container_width=True, on_click=_jump_tv_conf)
+        else:
+            st.info("Nessun titolo soddisfa contemporaneamente i filtri. Prova ad aumentare leggermente la tolleranza % sul POC o sul Drawdown.")
