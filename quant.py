@@ -4082,8 +4082,8 @@ if scelta_modulo == "🚀 Breakout Swing & Higher Low":
 
             # 2. Rilevamento Swing High & Swing Low / Higher Low
             ord_sw = int(bt_swing_order)
-            sh_indices = argrelextrema(high_series.values, np.greater_equal, order=ord_sw)
-            sl_indices = argrelextrema(low_series.values, np.less_equal, order=ord_sw)
+            sh_indices = argrelextrema(high_series.values, np.greater_equal, order=ord_sw)[0]
+            sl_indices = argrelextrema(low_series.values, np.less_equal, order=ord_sw)[0]
 
             sh_clean = [int(idx) for k, idx in enumerate(sh_indices) if k == 0 or (idx - sh_indices[k - 1]) >= ord_sw]
             sl_clean = [int(idx) for k, idx in enumerate(sl_indices) if k == 0 or (idx - sl_indices[k - 1]) >= ord_sw]
