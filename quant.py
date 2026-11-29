@@ -3624,19 +3624,39 @@ if scelta_modulo == "🚀 Breakout Swing & Higher Low":
 
     st.subheader("🚀 Breakout Swing High (Marubozu) & Analisi Flussi Istituzionali (Smart Money)")
 
-    with st.expander("📖 Guida Operativa: Come Confermare il Breakout con Volumi Istituzionali & Volume Profile", expanded=True):
+    with st.expander("📖 Guida Dettagliata Completa: Struttura Swing High, Flussi Volumetrici, Momentum & Gestione Posizione", expanded=True):
         st.markdown("""
-        ### 💰 Perché i Volumi sono la prova definitiva ("Dove sono i soldi")?
-        I pattern grafici e le candele Marubozu possono essere simulati su book sottili, ma **i grandi fondi non possono nascondere i volumi**. Per convalidare un ingresso a mercato, questo modulo incrocia la struttura grafica con **4 filtri volumetrici**:
+        ### 🎯 Obiettivo e Architettura del Modulo
+        Questo laboratorio combina **analisi strutturale del prezzo**, **flussi volumetrici istituzionali ("dove sono i soldi")**, **accelerazione statistica (Z-Score)** e **money management multi-frazione** in un unico flusso decisionale oggettivo:
 
-        1. **📊 Posizione rispetto al Volume Profile (POC & VAH):**
-           * Sul grafico viene tracciato il **POC (linea rossa)** e l'istogramma dei volumi. Un breakout dello Swing High è istituzionale quando avviene **sopra il POC**, trasformando il nodo di massimo scambio in un pavimento protettivo sotto il prezzo.
-        2. **🔥 Esplosione Volumi Relativi (`RVOL ≥ Soglia`):**
-           * La candela Marubozu che rompe la linea tratteggiata gialla deve avere un volume superiore alla media a 20 periodi (es. **`1.5x`** = +50% di scambi rispetto alla norma).
-        3. **💰 Accumulazione Netta (`Chaikin Money Flow - CMF 20 > 0`):**
-           * Misura se i capitali stanno entrando (*accumulo*, `CMF > 0`) o uscendo (*distribuzione*, `CMF < 0`) nelle ultime 20 sedute.
-        4. **🔄 Cambio Momentum (`Z-Score > SMA 9`):**
-           * Conferma che l'accelerazione del prezzo ha girato in positivo.
+        ---
+
+        ### 1️⃣ Struttura del Prezzo: Livelli a Gradini Swing High (Linee Tratteggiate Gialle)
+        * **Rilevamento oggettivo:** L'algoritmo identifica ogni massimo relativo (*Swing High*), ovvero una candela il cui massimo è superiore alle $N$ candele precedenti e alle $N$ candele successive (parametro *Sensibilità Swing High*).
+        * **Proiezione a gradini:** Da ogni Swing High parte una **linea orizzontale tratteggiata gialla** verso destra che rappresenta una resistenza attiva.
+        * **Aggiornamento del gradino:** La linea rimane valida finché il prezzo resta al di sotto; appena una candela supera quel massimo, il gradino si interrompe e viene sostituito dal livello successivo.
+
+        ---
+
+        ### 2️⃣ Analisi dei Volumi Istituzionali ("Dove sono i soldi")
+        Un breakout grafico senza volumi è spesso una trappola di liquidità. Il motore convalida la rottura **solo** se sono soddisfatti contemporaneamente questi criteri volumetrici:
+        * **📊 Volume Profile (POC & Value Area VAH/VAL):** Calcola la distribuzione dei volumi sull'intero periodo. Il **POC (linea rossa)** indica il prezzo con il maggior volume scambiato; l'istogramma arancione evidenzia la **Value Area (70% dei volumi)**. Entrare **sopra il POC** significa avere il principale muro di liquidità istituzionale a protezione sotto il prezzo.
+        * **🔥 RVOL (Relative Volume):** Confronta il volume della candela di rottura con la media mobile a 20 periodi. Un valore $\ge 1.4\text{x}$ (+40% rispetto alla media) certifica l'ingresso deciso dei grandi operatori (evidenziato con **barre dorate** nel pannello volumi).
+        * **💰 Chaikin Money Flow (`CMF 20g`):** Misura se i volumi si concentrano sulle chiusure vicine ai massimi (`CMF > 0`, accumulazione reale) oppure sui minimi (`CMF < 0`, distribuzione).
+        * **📈 OBV (On-Balance Volume):** Verifica che il flusso cumulato dei volumi sia superiore alla sua media esponenziale a 20 periodi (`OBV > EMA 20`).
+
+        ---
+
+        ### 3️⃣ Trigger di Ingresso: Cambio Momentum & Candela Marubozu
+        * **🔄 Cambio Momentum (Z-Score incrocia al rialzo la SMA 9 Arancione):** Nel pannello inferiore viene calcolato lo **Z-Score** dei residui della regressione lineare insieme alla sua **Media Mobile a 9 periodi (linea arancione)**. I **pallini verdi** segnalano il punto in cui lo Z-Score incrocia al rialzo la SMA 9, indicando che l'accelerazione ha girato in positivo.
+        * **🔥 Candela Marubozu di Rottura:** La rottura della linea tratteggiata gialla viene accettata **esclusivamente se la candela che rompe ha chiusura rialzista sopra lo Swing High e un corpo pieno** (rapporto corpo/range $\ge$ soglia Marubozu impostata, es. `75%`), filtrando le false rotture fatte solo con ombre (*wick*).
+
+        ---
+
+        ### 4️⃣ Simulatore Operativo a Due Frazioni (Break-Even & Runner ATH)
+        Quando tutti i filtri sopra sono confermati, il simulatore entra all'apertura della candela successiva (`t+1`) calcolando i pezzi tramite **Rischio Fisso Frazionario** (stop loss posizionato sul minimo dello swing precedente) e divide la posizione in **2 contratti**:
+        * **Frazione A (Target Rapido 1:4 o GEO-POC):** Viene chiusa al raggiungimento del rapporto **Rischio/Rendimento 1:4** oppure al primo **GEO-POC** volumetrico superiore (calcolato sui picchi di accelerazione Z-Score).
+        * **Frazione B (Runner ad Oltranza a Rischio Zero):** Nel momento esatto in cui la Frazione A va a target, lo Stop Loss della Frazione B viene **spostato automaticamente a Break-Even (al prezzo di ingresso)**, lasciando correre il profitto senza rischio fino all'**All-Time High (ATH)**.
         """)
 
     b_col1, b_col2, b_col3 = st.columns(3)
@@ -3686,8 +3706,6 @@ if scelta_modulo == "🚀 Breakout Swing & Higher Low":
         mostra_vp_istogramma = st.checkbox("🏛️ Mostra Istogramma Volume Profile sul Grafico", value=True, key="bt_chk_vp_hist")
 
     comun_fee = 1.99
-    bt_modello_size = "Rischio Fisso Frazionario"
-    bt_quota_leva = 1.0
     st.markdown("---")
     # ==========================================================================
     # TAB 04: BREAKOUT SWING HIGH & FLUSSI VOLUMETRICI (PARTE 2/4 - MOTORE)
@@ -3751,7 +3769,7 @@ if scelta_modulo == "🚀 Breakout Swing & Higher Low":
 
             # 3. Rilevamento SWING HIGH + Rottura con Candela Marubozu + Conferma Volumi
             ord_sw = int(bt_swing_order)
-            sh_indices = argrelextrema(high_series.values, np.greater_equal, order=ord_sw)
+            sh_indices = argrelextrema(high_series.values, np.greater_equal, order=ord_sw)[0]
             sh_clean = [int(idx) for k, idx in enumerate(sh_indices) if k == 0 or (int(idx) - int(sh_indices[k - 1])) >= ord_sw]
 
             segmenti_swing_high = []
