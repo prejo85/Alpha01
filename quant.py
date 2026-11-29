@@ -3957,34 +3957,31 @@ if scelta_modulo == "🎯 Confluenza POC & Drawdown":
                 st.plotly_chart(fig_conf, use_container_width=True, key=f"chart_conf_{tk_focus_c}", config={"scrollZoom": True})
         else:
             st.info("📭 Nessun titolo del paniere rientra contemporaneamente nei parametri scelti. Prova ad aumentare la tolleranza % sul POC o sul Drawdown.")
+
 # ==============================================================================
-# TAB 04: BREAKOUT SWING HIGH & HIGHER LOW (PARTE 1/4 - GUIDA & CONTROLLI)
+# TAB 04: BREAKOUT SWING HIGH (PARTE 1/4 - GUIDA & CONTROLLI)
 # ==============================================================================
 if scelta_modulo == "🚀 Breakout Swing & Higher Low":
 
-    st.subheader("🚀 Breakout Swing High & Higher Low — Struttura a Gradini & Backtest")
+    st.subheader("🚀 Breakout Swing High — Struttura a Gradini & Backtest")
 
-    with st.expander("📖 Guida Dettagliata all'Utilizzo: Livelli Swing a Gradini, Higher Low & Gestione Multi-Frazione", expanded=True):
+    with st.expander("📖 Guida Dettagliata all'Utilizzo: Livelli Swing High a Gradini & Gestione Multi-Frazione", expanded=True):
         st.markdown("""
-        ### 🎯 Cosa fa questo modulo e come legge la struttura del prezzo?
-        A differenza dei trendline diagonali soggettive, questo motore individua oggettivamente tutti i punti di svolta (*Swing Points*) del mercato e traccia **livelli orizzontali a gradini** che si estendono verso destra finché il prezzo non li rompe:
+        ### 🎯 Cosa fa questo modulo e come legge gli Swing High?
+        Questo motore individua oggettivamente tutti i massimi relativi (*Swing High*) del mercato e traccia **livelli orizzontali a gradini** che si estendono verso destra finché il prezzo non li rompe al rialzo:
 
         1. **🟡 Livelli a Gradini Swing High (Linee Tratteggiate Gialle):**
            * Ogni volta che il prezzo segna un massimo relativo (confermato da $N$ candele più basse a destra e a sinistra), viene tracciata una **resistenza orizzontale gialla**.
            * Finché il prezzo resta sotto, il gradino rimane attivo; quando una candela rompe al rialzo quel livello, il gradino si chiude con un **triangolo verde (`▲`)** e si aggiorna sul massimo successivo.
-        2. **🔵 Livelli a Gradini Swing Low & Higher Low (Linee Tratteggiate Azzurre):**
-           * Durante le fasi di discesa e ritracciamento, l'algoritmo traccia i minimi relativi.
-           * Quando un nuovo minimo è **più alto del minimo precedente (*Higher Low*)**, la linea azzurra si illumina con spessore maggiore: è il primo segnale strutturale che i venditori hanno perso il controllo e che si sta formando una base rialzista.
 
         ---
 
         ### ⚙️ Come si usa (Configurazione Parametri)
         1. **Ticker & Orizzonte Storico:** Inserisci qualsiasi titolo, ETF, indice o crypto (es. `XLV`, `NVDA`, `AAPL`, `FTSEMIB.MI`, `BTC-USD`).
-        2. **Sensibilità Swing (`Candele dx/sx`):**
+        2. **Sensibilità Swing High (`Candele dx/sx`):**
            * **`3 - 5` (Default):** Cattura gli swing di breve-medio periodo (ideale per trading multiday/swing).
-           * **`8 - 15`:** Isola solo i grandi massimi e minimi strutturali di lungo periodo.
-        3. **Filtra solo Higher Low:** Se attivato, nasconde i minimi decrescenti (*Lower Low*) e mostra **esclusivamente i minimi crescenti** che segnalano la fine di una discesa.
-        4. **Position Sizing:** Scegli tra **Rischio Fisso Frazionario** (calcola i pezzi esatti in base alla distanza dallo Swing Low di stop), **Percentuale Fissa** o **Leva Costante**.
+           * **`8 - 15`:** Isola solo i grandi massimi strutturali di lungo periodo.
+        3. **Position Sizing:** Scegli tra **Rischio Fisso Frazionario** (calcola i pezzi esatti in base alla distanza dal minimo di swing), **Percentuale Fissa** o **Leva Costante**.
 
         ---
 
@@ -4005,11 +4002,11 @@ if scelta_modulo == "🚀 Breakout Swing & Higher Low":
         bt_tf_attivo = {"Giornaliero (Daily)": "1d", "Settimanale (Weekly)": "1wk", "Mensile (Monthly)": "1mo"}[bt_tf_label]
 
     with b_col2:
-        st.markdown("#### 📐 2. Parametri Swing & Z-Score")
+        st.markdown("#### 📐 2. Parametri Swing High & Z-Score")
         bt_swing_order = st.slider(
-            "Sensibilità Swing High / Low (Candele dx/sx):",
+            "Sensibilità Swing High (Candele dx/sx):",
             min_value=2, max_value=15, value=5, step=1,
-            help="Candele a destra e sinistra necessarie per confermare uno Swing High o Swing Low.",
+            help="Candele a destra e sinistra necessarie per confermare uno Swing High.",
             key="bt_swing_ord_sl"
         )
         finestra_regressione = st.slider("Finestra Regressione Z-Score:", min_value=20, max_value=100, value=50, step=5, key="bt_win_sl")
@@ -4030,20 +4027,12 @@ if scelta_modulo == "🚀 Breakout Swing & Higher Low":
         )
         geo_rischio_pct = st.slider("Rischio per Trade (%):", min_value=0.2, max_value=5.0, value=1.0, step=0.1, key="bt_risk_pct_sel")
 
-    chk_sw1, chk_sw2, chk_sw3 = st.columns(3)
-    with chk_sw1:
-        mostra_step_high = st.checkbox("🟡 Mostra Livelli a Gradini Swing High", value=True, key="bt_chk_sh")
-    with chk_sw2:
-        mostra_step_low = st.checkbox("🔵 Mostra Livelli a Gradini Swing Low / Higher Low", value=True, key="bt_chk_sl")
-    with chk_sw3:
-        solo_higher_low = st.checkbox("📈 Filtra solo Higher Low (Minimi Crescenti) nelle discese", value=False, key="bt_chk_hl_only")
-
     st.markdown("---")
     # ==========================================================================
-    # TAB 04: BREAKOUT SWING HIGH & HIGHER LOW (PARTE 2/4 - MOTORE MATEMATICO)
+    # TAB 04: BREAKOUT SWING HIGH (PARTE 2/4 - MOTORE MATEMATICO SWING HIGH)
     # ==========================================================================
-    if st.button("🚀 Avvia Backtest & Traccia Livelli Swing", type="primary", use_container_width=True, key="bt_btn_start"):
-        with st.spinner(f"Elaborazione livelli a gradini (Swing High & Higher Low) e backtest per {bt_ticker}..."):
+    if st.button("🚀 Avvia Backtest & Traccia Swing High", type="primary", use_container_width=True, key="bt_btn_start"):
+        with st.spinner(f"Elaborazione livelli a gradini Swing High e backtest per {bt_ticker}..."):
             df_bt = yf.download(tickers=bt_ticker, period=mappa_periodi[bt_periodo], interval=bt_tf_attivo, auto_adjust=False, multi_level_index=False, progress=False)
 
         if df_bt is not None and len(df_bt) > max(finestra_regressione, bt_swing_order * 3):
@@ -4080,13 +4069,10 @@ if scelta_modulo == "🚀 Breakout Swing & Higher Low":
             std_residui_series = np.sqrt(np.clip(var_residui, 0.00001, None))
             df_bt["Z_Score"] = ((close_series - prezzi_teorici_series) / std_residui_series).fillna(0)
 
-            # 2. Rilevamento Swing High & Swing Low / Higher Low
+            # 2. Rilevamento Esclusivo degli SWING HIGH
             ord_sw = int(bt_swing_order)
             sh_indices = argrelextrema(high_series.values, np.greater_equal, order=ord_sw)[0]
-            sl_indices = argrelextrema(low_series.values, np.less_equal, order=ord_sw)[0]
-
-            sh_clean = [int(idx) for k, idx in enumerate(sh_indices) if k == 0 or (idx - sh_indices[k - 1]) >= ord_sw]
-            sl_clean = [int(idx) for k, idx in enumerate(sl_indices) if k == 0 or (idx - sl_indices[k - 1]) >= ord_sw]
+            sh_clean = [int(idx) for k, idx in enumerate(sh_indices) if k == 0 or (int(idx) - int(sh_indices[k - 1])) >= ord_sw]
 
             segmenti_swing_high = []
             segnali_breakout_long = {}
@@ -4121,35 +4107,6 @@ if scelta_modulo == "🚀 Breakout Swing & Higher Low":
                     "rotto": rotto_up, "dt_brk": dt_brk_up
                 })
 
-            segmenti_swing_low = []
-            prev_low_val = None
-
-            for idx_sl in sl_clean:
-                val_sl = float(low_series.iloc[idx_sl])
-                is_higher_low = (prev_low_val is not None) and (val_sl > prev_low_val)
-                prev_low_val = val_sl
-
-                if solo_higher_low and not is_higher_low:
-                    continue
-
-                dt_start_sl = df_bt.index[idx_sl]
-                dt_end_sl = df_bt.index[-1]
-                rotto_down = False
-                dt_brk_down = None
-
-                for j in range(idx_sl + 1, n_punti):
-                    if float(low_series.iloc[j]) < val_sl:
-                        dt_end_sl = df_bt.index[j]
-                        if float(close_series.iloc[j]) < val_sl:
-                            rotto_down = True
-                            dt_brk_down = df_bt.index[j]
-                        break
-
-                segmenti_swing_low.append({
-                    "x0": dt_start_sl, "x1": dt_end_sl, "y": val_sl,
-                    "is_hl": is_higher_low, "rotto": rotto_down, "dt_brk": dt_brk_down
-                })
-
             # 3. Calcolo GEO-POC sui picchi di accelerazione Z-Score
             df_bt["Accelerazione_Geometrica"] = np.where(df_bt["Z_Score"] >= soglia_zscore, 1, 0)
             linee_poc_momentum = []
@@ -4164,7 +4121,7 @@ if scelta_modulo == "🚀 Breakout Swing & Higher Low":
                         ultimo_idx_inn = i
                 stato_prec = st_att
             # ==================================================================
-            # TAB 04: BREAKOUT SWING HIGH & HIGHER LOW (PARTE 3/4 - BACKTEST)
+            # TAB 04: BREAKOUT SWING HIGH (PARTE 3/4 - MOTORE BACKTEST)
             # ==================================================================
             capitale = float(capitale_iniziale)
             in_posizione = False
@@ -4206,7 +4163,7 @@ if scelta_modulo == "🚀 Breakout Swing & Higher Low":
                             trade_history.append({
                                 "Data Ingresso": trade_corrente["data"], "Data Uscita": data_corrente.strftime("%d/%m/%Y"),
                                 "Tipo": "LONG COMPLETO", "Prezzo Ingresso": round(trade_corrente["prezzo_ingresso"], 2),
-                                "Stop Loss": round(trade_corrente["sl_a"], 2), "Esito": "STOP LOSS SWING LOW",
+                                "Stop Loss": round(trade_corrente["sl_a"], 2), "Esito": "STOP LOSS BASE PATTERN",
                                 "PnL ($)": round(pnl_totale, 2), "Capitale ($)": round(capitale, 2)
                             })
                             in_posizione = False
@@ -4255,11 +4212,11 @@ if scelta_modulo == "🚀 Breakout Swing & Higher Low":
                             }
                             in_posizione = True
             # ==================================================================
-            # TAB 04: BREAKOUT SWING HIGH & HIGHER LOW (PARTE 4/4 - GRAFICO & KPI)
+            # TAB 04: BREAKOUT SWING HIGH (PARTE 4/4 - GRAFICO & LEDGER)
             # ==================================================================
             hc_b1, hc_b2 = st.columns([2.6, 1.2])
             with hc_b1:
-                st.markdown(f"##### 📊 Mappa Strutturale a Gradini: Swing High (Giallo) & Higher Low (Azzurro) — **{bt_ticker}**")
+                st.markdown(f"##### 📊 Mappa Strutturale a Gradini: Tutti gli Swing High (Giallo) — **{bt_ticker}**")
             with hc_b2:
                 def _apri_bt_in_tv(sim_bt=bt_ticker):
                     st.session_state["tv_test_tk"] = sim_bt
@@ -4279,58 +4236,33 @@ if scelta_modulo == "🚀 Breakout Swing & Higher Low":
                 low=low_series, close=close_series, name=bt_ticker
             ), row=1, col=1)
 
-            if mostra_step_high:
-                for idx_s, seg_h in enumerate(segmenti_swing_high):
+            for idx_s, seg_h in enumerate(segmenti_swing_high):
+                fig_bt.add_trace(grp.Scatter(
+                    x=[seg_h["x0"], seg_h["x1"]],
+                    y=[seg_h["y"], seg_h["y"]],
+                    mode="lines",
+                    line=dict(color="#f59e0b", width=1.6, dash="dot"),
+                    name="Swing High (Resistenza a Gradini)",
+                    showlegend=(idx_s == 0),
+                    hovertemplate=f"Swing High: <b>{seg_h['y']:.2f} $</b><extra></extra>"
+                ), row=1, col=1)
+
+                if seg_h["rotto"] and seg_h["dt_brk"] is not None:
                     fig_bt.add_trace(grp.Scatter(
-                        x=[seg_h["x0"], seg_h["x1"]],
-                        y=[seg_h["y"], seg_h["y"]],
-                        mode="lines",
-                        line=dict(color="#f59e0b", width=1.6, dash="dot"),
-                        name="Swing High (Resistenza a Gradini)",
-                        showlegend=(idx_s == 0),
-                        hovertemplate=f"Swing High: <b>{seg_h['y']:.2f} $</b><extra></extra>"
+                        x=[seg_h["dt_brk"]],
+                        y=[seg_h["y"]],
+                        mode="markers",
+                        marker=dict(color="#22c55e", size=8, symbol="triangle-up"),
+                        name="Breakout Swing High",
+                        showlegend=False
                     ), row=1, col=1)
-
-                    if seg_h["rotto"] and seg_h["dt_brk"] is not None:
-                        fig_bt.add_trace(grp.Scatter(
-                            x=[seg_h["dt_brk"]],
-                            y=[seg_h["y"]],
-                            mode="markers",
-                            marker=dict(color="#22c55e", size=8, symbol="triangle-up"),
-                            showlegend=False
-                        ), row=1, col=1)
-
-            if mostra_step_low:
-                for idx_l, seg_l in enumerate(segmenti_swing_low):
-                    col_low = "#38bdf8" if seg_l["is_hl"] else "rgba(56, 189, 248, 0.55)"
-                    w_low = 1.9 if seg_l["is_hl"] else 1.3
-                    lbl_low = "Higher Low (Minimo Crescente)" if seg_l["is_hl"] else "Swing Low (Supporto)"
-
-                    fig_bt.add_trace(grp.Scatter(
-                        x=[seg_l["x0"], seg_l["x1"]],
-                        y=[seg_l["y"], seg_l["y"]],
-                        mode="lines",
-                        line=dict(color=col_low, width=w_low, dash="dot"),
-                        name="Swing Low / Higher Low (Supporto a Gradini)",
-                        showlegend=(idx_l == 0),
-                        hovertemplate=f"{lbl_low}: <b>{seg_l['y']:.2f} $</b><extra></extra>"
-                    ), row=1, col=1)
-
-                    if seg_l["rotto"] and seg_l["dt_brk"] is not None:
-                        fig_bt.add_trace(grp.Scatter(
-                            x=[seg_l["dt_brk"]],
-                            y=[seg_l["y"]],
-                            mode="markers",
-                            marker=dict(color="#ef4444", size=8, symbol="triangle-down"),
-                            showlegend=False
-                        ), row=1, col=1)
 
             fig_bt.add_trace(grp.Scatter(
                 x=df_bt.index, y=df_bt["Z_Score"], mode="lines",
                 name="Z-Score Momentum", line=dict(color="#a855f7", width=1.5)
             ), row=2, col=1)
 
-            data_inizio_str = df_bt.index.strftime("%Y-%m-%d")
+            data_inizio_str = df_bt.index[0].strftime("%Y-%m-%d")
             data_fine_str = df_bt.index[-1].strftime("%Y-%m-%d")
 
             fig_bt.add_shape(type="line", x0=data_inizio_str, x1=data_fine_str, y0=soglia_zscore, y1=soglia_zscore,
@@ -4358,20 +4290,11 @@ if scelta_modulo == "🚀 Breakout Swing & Higher Low":
             st.plotly_chart(fig_bt, use_container_width=True, key="bt_strat_chart_combined", config={"scrollZoom": True})
 
             resistenze_attive = sorted([s["y"] for s in segmenti_swing_high if not s["rotto"]])
-            supporti_attivi = sorted([s["y"] for s in segmenti_swing_low if not s["rotto"]], reverse=True)
-
-            st.markdown("##### 🎯 Livelli Strutturali Attivi (Non Ancora Violati)")
-            lv_c1, lv_c2 = st.columns(2)
-            with lv_c1:
-                if resistenze_attive:
-                    st.info(f"🟡 **Resistenze Swing High Aperte sopra il prezzo:** `{', '.join([f'{v:.2f}$' for v in resistenze_attive[:5]])}`")
-                else:
-                    st.success("🟡 **Nessuna resistenza Swing High aperta:** Asset sui massimi assoluti del periodo!")
-            with lv_c2:
-                if supporti_attivi:
-                    st.info(f"🔵 **Supporti Swing Low / Higher Low Aperti sotto il prezzo:** `{', '.join([f'{v:.2f}$' for v in supporti_attivi[:5]])}`")
-                else:
-                    st.warning("🔵 **Nessun supporto Swing Low aperto** nel periodo selezionato.")
+            st.markdown("##### 🎯 Livelli Swing High Attivi (Non Ancora Violati)")
+            if resistenze_attive:
+                st.info(f"🟡 **Resistenze Swing High Aperte sopra il prezzo:** `{', '.join([f'{v:.2f}$' for v in resistenze_attive[:6]])}`")
+            else:
+                st.success("🟡 **Nessuna resistenza Swing High aperta:** Asset sui massimi assoluti del periodo!")
 
             st.subheader("📊 Performance Ledger: Risultati Economici della Strategia")
             if trade_history:
@@ -4392,4 +4315,4 @@ if scelta_modulo == "🚀 Breakout Swing & Higher Low":
             else:
                 st.warning("⚠️ Nessun trade concluso registrato nello storico selezionato con i parametri correnti.")
         else:
-            st.error("❌ Dati storici insufficienti per elaborare gli swing su questo orizzonte temporale.")
+            st.error("❌ Dati storici insufficienti per elaborare gli Swing High su questo orizzonte temporale.")
