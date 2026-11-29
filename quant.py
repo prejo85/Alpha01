@@ -1247,7 +1247,7 @@ opzioni_menu = [
     "📁 Analisi Triple-POC",
     "📉 Studio Drawdown & Futures",
     "🎯 Confluenza POC & Drawdown",
-    "🚀 Breakout Swing & Higher Low",    
+    "🚀 Breakout Swing & Higher Low",
     "📈 Analisi GARCH Volatilità",
 ]
 
@@ -1604,7 +1604,7 @@ if scelta_modulo == "🏠 Home Page":
 
     st.markdown("---")
 
-    # 5. HUB MODULI & FUTURI STUDI
+    # 5. HUB MODULI & FUTURI STUDI (6 MODULI SU 2 RIGHE DA 3 COLONNE)
     st.markdown("##### 🧩 5. Accesso Rapido agli Studi Quantitativi (Hub Moduli)")
     moduli_cards = [
         {
@@ -1623,6 +1623,11 @@ if scelta_modulo == "🏠 Home Page":
             "key_btn": "go_dd_home"
         },
         {
+            "titolo": "🎯 Confluenza POC & Drawdown",
+            "desc": "Radar combinato: isola i titoli vicini al POC Storico/ATH e allineati al Drawdown medio del paniere.",
+            "key_btn": "go_conf_home"
+        },
+        {
             "titolo": "🚀 Breakout Swing & Higher Low",
             "desc": "Livelli a gradini su tutti gli Swing High (gialli) e Higher Low (azzurri) con backtest multi-frazione e Break-Even.",
             "key_btn": "go_brk_home"
@@ -1634,21 +1639,24 @@ if scelta_modulo == "🏠 Home Page":
         },
     ]
 
-    c_mod = st.columns(5)
-    for idx_md, md in enumerate(moduli_cards):
-        with c_mod[idx_md]:
-            st.markdown(f"""
-            <div style='background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 12px; padding: 14px; min-height: 165px; margin-bottom: 10px;'>
-                <div style='font-size: 14.5px; font-weight: 700; color: #38bdf8; margin-bottom: 6px;'>{md['titolo']}</div>
-                <div style='font-size: 12px; color: #cbd5e1; line-height: 1.45;'>{md['desc']}</div>
-            </div>
-            """, unsafe_allow_html=True)
+    for riga_start in range(0, len(moduli_cards), 3):
+        riga_cards = moduli_cards[riga_start:riga_start + 3]
+        c_mod = st.columns(3)
+        for idx_md, md in enumerate(riga_cards):
+            with c_mod[idx_md]:
+                st.markdown(f"""
+                <div style='background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 12px; padding: 14px; min-height: 140px; margin-bottom: 10px;'>
+                    <div style='font-size: 15px; font-weight: 700; color: #38bdf8; margin-bottom: 6px;'>{md['titolo']}</div>
+                    <div style='font-size: 12.5px; color: #cbd5e1; line-height: 1.45;'>{md['desc']}</div>
+                </div>
+                """, unsafe_allow_html=True)
 
-            def _jump_mod(dest_mod=md["titolo"]):
-                st.session_state["menu_navigazione_moduli"] = dest_mod
-                st.session_state["jump_to_modulo"] = dest_mod
+                def _jump_mod(dest_mod=md["titolo"]):
+                    st.session_state["menu_navigazione_moduli"] = dest_mod
+                    st.session_state["jump_to_modulo"] = dest_mod
 
-            st.button(f"Apri {md['titolo'].split(' ', 1)}", use_container_width=True, key=md["key_btn"], on_click=_jump_mod)
+                st.button(f"Apri {md['titolo'].split(' ', 1)[1]}", use_container_width=True, key=md["key_btn"], on_click=_jump_mod)
+        st.markdown("<div style='height: 8px;'></div>", unsafe_allow_html=True)
 
 # ==========================================
 # --- TAB 1: TRE POC SCANNER (PARTE 1/6) ---
