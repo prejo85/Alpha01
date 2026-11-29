@@ -3959,35 +3959,30 @@ if scelta_modulo == "🎯 Confluenza POC & Drawdown":
             st.info("📭 Nessun titolo del paniere rientra contemporaneamente nei parametri scelti. Prova ad aumentare la tolleranza % sul POC o sul Drawdown.")
 
 # ==============================================================================
-# TAB 04: BREAKOUT SWING HIGH (PARTE 1/4 - GUIDA & CONTROLLI)
+# TAB 04: BREAKOUT SWING HIGH & MARUBOZU (PARTE 1/4 - GUIDA & CONTROLLI)
 # ==============================================================================
 if scelta_modulo == "🚀 Breakout Swing & Higher Low":
 
-    st.subheader("🚀 Breakout Swing High — Struttura a Gradini & Backtest")
+    st.subheader("🚀 Breakout Swing High (Marubozu) & Cambio Momentum Z-Score")
 
-    with st.expander("📖 Guida Dettagliata all'Utilizzo: Livelli Swing High a Gradini & Gestione Multi-Frazione", expanded=True):
+    with st.expander("📖 Guida Dettagliata all'Utilizzo: Swing High a Gradini, Candela Marubozu & Cambio Momentum", expanded=True):
         st.markdown("""
-        ### 🎯 Cosa fa questo modulo e come legge gli Swing High?
-        Questo motore individua oggettivamente tutti i massimi relativi (*Swing High*) del mercato e traccia **livelli orizzontali a gradini** che si estendono verso destra finché il prezzo non li rompe al rialzo:
+        ### 🎯 Logica Operativa: Come Individuare il Cambio di Momentum Reale
+        Per evitare i falsi breakout e cogliere l'inizio di un nuovo movimento direzionale, questo modulo combina **3 filtri oggettivi**:
 
-        1. **🟡 Livelli a Gradini Swing High (Linee Tratteggiate Gialle):**
-           * Ogni volta che il prezzo segna un massimo relativo (confermato da $N$ candele più basse a destra e a sinistra), viene tracciata una **resistenza orizzontale gialla**.
-           * Finché il prezzo resta sotto, il gradino rimane attivo; quando una candela rompe al rialzo quel livello, il gradino si chiude con un **triangolo verde (`▲`)** e si aggiorna sul massimo successivo.
-
-        ---
-
-        ### ⚙️ Come si usa (Configurazione Parametri)
-        1. **Ticker & Orizzonte Storico:** Inserisci qualsiasi titolo, ETF, indice o crypto (es. `XLV`, `NVDA`, `AAPL`, `FTSEMIB.MI`, `BTC-USD`).
-        2. **Sensibilità Swing High (`Candele dx/sx`):**
-           * **`3 - 5` (Default):** Cattura gli swing di breve-medio periodo (ideale per trading multiday/swing).
-           * **`8 - 15`:** Isola solo i grandi massimi strutturali di lungo periodo.
-        3. **Position Sizing:** Scegli tra **Rischio Fisso Frazionario** (calcola i pezzi esatti in base alla distanza dal minimo di swing), **Percentuale Fissa** o **Leva Costante**.
+        1. **🔄 Fase 1 — Cambio di Momentum (Z-Score incrocia al rialzo la SMA 9 Arancione):**
+           * Nel pannello inferiore, quando la curva dello **Z-Score** risale e **incrocia al rialzo la sua Media Mobile a 9 periodi (linea arancione)**, il motore segna un **pallino verde (`🟢`)**: indica che la spinta ribassista si è esaurita e l'accelerazione sta girando in positivo.
+        2. **🟡 Fase 2 — Livelli a Gradini Swing High (Linee Tratteggiate Gialle):**
+           * Ogni massimo relativo (*Swing High*) viene proiettato orizzontalmente verso destra con una **linea tratteggiata gialla** finché il prezzo non lo supera.
+        3. **🔥 Fase 3 — Trigger di Ingresso: Rottura con Candela Marubozu:**
+           * La rottura della linea tratteggiata gialla viene convalidata **esclusivamente se la candela di breakout è una Marubozu rialzista** (candela con corpo ampio rispetto al range totale `High - Low`, pochissime ombre e chiusura decisa sopra lo Swing High).
+           * Sul grafico principale i breakout validati da una Marubozu sono evidenziati con un **triangolo verde (`▲`)** e l'etichetta **`🔥M`**.
 
         ---
 
-        ### 🛡️ Come funziona il Simulatore a Due Frazioni (Break-Even & Runner ATH)
-        Quando una candela impulsiva rompe in chiusura uno **Swing High giallo**, il simulatore entra all'apertura successiva dividendo la taglia in **2 contratti**:
-        * **Frazione A (Target Rapido):** Viene chiusa al raggiungimento del rapporto **1:4** oppure al primo **GEO-POC** volumetrico superiore.
+        ### 🛡️ Gestione Operativa a Due Frazioni (Break-Even & Runner ATH)
+        All'apertura della candela successiva alla Marubozu di rottura, il simulatore entra a mercato dividendo la taglia in **2 contratti**:
+        * **Frazione A (Target Rapido):** Viene liquidata al raggiungimento del rapporto **1:4** oppure al primo **GEO-POC** volumetrico superiore.
         * **Frazione B (Runner ad Oltranza):** Appena la Frazione A va a target, lo Stop Loss della Frazione B viene **spostato automaticamente a Break-Even (prezzo di ingresso)**, lasciando correre il profitto a rischio zero fino all'**All-Time High (ATH)**.
         """)
 
@@ -4002,12 +3997,18 @@ if scelta_modulo == "🚀 Breakout Swing & Higher Low":
         bt_tf_attivo = {"Giornaliero (Daily)": "1d", "Settimanale (Weekly)": "1wk", "Mensile (Monthly)": "1mo"}[bt_tf_label]
 
     with b_col2:
-        st.markdown("#### 📐 2. Parametri Swing High & Z-Score")
+        st.markdown("#### 📐 2. Parametri Swing, Marubozu & Momentum")
         bt_swing_order = st.slider(
             "Sensibilità Swing High (Candele dx/sx):",
             min_value=2, max_value=15, value=5, step=1,
             help="Candele a destra e sinistra necessarie per confermare uno Swing High.",
             key="bt_swing_ord_sl"
+        )
+        bt_marubozu_pct = st.slider(
+            "🔥 Corpo Minimo Candela Marubozu (%):",
+            min_value=60, max_value=95, value=75, step=5,
+            help="Percentuale minima del corpo rispetto all'intera candela (High-Low) richiesta per validare la rottura dello Swing High.",
+            key="bt_maru_pct_sl"
         )
         finestra_regressione = st.slider("Finestra Regressione Z-Score:", min_value=20, max_value=100, value=50, step=5, key="bt_win_sl")
         soglia_zscore = st.slider("Soglia Z-Score Impulso:", min_value=1.0, max_value=3.5, value=1.5, step=0.1, key="bt_z_sl")
@@ -4027,12 +4028,22 @@ if scelta_modulo == "🚀 Breakout Swing & Higher Low":
         )
         geo_rischio_pct = st.slider("Rischio per Trade (%):", min_value=0.2, max_value=5.0, value=1.0, step=0.1, key="bt_risk_pct_sel")
 
+    chk_m1, chk_m2 = st.columns(2)
+    with chk_m1:
+        richiedi_mom_cross = st.checkbox(
+            "🔄 Richiedi anche Z-Score sopra SMA 9 (Cambio Momentum attivo) alla rottura",
+            value=True,
+            key="bt_chk_mom_cross"
+        )
+    with chk_m2:
+        st.caption("💡 La rottura della linea tratteggiata gialla è valida **solo** se confermata da una candela **Marubozu**.")
+
     st.markdown("---")
     # ==========================================================================
-    # TAB 04: BREAKOUT SWING HIGH (PARTE 2/4 - MOTORE MATEMATICO SWING HIGH)
+    # TAB 04: BREAKOUT SWING HIGH & MARUBOZU (PARTE 2/4 - MOTORE MATEMATICO)
     # ==========================================================================
-    if st.button("🚀 Avvia Backtest & Traccia Swing High", type="primary", use_container_width=True, key="bt_btn_start"):
-        with st.spinner(f"Elaborazione livelli a gradini Swing High e backtest per {bt_ticker}..."):
+    if st.button("🚀 Avvia Backtest & Traccia Swing High (Marubozu)", type="primary", use_container_width=True, key="bt_btn_start"):
+        with st.spinner(f"Analisi Swing High, filtro candele Marubozu e cambio momentum per {bt_ticker}..."):
             df_bt = yf.download(tickers=bt_ticker, period=mappa_periodi[bt_periodo], interval=bt_tf_attivo, auto_adjust=False, multi_level_index=False, progress=False)
 
         if df_bt is not None and len(df_bt) > max(finestra_regressione, bt_swing_order * 3):
@@ -4045,7 +4056,7 @@ if scelta_modulo == "🚀 Breakout Swing & Higher Low":
 
             df_bt["Rolling_ATH"] = high_series.cummax()
 
-            # 1. Calcolo Z-Score dei Residui
+            # 1. Calcolo Z-Score dei Residui & SMA 9 (Cambio di Momentum)
             n = finestra_regressione
             x = np.arange(n)
             sum_x, sum_x2 = x.sum(), (x**2).sum()
@@ -4067,9 +4078,13 @@ if scelta_modulo == "🚀 Breakout Swing & Higher Low":
 
             var_residui = var_y - (2 * m_series * cov_xy) + (m_series**2 * var_x)
             std_residui_series = np.sqrt(np.clip(var_residui, 0.00001, None))
-            df_bt["Z_Score"] = ((close_series - prezzi_teorici_series) / std_residui_series).fillna(0)
+            df_bt["Z_Score"] = ((close_series - prezzi_teorici_series) / std_residui_series).fillna(0.0)
+            df_bt["Z_Score_MA9"] = df_bt["Z_Score"].rolling(9).mean().fillna(0.0)
 
-            # 2. Rilevamento Esclusivo degli SWING HIGH
+            # Segnale di Cambio Momentum: Z-Score incrocia al rialzo la SMA 9
+            df_bt["Momentum_Cross_Up"] = (df_bt["Z_Score"] > df_bt["Z_Score_MA9"]) & (df_bt["Z_Score"].shift(1) <= df_bt["Z_Score_MA9"].shift(1))
+
+            # 2. Rilevamento Esclusivo degli SWING HIGH + Rottura con Candela Marubozu
             ord_sw = int(bt_swing_order)
             sh_indices = argrelextrema(high_series.values, np.greater_equal, order=ord_sw)[0]
             sh_clean = [int(idx) for k, idx in enumerate(sh_indices) if k == 0 or (int(idx) - int(sh_indices[k - 1])) >= ord_sw]
@@ -4077,34 +4092,49 @@ if scelta_modulo == "🚀 Breakout Swing & Higher Low":
             segmenti_swing_high = []
             segnali_breakout_long = {}
             range_totale = high_series - low_series
+            soglia_maru_dec = float(bt_marubozu_pct) / 100.0
 
             for idx_sh in sh_clean:
                 val_sh = float(high_series.iloc[idx_sh])
                 dt_start_sh = df_bt.index[idx_sh]
                 dt_end_sh = df_bt.index[-1]
-                rotto_up = False
+                rotto_marubozu = False
                 dt_brk_up = None
+                pct_corpo_brk = 0.0
 
                 for j in range(idx_sh + 1, n_punti):
                     if float(high_series.iloc[j]) > val_sh:
                         dt_end_sh = df_bt.index[j]
-                        if float(close_series.iloc[j]) > val_sh:
-                            rotto_up = True
+                        c_open = float(open_series.iloc[j])
+                        c_close = float(close_series.iloc[j])
+                        rng_c = float(range_totale.iloc[j])
+                        body_c = c_close - c_open
+                        pct_c = (body_c / rng_c) if rng_c > 0 else 0.0
+
+                        # Condizione obbligatoria: chiusura sopra la linea tratteggiata + Candela Marubozu rialzista
+                        is_maru_bull = (c_close > val_sh) and (body_c > 0) and (pct_c >= soglia_maru_dec)
+                        mom_ok = bool(df_bt["Z_Score"].iloc[j] > df_bt["Z_Score_MA9"].iloc[j]) if richiedi_mom_cross else True
+
+                        if is_maru_bull and mom_ok:
+                            rotto_marubozu = True
                             dt_brk_up = df_bt.index[j]
-                            rng_c = float(range_totale.iloc[j])
-                            body_c = float(close_series.iloc[j] - open_series.iloc[j])
-                            if rng_c > 0 and body_c > 0 and (body_c / rng_c) >= 0.55:
-                                finestra_sl = low_series.iloc[max(0, idx_sh):j + 1]
-                                segnali_breakout_long[j] = {
-                                    "tipo": "LONG",
-                                    "livello": val_sh,
-                                    "stop_loss_base": float(finestra_sl.min())
-                                }
+                            pct_corpo_brk = round(pct_c * 100.0, 1)
+                            finestra_sl = low_series.iloc[max(0, idx_sh):j + 1]
+                            segnali_breakout_long[j] = {
+                                "tipo": "LONG",
+                                "livello": val_sh,
+                                "pct_maru": pct_corpo_brk,
+                                "stop_loss_base": float(finestra_sl.min())
+                            }
                         break
 
                 segmenti_swing_high.append({
-                    "x0": dt_start_sh, "x1": dt_end_sh, "y": val_sh,
-                    "rotto": rotto_up, "dt_brk": dt_brk_up
+                    "x0": dt_start_sh,
+                    "x1": dt_end_sh,
+                    "y": val_sh,
+                    "rotto": rotto_marubozu,
+                    "dt_brk": dt_brk_up,
+                    "pct_maru": pct_corpo_brk
                 })
 
             # 3. Calcolo GEO-POC sui picchi di accelerazione Z-Score
@@ -4121,7 +4151,7 @@ if scelta_modulo == "🚀 Breakout Swing & Higher Low":
                         ultimo_idx_inn = i
                 stato_prec = st_att
             # ==================================================================
-            # TAB 04: BREAKOUT SWING HIGH (PARTE 3/4 - MOTORE BACKTEST)
+            # TAB 04: BREAKOUT SWING HIGH & MARUBOZU (PARTE 3/4 - BACKTEST)
             # ==================================================================
             capitale = float(capitale_iniziale)
             in_posizione = False
@@ -4152,7 +4182,8 @@ if scelta_modulo == "🚀 Breakout Swing & Higher Low":
 
                             trade_history.append({
                                 "Data Ingresso": trade_corrente["data"], "Data Uscita": data_corrente.strftime("%d/%m/%Y"),
-                                "Tipo": "PARZIALE LONG (A)", "Prezzo Ingresso": round(trade_corrente["prezzo_ingresso"], 2),
+                                "Tipo": "PARZIALE LONG (A)", "Marubozu %": f"{trade_corrente['pct_maru']}%",
+                                "Prezzo Ingresso": round(trade_corrente["prezzo_ingresso"], 2),
                                 "Stop Loss": round(trade_corrente["sl_a"], 2), "Esito": "TP PARZIALE 1:4 / POC",
                                 "PnL ($)": round(pnl_a, 2), "Capitale ($)": round(capitale, 2)
                             })
@@ -4162,7 +4193,8 @@ if scelta_modulo == "🚀 Breakout Swing & Higher Low":
                             capitale += pnl_totale
                             trade_history.append({
                                 "Data Ingresso": trade_corrente["data"], "Data Uscita": data_corrente.strftime("%d/%m/%Y"),
-                                "Tipo": "LONG COMPLETO", "Prezzo Ingresso": round(trade_corrente["prezzo_ingresso"], 2),
+                                "Tipo": "LONG COMPLETO", "Marubozu %": f"{trade_corrente['pct_maru']}%",
+                                "Prezzo Ingresso": round(trade_corrente["prezzo_ingresso"], 2),
                                 "Stop Loss": round(trade_corrente["sl_a"], 2), "Esito": "STOP LOSS BASE PATTERN",
                                 "PnL ($)": round(pnl_totale, 2), "Capitale ($)": round(capitale, 2)
                             })
@@ -4174,7 +4206,8 @@ if scelta_modulo == "🚀 Breakout Swing & Higher Low":
                             capitale += pnl_b
                             trade_history.append({
                                 "Data Ingresso": trade_corrente["data"], "Data Uscita": data_corrente.strftime("%d/%m/%Y"),
-                                "Tipo": "RUNNER LONG (B)", "Prezzo Ingresso": round(trade_corrente["prezzo_ingresso"], 2),
+                                "Tipo": "RUNNER LONG (B)", "Marubozu %": f"{trade_corrente['pct_maru']}%",
+                                "Prezzo Ingresso": round(trade_corrente["prezzo_ingresso"], 2),
                                 "Stop Loss": round(trade_corrente["sl_b"], 2), "Esito": "TARGET ATH COMPLETATO",
                                 "PnL ($)": round(pnl_b, 2), "Capitale ($)": round(capitale, 2)
                             })
@@ -4184,7 +4217,8 @@ if scelta_modulo == "🚀 Breakout Swing & Higher Low":
                             capitale += pnl_b
                             trade_history.append({
                                 "Data Ingresso": trade_corrente["data"], "Data Uscita": data_corrente.strftime("%d/%m/%Y"),
-                                "Tipo": "RUNNER LONG (B)", "Prezzo Ingresso": round(trade_corrente["prezzo_ingresso"], 2),
+                                "Tipo": "RUNNER LONG (B)", "Marubozu %": f"{trade_corrente['pct_maru']}%",
+                                "Prezzo Ingresso": round(trade_corrente["prezzo_ingresso"], 2),
                                 "Stop Loss": round(trade_corrente["sl_b"], 2), "Esito": "CHIUSURA BREAK-EVEN",
                                 "PnL ($)": round(pnl_b, 2), "Capitale ($)": round(capitale, 2)
                             })
@@ -4206,17 +4240,18 @@ if scelta_modulo == "🚀 Breakout Swing & Higher Low":
                         if taglia_totale > 0:
                             trade_corrente = {
                                 "data": data_corrente.strftime("%d/%m/%Y"), "prezzo_ingresso": prezzo_apertura,
+                                "pct_maru": dati_brk["pct_maru"],
                                 "sl_a": dati_brk["stop_loss_base"], "sl_b": dati_brk["stop_loss_base"],
                                 "tp_parziale": prezzo_apertura + (4.0 * distanza_stop),
                                 "taglia_frazione": taglia_totale / 2.0, "frazione_a_chiusa": False
                             }
                             in_posizione = True
             # ==================================================================
-            # TAB 04: BREAKOUT SWING HIGH (PARTE 4/4 - GRAFICO & LEDGER)
+            # TAB 04: BREAKOUT SWING HIGH & MARUBOZU (PARTE 4/4 - GRAFICO & KPI)
             # ==================================================================
             hc_b1, hc_b2 = st.columns([2.6, 1.2])
             with hc_b1:
-                st.markdown(f"##### 📊 Mappa Strutturale a Gradini: Tutti gli Swing High (Giallo) — **{bt_ticker}**")
+                st.markdown(f"##### 📊 Mappa Swing High (Giallo), Breakout Marubozu (🔥M) & Cambio Momentum — **{bt_ticker}**")
             with hc_b2:
                 def _apri_bt_in_tv(sim_bt=bt_ticker):
                     st.session_state["tv_test_tk"] = sim_bt
@@ -4228,39 +4263,67 @@ if scelta_modulo == "🚀 Breakout Swing & Higher Low":
                 rows=2, cols=1,
                 shared_xaxes=True,
                 vertical_spacing=0.07,
-                row_heights=[0.72, 0.28]
+                row_heights=[0.72, 0.28],
+                subplot_titles=(
+                    f"{bt_ticker} — Candele, Livelli Swing High a Gradini & Breakout Marubozu (≥ {bt_marubozu_pct}% corpo)",
+                    "🔄 Cambio Momentum: Z-Score (Azzurro) vs SMA 9 (Arancione) — Pallini Verdi = Incrocio Rialzista"
+                )
             )
 
+            # 1. Candele Prezzo
             fig_bt.add_trace(grp.Candlestick(
                 x=df_bt.index, open=open_series, high=high_series,
                 low=low_series, close=close_series, name=bt_ticker
             ), row=1, col=1)
 
+            # 2. Livelli Swing High a Gradini & Marcatori Breakout Marubozu
+            maru_x, maru_y, maru_txt = [], [], []
             for idx_s, seg_h in enumerate(segmenti_swing_high):
                 fig_bt.add_trace(grp.Scatter(
                     x=[seg_h["x0"], seg_h["x1"]],
                     y=[seg_h["y"], seg_h["y"]],
                     mode="lines",
                     line=dict(color="#f59e0b", width=1.6, dash="dot"),
-                    name="Swing High (Resistenza a Gradini)",
+                    name="Swing High (Gradino)",
                     showlegend=(idx_s == 0),
                     hovertemplate=f"Swing High: <b>{seg_h['y']:.2f} $</b><extra></extra>"
                 ), row=1, col=1)
 
                 if seg_h["rotto"] and seg_h["dt_brk"] is not None:
-                    fig_bt.add_trace(grp.Scatter(
-                        x=[seg_h["dt_brk"]],
-                        y=[seg_h["y"]],
-                        mode="markers",
-                        marker=dict(color="#22c55e", size=8, symbol="triangle-up"),
-                        name="Breakout Swing High",
-                        showlegend=False
-                    ), row=1, col=1)
+                    maru_x.append(seg_h["dt_brk"])
+                    maru_y.append(seg_h["y"])
+                    maru_txt.append(f"🔥M {seg_h['pct_maru']}%")
 
+            if maru_x:
+                fig_bt.add_trace(grp.Scatter(
+                    x=maru_x,
+                    y=maru_y,
+                    mode="markers+text",
+                    marker=dict(color="#22c55e", size=11, symbol="triangle-up", line=dict(color="white", width=1)),
+                    text=maru_txt,
+                    textposition="top center",
+                    textfont=dict(color="#22c55e", size=9, weight="bold"),
+                    name="Breakout Marubozu Valido"
+                ), row=1, col=1)
+
+            # 3. Pannello Inferiore: Z-Score + SMA 9 Arancione + Incroci Cambio Momentum
             fig_bt.add_trace(grp.Scatter(
                 x=df_bt.index, y=df_bt["Z_Score"], mode="lines",
-                name="Z-Score Momentum", line=dict(color="#a855f7", width=1.5)
+                name="Z-Score", line=dict(color="#38bdf8", width=1.6)
             ), row=2, col=1)
+
+            fig_bt.add_trace(grp.Scatter(
+                x=df_bt.index, y=df_bt["Z_Score_MA9"], mode="lines",
+                name="SMA 9 (Signal Momentum)", line=dict(color="#f59e0b", width=1.6)
+            ), row=2, col=1)
+
+            df_cross_up = df_bt[df_bt["Momentum_Cross_Up"]]
+            if not df_cross_up.empty:
+                fig_bt.add_trace(grp.Scatter(
+                    x=df_cross_up.index, y=df_cross_up["Z_Score"], mode="markers",
+                    marker=dict(color="#22c55e", size=7, symbol="circle"),
+                    name="Cambio Momentum (Z > SMA 9)"
+                ), row=2, col=1)
 
             data_inizio_str = df_bt.index[0].strftime("%Y-%m-%d")
             data_fine_str = df_bt.index[-1].strftime("%Y-%m-%d")
@@ -4276,27 +4339,36 @@ if scelta_modulo == "🚀 Breakout Swing & Higher Low":
 
             fig_bt.update_layout(
                 template="plotly_dark",
-                height=720,
-                margin=dict(l=20, r=20, t=15, b=15),
+                height=730,
+                margin=dict(l=20, r=20, t=30, b=15),
                 dragmode="pan",
                 showlegend=True,
                 legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1)
             )
             fig_bt.update_yaxes(title_text=f"Prezzo {bt_ticker} ($)", fixedrange=False, row=1, col=1)
-            fig_bt.update_yaxes(title_text="Deviazioni Std (Z)", range=[-5.5, 5.5], fixedrange=False, row=2, col=1)
+            fig_bt.update_yaxes(title_text="Z-Score & SMA 9", range=[-5.5, 5.5], fixedrange=False, row=2, col=1)
             fig_bt.update_xaxes(rangeslider_visible=False, fixedrange=False, row=1, col=1)
             fig_bt.update_xaxes(rangeslider_visible=False, fixedrange=False, row=2, col=1)
 
             st.plotly_chart(fig_bt, use_container_width=True, key="bt_strat_chart_combined", config={"scrollZoom": True})
 
+            # 4. Stato Momentum Live & Livelli Swing High Attivi
+            z_last = float(df_bt["Z_Score"].iloc[-1])
+            ma9_last = float(df_bt["Z_Score_MA9"].iloc[-1])
+            stato_mom_live = "🟢 RIALZISTA (Z-Score sopra SMA 9)" if z_last > ma9_last else "🔴 DEBOLE / RIBASSISTA (Z-Score sotto SMA 9)"
             resistenze_attive = sorted([s["y"] for s in segmenti_swing_high if not s["rotto"]])
-            st.markdown("##### 🎯 Livelli Swing High Attivi (Non Ancora Violati)")
-            if resistenze_attive:
-                st.info(f"🟡 **Resistenze Swing High Aperte sopra il prezzo:** `{', '.join([f'{v:.2f}$' for v in resistenze_attive[:6]])}`")
-            else:
-                st.success("🟡 **Nessuna resistenza Swing High aperta:** Asset sui massimi assoluti del periodo!")
 
-            st.subheader("📊 Performance Ledger: Risultati Economici della Strategia")
+            lv_c1, lv_c2 = st.columns(2)
+            with lv_c1:
+                st.info(f"🔄 **Stato Cambio Momentum Oggi:** {stato_mom_live} (`Z: {z_last:+.2f}` | `SMA9: {ma9_last:+.2f}`)")
+            with lv_c2:
+                if resistenze_attive:
+                    st.info(f"🟡 **Prossimi Swing High da Rompere con Marubozu:** `{', '.join([f'{v:.2f}$' for v in resistenze_attive[:5]])}`")
+                else:
+                    st.success("🟡 **Nessun livello Swing High sopra il prezzo:** Asset sui massimi assoluti del periodo!")
+
+            # 5. Performance Ledger Backtest
+            st.subheader("📊 Performance Ledger: Risultati Economici Breakout Marubozu")
             if trade_history:
                 df_trades = pd.DataFrame(trade_history)
                 operazioni_vincenti = df_trades[df_trades["PnL ($)"] > 0]
@@ -4313,6 +4385,6 @@ if scelta_modulo == "🚀 Breakout Swing & Higher Low":
 
                 st.dataframe(df_trades, use_container_width=True, hide_index=True)
             else:
-                st.warning("⚠️ Nessun trade concluso registrato nello storico selezionato con i parametri correnti.")
+                st.warning("⚠️ Nessun breakout con candela Marubozu registrato nello storico selezionato. Prova ad abbassare leggermente la % corpo Marubozu o la sensibilità Swing.")
         else:
             st.error("❌ Dati storici insufficienti per elaborare gli Swing High su questo orizzonte temporale.")
