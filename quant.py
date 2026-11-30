@@ -4258,11 +4258,11 @@ if scelta_modulo == "🚀 Breakout Swing & Higher Low":
             st.error("❌ Dati storici insufficienti per elaborare l'analisi su questo orizzonte temporale.")
 
 # ==============================================================================
-# TAB 05: CONFLUENZA POC & DRAWDOWN
+# TAB 05: CONFLUENZA POC STORICO (±2%) + CONFRONTO DRAWDOWN INDICE & ALERT
 # ==============================================================================
 if scelta_modulo == "🎯 Confluenza POC & Drawdown":
 
-    st.subheader("🎯 Radar di Confluenza: Supporti Volumetrici (POC) + Drawdown Statistico")
+    st.subheader("🎯 Radar POC Storico (±2%), Drawdown vs Indice & Alert Automatici")
 
     c_col1, c_col2, c_col3 = st.columns(3)
     with c_col1:
@@ -4274,41 +4274,154 @@ if scelta_modulo == "🎯 Confluenza POC & Drawdown":
         conf_caps = GERARCHIA_MERCATI[conf_macro][conf_borsa]
         conf_cap = st.selectbox("3️⃣ Capitalizzazione:", conf_caps, key=f"conf_cap_{conf_macro}_{conf_borsa}")
 
-    f_c1, f_c2 = st.columns(2)
+    # Mappa automatica dell'indice di riferimento in base al macro mercato
+    if "Italia" in conf_macro:
+        ticker_indice_rif = "FTSEMIB.MI"
+    elif "Europa" in conf_macro:
+        ticker_indice_rif = "^STOXX50E"
+    elif "Crypto" in conf_macro:
+        ticker_indice_rif = "BTC-USD"
+    else:
+        ticker_indice_rif = "^GSPC"
+
+    f_c1, f_c2, f_c3 = st.columns([1.2, 1.2, 1.1])
     with f_c1:
-        max_dist_poc = st.slider("📏 Distanza massima dal POC Storico o ATH (%):", 1.0, 15.0, 5.0, 0.5, key="conf_dist_poc")
+        tolleranza_poc = st.slider("📏 Area tolleranza POC Storico (±%):", 0.5, 5.0, 2.0, 0.5, key="conf_dist_poc")
     with f_c2:
-        min_dd_conf = st.slider("📉 Drawdown minimo richiesto dall'ATH (%):", 0, 80, 15, 5, key="conf_min_dd")
+        solo_dd_oltre_indice = st.checkbox("📉 Solo titoli con DD ATH ≥ DD Medio Indice", value=False, key="chk_dd_oltre_idx")
+    with f_c3:
+        auto_alert_telegram = st.checkbox("📲 Salva Alert & Invia Telegram", value=True, key="chk_auto_alert_poc")
 
     conf_tickers_str, conf_fonte = scarica_paniere_universale(conf_macro, conf_borsa, conf_cap)
-    st.caption(f"📌 **{conf_macro} — {conf_borsa}** | {conf_fonte}")
+    st.caption(f"📌 **{conf_macro} — {conf_borsa}** | Benchmark: `{ticker_indice_rif}` | {conf_fonte}")
 
-    if st.button("🎯 Avvia Scansione Confluenza POC + Drawdown", type="primary", use_container_width=True):
+    if st.button("🎯 Scansiona POC Storico (±2%) & Confronta DD Indice", type="primary", use_container_width=True):
         lista_conf = [t.strip().upper() for t in conf_tickers_str.split(",") if t.strip()]
-        with st.spinner(f"Incrocio Volume Profile (POC) e Statistiche Drawdown su {len(lista_conf)} asset..."):
-            df_poc_c = scansiona_poc_paniere(lista_conf, timeframe="1d", giorni_recenti=90)
-            df_dd_c, _ = calcola_stats_drawdown_paniere(lista_conf, periodo_storico="5y")
+        with st.spinner(f"Calcolo POC Storico e Drawdown Medio dell'indice {ticker_indice_rif}..."):
+            # 1. Calcolo Drawdown Storico dell'Indice di Riferimento
+            dd_medio_indice = 0.0
+            dd_attuale_indice = 0.0
+            try:
+                df_idx = yf.download(tickers=ticker_indice_rif, period="max", interval="1d", auto_adjust=False, multi_level_index=False, progress=False)
+                if df_idx is not None and not df_idx.empty:
+                    df_idx.columns = [str(c).strip() for c in df_idx.columns]
+                    c_idx = df_idx["Close"].astype(float).dropna()
+                    peak_idx = c_idx.cummax()
+                    dd_series_idx = ((c_idx - peak_idx) / peak_idx) * 100.0
+                    dd_medio_indice = round(float(dd_series_idx.mean()), 2)
+                    dd_attuale_indice = round(float(dd_series_idx.iloc[-1]), 2)
+            except Exception:
+                pass
 
-            if not df_poc_c.empty and not df_dd_c.empty:
-                df_merge = pd.merge(
-                    df_poc_c,
-                    df_dd_c[["Ticker", "Descrizione", "Score Smart Money", "CMF (20g)", "Severità Storica (Pct)", "Giorni Stimati al Recupero"]],
-                    on="Ticker",
-                    how="inner"
-                )
-                cond_vicino_poc = (df_merge["Dist. Storico %"].abs() <= max_dist_poc) | (df_merge["Dist. ATH %"].abs() <= max_dist_poc)
-                cond_dd = df_merge["DD ATH %"] <= -float(min_dd_conf)
-                df_confluenza = df_merge[cond_vicino_poc & cond_dd].sort_values(by="Score Smart Money", ascending=False).reset_index(drop=True)
-                st.session_state["df_confluenza_cache"] = df_confluenza
+            st.session_state["conf_idx_stats"] = {
+                "ticker": ticker_indice_rif,
+                "dd_medio": dd_medio_indice,
+                "dd_attuale": dd_attuale_indice
+            }
+
+            # 2. Scansione POC Storico sulle azioni del paniere
+            df_poc_c = scansiona_poc_paniere(lista_conf, timeframe="1d", giorni_recenti=90)
+
+            if not df_poc_c.empty:
+                df_poc_c["Indice Rif."] = ticker_indice_rif
+                df_poc_c["DD Medio Indice %"] = dd_medio_indice
+                # Differenza tra DD attuale dell'azione dall'ATH e DD Medio dell'indice
+                df_poc_c["Diff vs DD Medio Indice %"] = (df_poc_c["DD ATH %"] - dd_medio_indice).round(2)
+
+                # Filtra titoli in area +- tolleranza_poc rispetto al POC Storico
+                cond_area = df_poc_c["Dist. Storico %"].abs() <= float(tolleranza_poc)
+                if solo_dd_oltre_indice:
+                    cond_dd_idx = df_poc_c["DD ATH %"] <= dd_medio_indice
+                    df_in_area = df_poc_c[cond_area & cond_dd_idx].copy()
+                else:
+                    df_in_area = df_poc_c[cond_area].copy()
+
+                df_in_area["_abs_d"] = df_in_area["Dist. Storico %"].abs()
+                df_in_area = df_in_area.sort_values(by="_abs_d", ascending=True).drop(columns=["_abs_d"]).reset_index(drop=True)
+                st.session_state["df_confluenza_cache"] = df_in_area
+
+                # 3. Attivazione automatica Alert JSON + Telegram
+                if not df_in_area.empty and auto_alert_telegram:
+                    FILE_GEO = "alerts_geometrici_v2.json"
+                    try:
+                        with open(FILE_GEO, "r") as f_r:
+                            db_alerts = json.load(f_r)
+                        if not isinstance(db_alerts, dict):
+                            db_alerts = {}
+                    except Exception:
+                        db_alerts = {}
+
+                    oggi_str = pd.Timestamp.now().strftime("%Y-%m-%d")
+                    nuovi_alert = 0
+                    righe_tg = []
+
+                    for _, row_a in df_in_area.iterrows():
+                        tk_a = str(row_a["Ticker"])
+                        poc_val = float(row_a["POC Storico"])
+                        prz_val = float(row_a["Prezzo"])
+                        dist_val = float(row_a["Dist. Storico %"])
+                        dd_az_val = float(row_a["DD ATH %"])
+                        diff_idx_val = float(row_a["Diff vs DD Medio Indice %"])
+
+                        k_id = f"{tk_a}_1d_poc_storico_{oggi_str}"
+                        if k_id not in db_alerts:
+                            db_alerts[k_id] = {
+                                "Ticker": tk_a,
+                                "Timeframe_Label": "Giornaliero (1D)",
+                                "Timeframe": "1d",
+                                "Tipo_Geometria": "horizontal",
+                                "x0": oggi_str,
+                                "x1": oggi_str,
+                                "y0": poc_val,
+                                "y1": poc_val,
+                                "Regola": f"Test POC Storico {poc_val} (±{tolleranza_poc}%) | DD ATH: {dd_az_val:.1f}%",
+                                "Soglia_Corpo_Pct": 0.0,
+                                "Stato": "ATTIVO"
+                            }
+                            nuovi_alert += 1
+                            righe_tg.append(
+                                f"• <b>{tk_a}</b>: Prz <code>{prz_val}</code> | POC <code>{poc_val}</code> ({dist_val:+.2f}%) | "
+                                f"DD ATH: <code>{dd_az_val:.1f}%</code> (vs Indice: <code>{diff_idx_val:+.1f}%</code>)"
+                            )
+
+                    if nuovi_alert > 0:
+                        with open(FILE_GEO, "w") as f_w:
+                            json.dump(db_alerts, f_w, indent=4)
+
+                        msg_tg = (
+                            f"🎯 <b>ALERT CONFLUENZA POC STORICO (±{tolleranza_poc}%)</b>\n"
+                            f"Indice: {ticker_indice_rif} (DD Medio: {dd_medio_indice:.2f}% | Attuale: {dd_attuale_indice:.2f}%)\n\n"
+                            + "\n".join(righe_tg)
+                        )
+                        invia_messaggio_telegram_sbloccato(T_ID, msg_tg)
+                        st.toast(f"🔔 {nuovi_alert} nuovi alert salvati e inviati su Telegram!", icon="✅")
             else:
                 st.session_state["df_confluenza_cache"] = pd.DataFrame()
 
-    if "df_confluenza_cache" in st.session_state:
-        df_res_conf = st.session_state["df_confluenza_cache"]
+    if "conf_idx_stats" in st.session_state:
+        idx_st = st.session_state["conf_idx_stats"]
+        df_res_conf = st.session_state.get("df_confluenza_cache", pd.DataFrame())
+
+        k1, k2, k3 = st.columns(3)
+        with k1:
+            st.metric(f"📉 DD Medio Storico ({idx_st['ticker']})", f"{idx_st['dd_medio']:.2f}%", "Media storica dai massimi")
+        with k2:
+            st.metric(f"📍 DD Attuale Indice ({idx_st['ticker']})", f"{idx_st['dd_attuale']:.2f}%", f"{idx_st['dd_attuale'] - idx_st['dd_medio']:+.2f}% rispetto alla media")
+        with k3:
+            if not df_res_conf.empty:
+                dd_med_titoli = float(df_res_conf["DD ATH %"].mean())
+                st.metric("🎯 DD ATH Medio Titoli in Area POC", f"{dd_med_titoli:.2f}%", f"{dd_med_titoli - idx_st['dd_medio']:+.2f}% vs DD Medio Indice")
+            else:
+                st.metric("🎯 Titoli in Area POC", "0", "Nessun titolo nel range")
+
         if not df_res_conf.empty:
-            st.success(f"✅ Trovati **{len(df_res_conf)} asset** in confluenza tra supporto POC e fascia di Drawdown!")
+            st.success(f"✅ Trovati **{len(df_res_conf)} titoli** in area ±{tolleranza_poc}% dal POC Storico!")
+            cols_mostra = [
+                "Ticker", "Prezzo", "POC Storico", "Dist. Storico %",
+                "DD ATH %", "DD Medio Indice %", "Diff vs DD Medio Indice %", "Regime 3-POC"
+            ]
             ev_conf = st.dataframe(
-                df_res_conf,
+                df_res_conf[cols_mostra],
                 use_container_width=True,
                 hide_index=True,
                 on_select="rerun",
@@ -4324,6 +4437,4 @@ if scelta_modulo == "🎯 Confluenza POC & Drawdown":
                     st.session_state["jump_to_modulo"] = "🧪 TradingView Pro"
                 st.button(f"🧪 Apri {tk_conf_sel} su TradingView Pro", type="primary", use_container_width=True, on_click=_apri_conf_tv)
         else:
-            st.warning("⚠️ Nessun asset rientra nei parametri selezionati. Prova ad ampliare la distanza dal POC o a ridurre il Drawdown minimo.")
-
-
+            st.warning(f"⚠️ Nessun titolo del paniere si trova attualmente entro ±{tolleranza_poc}% dal proprio POC Storico con i filtri selezionati.")
