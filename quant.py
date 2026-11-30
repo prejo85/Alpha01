@@ -4258,11 +4258,29 @@ if scelta_modulo == "🚀 Breakout Swing & Higher Low":
             st.error("❌ Dati storici insufficienti per elaborare l'analisi su questo orizzonte temporale.")
 
 # ==============================================================================
-# TAB 05: CONFLUENZA POC STORICO (±2%) + CONFRONTO DRAWDOWN INDICE & ALERT
+# TAB 05: CONFLUENZA POC STORICO (±2%), DRAWDOWN INDICE & SCHEDA TITOLO (PARTE 1/4)
 # ==============================================================================
 if scelta_modulo == "🎯 Confluenza POC & Drawdown":
 
     st.subheader("🎯 Radar POC Storico (±2%), Drawdown vs Indice & Alert Automatici")
+
+    with st.expander("📖 Studio Metodologico & Dettagli Operativi del Modulo", expanded=False):
+        st.markdown("""
+        ### 🎯 Razionale Quantitativo della Strategia
+        Questo modulo individua **punti di svolta istituzionali ad alta probabilità** incrociando due pilastri statistici:
+        1. **Nodo Volumetrico Primario (POC Storico ±2%):** Il *Point of Control* calcolato sull'intero storico rappresenta il livello di prezzo dove i grandi operatori hanno scambiato il maggior numero di contratti. Quando un titolo ritraccia fino a rientrare nella fascia **±2%** attorno al proprio POC Storico, incontra una forte area di liquidità ed equilibrio.
+        2. **Confronto con il Drawdown Medio dell'Indice:** Misurare il calo dall'All-Time High (`DD ATH %`) ha valore solo se rapportato alla volatilità fisiologica del mercato di appartenenza.
+           * Se l'azione ha un `DD ATH %` **più profondo del Drawdown Medio dell'Indice** (`Diff vs DD Medio Indice % < 0`) e contemporaneamente appoggia sul **POC Storico**, significa che lo sconto statistico è già maturato su un supporto volumetrico chiave.
+
+        ---
+
+        ### ⚙️ Regole Operative & Gestione del Rischio
+        * **Attivazione Alert Automatici:** Ogni titolo rilevato nella fascia ±2% arma automaticamente un alert orizzontale sul livello esatto del POC Storico (salvato nel registro cloud e notificato su **Telegram**).
+        * **Parametri di Innesco (scheda titolo sottostante):**
+          * **Area Entry:** Fascia ±2% attorno al POC Storico (preferibilmente su candela di tenuta o rigetto dei minimi).
+          * **Stop Loss Dinamico:** `1.5 × ATR (14)` sotto il prezzo attuale (o sotto la Value Area Low).
+          * **Take Profit Target:** Rapporto Rischio/Rendimento **1:2** (`3.0 × ATR (14)`) oppure ri-test dei massimi precedenti.
+        """)
 
     c_col1, c_col2, c_col3 = st.columns(3)
     with c_col1:
@@ -4274,7 +4292,6 @@ if scelta_modulo == "🎯 Confluenza POC & Drawdown":
         conf_caps = GERARCHIA_MERCATI[conf_macro][conf_borsa]
         conf_cap = st.selectbox("3️⃣ Capitalizzazione:", conf_caps, key=f"conf_cap_{conf_macro}_{conf_borsa}")
 
-    # Mappa automatica dell'indice di riferimento in base al macro mercato
     if "Italia" in conf_macro:
         ticker_indice_rif = "FTSEMIB.MI"
     elif "Europa" in conf_macro:
@@ -4294,11 +4311,12 @@ if scelta_modulo == "🎯 Confluenza POC & Drawdown":
 
     conf_tickers_str, conf_fonte = scarica_paniere_universale(conf_macro, conf_borsa, conf_cap)
     st.caption(f"📌 **{conf_macro} — {conf_borsa}** | Benchmark: `{ticker_indice_rif}` | {conf_fonte}")
-
+    # ==========================================================================
+    # TAB 05: SCANSIONE, ALERT TELEGRAM & KPI BENCHMARK (PARTE 2/4)
+    # ==========================================================================
     if st.button("🎯 Scansiona POC Storico (±2%) & Confronta DD Indice", type="primary", use_container_width=True):
         lista_conf = [t.strip().upper() for t in conf_tickers_str.split(",") if t.strip()]
         with st.spinner(f"Calcolo POC Storico e Drawdown Medio dell'indice {ticker_indice_rif}..."):
-            # 1. Calcolo Drawdown Storico dell'Indice di Riferimento
             dd_medio_indice = 0.0
             dd_attuale_indice = 0.0
             try:
@@ -4319,16 +4337,13 @@ if scelta_modulo == "🎯 Confluenza POC & Drawdown":
                 "dd_attuale": dd_attuale_indice
             }
 
-            # 2. Scansione POC Storico sulle azioni del paniere
             df_poc_c = scansiona_poc_paniere(lista_conf, timeframe="1d", giorni_recenti=90)
 
             if not df_poc_c.empty:
                 df_poc_c["Indice Rif."] = ticker_indice_rif
                 df_poc_c["DD Medio Indice %"] = dd_medio_indice
-                # Differenza tra DD attuale dell'azione dall'ATH e DD Medio dell'indice
                 df_poc_c["Diff vs DD Medio Indice %"] = (df_poc_c["DD ATH %"] - dd_medio_indice).round(2)
 
-                # Filtra titoli in area +- tolleranza_poc rispetto al POC Storico
                 cond_area = df_poc_c["Dist. Storico %"].abs() <= float(tolleranza_poc)
                 if solo_dd_oltre_indice:
                     cond_dd_idx = df_poc_c["DD ATH %"] <= dd_medio_indice
@@ -4340,7 +4355,6 @@ if scelta_modulo == "🎯 Confluenza POC & Drawdown":
                 df_in_area = df_in_area.sort_values(by="_abs_d", ascending=True).drop(columns=["_abs_d"]).reset_index(drop=True)
                 st.session_state["df_confluenza_cache"] = df_in_area
 
-                # 3. Attivazione automatica Alert JSON + Telegram
                 if not df_in_area.empty and auto_alert_telegram:
                     FILE_GEO = "alerts_geometrici_v2.json"
                     try:
@@ -4413,9 +4427,11 @@ if scelta_modulo == "🎯 Confluenza POC & Drawdown":
                 st.metric("🎯 DD ATH Medio Titoli in Area POC", f"{dd_med_titoli:.2f}%", f"{dd_med_titoli - idx_st['dd_medio']:+.2f}% vs DD Medio Indice")
             else:
                 st.metric("🎯 Titoli in Area POC", "0", "Nessun titolo nel range")
-
+        # ======================================================================
+        # TAB 05: TABELLA INTERATTIVA & METRICHE PRINCIPALI TITOLO (PARTE 3/4)
+        # ======================================================================
         if not df_res_conf.empty:
-            st.success(f"✅ Trovati **{len(df_res_conf)} titoli** in area ±{tolleranza_poc}% dal POC Storico!")
+            st.success(f"✅ Trovati **{len(df_res_conf)} titoli** in area ±{tolleranza_poc}% dal POC Storico! Clicca su una riga per aprire la scheda grafica dettagliata.")
             cols_mostra = [
                 "Ticker", "Prezzo", "POC Storico", "Dist. Storico %",
                 "DD ATH %", "DD Medio Indice %", "Diff vs DD Medio Indice %", "Regime 3-POC"
@@ -4429,12 +4445,165 @@ if scelta_modulo == "🎯 Confluenza POC & Drawdown":
                 key="tab_confluenza_interattiva"
             )
             sel_c = ev_conf.get("selection", {}).get("rows", []) if isinstance(ev_conf, dict) else getattr(ev_conf.selection, "rows", [])
-            if len(sel_c) > 0 and sel_c[0] < len(df_res_conf):
-                tk_conf_sel = str(df_res_conf.iloc[sel_c[0]]["Ticker"])
+            idx_sel_c = sel_c[0] if (len(sel_c) > 0 and sel_c[0] < len(df_res_conf)) else 0
+
+            riga_c = df_res_conf.iloc[idx_sel_c]
+            tk_conf_sel = str(riga_c["Ticker"])
+            nome_esteso_sel = _ottieni_descrizione_ticker(tk_conf_sel)
+            dec_c = 4 if "-USD" in tk_conf_sel or "=X" in tk_conf_sel else 2
+
+            st.markdown("---")
+            hc_c1, hc_c2, hc_c3 = st.columns([2.2, 1.1, 1.1])
+            with hc_c1:
+                st.markdown(f"#### 📊 Scheda Operativa: **{tk_conf_sel}** — *{nome_esteso_sel}*")
+            with hc_c2:
                 def _apri_conf_tv(s_tk=tk_conf_sel):
                     st.session_state["tv_test_tk"] = s_tk
                     st.session_state["menu_navigazione_moduli"] = "🧪 TradingView Pro"
                     st.session_state["jump_to_modulo"] = "🧪 TradingView Pro"
-                st.button(f"🧪 Apri {tk_conf_sel} su TradingView Pro", type="primary", use_container_width=True, on_click=_apri_conf_tv)
+                st.button("🧪 Apri su TradingView Pro", type="primary", use_container_width=True, on_click=_apri_conf_tv)
+            with hc_c3:
+                if st.button("🗑️ Disarma Alert Titolo", use_container_width=True, key=f"del_al_{tk_conf_sel}"):
+                    FILE_GEO = "alerts_geometrici_v2.json"
+                    if os.path.exists(FILE_GEO):
+                        try:
+                            with open(FILE_GEO, "r") as f_r:
+                                db_tmp = json.load(f_r)
+                            chiavi_da_rimuovere = [k for k, v in db_tmp.items() if isinstance(v, dict) and v.get("Ticker") == tk_conf_sel and "poc_storico" in k]
+                            for k_rem in chiavi_da_rimuovere:
+                                del db_tmp[k_rem]
+                            with open(FILE_GEO, "w") as f_w:
+                                json.dump(db_tmp, f_w, indent=4)
+                            st.toast(f"Alert POC Storico rimosso per {tk_conf_sel}", icon="🗑️")
+                        except Exception:
+                            pass
+
+            with st.spinner(f"Caricamento storico completo, Volume Profile e livelli operativi per {tk_conf_sel}..."):
+                df_det = yf.download(tickers=tk_conf_sel, period="max", interval="1d", auto_adjust=False, multi_level_index=False, progress=False)
+
+            if df_det is not None and len(df_det) > 30:
+                df_det.columns = [str(c).strip() for c in df_det.columns]
+                c_det = df_det["Close"].astype(float)
+                h_det = df_det["High"].astype(float)
+                l_det = df_det["Low"].astype(float)
+
+                p_now_c = float(c_det.iloc[-1])
+                ath_val_c = float(h_det.max())
+                ath_dt_c = pd.to_datetime(h_det.idxmax()).strftime("%d/%m/%Y")
+                dd_ath_c = ((p_now_c - ath_val_c) / ath_val_c) * 100.0 if ath_val_c > 0 else 0.0
+
+                poc_st_c, vah_st_c, val_st_c, vp_prices_c, vp_vols_c = calc_vp(df_det, div=140)
+                df_det["EMA200"] = c_det.ewm(span=200, min_periods=20, adjust=False).mean()
+                tr_c = pd.concat([h_det - l_det, (h_det - c_det.shift(1)).abs(), (l_det - c_det.shift(1)).abs()], axis=1).max(axis=1)
+                atr_c = float(tr_c.rolling(14).mean().bfill().iloc[-1])
+
+                sl_op_c = p_now_c - (1.5 * atr_c)
+                tp_op_c = p_now_c + (3.0 * atr_c)
+                dist_poc_c = ((p_now_c - poc_st_c) / poc_st_c) * 100.0 if poc_st_c else 0.0
+
+                m1, m2, m3, m4 = st.columns(4)
+                with m1:
+                    st.metric("Prezzo Attuale", f"{p_now_c:.{dec_c}f}", f"ATH: {ath_val_c:.{dec_c}f} ({ath_dt_c})", delta_color="off")
+                with m2:
+                    st.metric("🔴 POC Storico (VAH / VAL)", f"{poc_st_c:.{dec_c}f}", f"Dist: {dist_poc_c:+.2f}% | VA: {val_st_c:.2f}–{vah_st_c:.2f}")
+                with m3:
+                    st.metric("📉 Drawdown dall'ATH", f"{dd_ath_c:.2f}%", f"vs DD Medio {idx_st['ticker']}: {dd_ath_c - idx_st['dd_medio']:+.2f}%")
+                with m4:
+                    st.metric("🎯 Livelli Operativi (ATR 1:2)", f"TP: {tp_op_c:.{dec_c}f}", f"SL: {sl_op_c:.{dec_c}f} (ATR: {atr_c:.2f})", delta_color="off")
+                # ==============================================================
+                # TAB 05: GRAFICO INTERATTIVO TITOLO & DRAWDOWN (PARTE 4/4)
+                # ==============================================================
+                df_plot_c = df_det.tail(756).copy()
+                c_plot = df_plot_c["Close"].astype(float)
+                peak_plot = c_det.cummax().reindex(df_plot_c.index)
+                dd_plot = ((c_plot - peak_plot) / peak_plot) * 100.0
+
+                fig_conf = make_subplots(
+                    rows=2, cols=1,
+                    shared_xaxes=True,
+                    vertical_spacing=0.06,
+                    row_heights=[0.68, 0.32],
+                    subplot_titles=(
+                        f"{tk_conf_sel} — Candele, POC Storico Assoluto ({poc_st_c:.{dec_c}f}), Fascia ±{tolleranza_poc}% & Livelli SL/TP",
+                        f"Curva Drawdown % dall'ATH vs Drawdown Medio {idx_st['ticker']} ({idx_st['dd_medio']:.2f}%)"
+                    )
+                )
+
+                fig_conf.add_trace(grp.Candlestick(
+                    x=df_plot_c.index,
+                    open=df_plot_c["Open"].astype(float),
+                    high=df_plot_c["High"].astype(float),
+                    low=df_plot_c["Low"].astype(float),
+                    close=c_plot,
+                    name=tk_conf_sel
+                ), row=1, col=1)
+
+                fig_conf.add_trace(grp.Scatter(
+                    x=df_plot_c.index, y=df_plot_c["EMA200"], mode="lines",
+                    name="EMA 200", line=dict(color="#f59e0b", width=1.5)
+                ), row=1, col=1)
+
+                if vp_vols_c and max(vp_vols_c) > 0:
+                    m_v = max(vp_vols_c)
+                    d_i_c, d_f_c = df_plot_c.index.min(), df_plot_c.index.max()
+                    ext_days_c = max(1, (d_f_c - d_i_c).days)
+                    step_k = max(1, len(vp_vols_c) // 50)
+                    p_min_vis, p_max_vis = float(df_plot_c["Low"].min()) * 0.90, float(df_plot_c["High"].max()) * 1.10
+                    for k_vp in range(0, len(vp_vols_c), step_k):
+                        y0_b = float(vp_prices_c[k_vp])
+                        if y0_b < p_min_vis or y0_b > p_max_vis:
+                            continue
+                        idx_e = min(k_vp + step_k, len(vp_vols_c) - 1)
+                        w_days = int(max(1, (float(vp_vols_c[k_vp]) / m_v) * (ext_days_c * 0.18)))
+                        in_va = (val_st_c <= y0_b <= vah_st_c)
+                        fig_conf.add_shape(
+                            type="rect",
+                            x0=d_i_c, x1=d_i_c + pd.Timedelta(days=w_days),
+                            y0=y0_b, y1=float(vp_prices_c[idx_e]),
+                            fillcolor="rgba(56, 189, 248, 0.22)" if in_va else "rgba(148, 163, 184, 0.08)",
+                            line=dict(width=0), row=1, col=1
+                        )
+
+                poc_up_band = poc_st_c * (1.0 + float(tolleranza_poc) / 100.0)
+                poc_dn_band = poc_st_c * (1.0 - float(tolleranza_poc) / 100.0)
+                fig_conf.add_shape(
+                    type="rect",
+                    x0=df_plot_c.index.min(), x1=df_plot_c.index[-1],
+                    y0=poc_dn_band, y1=poc_up_band,
+                    fillcolor="rgba(239, 68, 68, 0.14)", line=dict(width=0),
+                    row=1, col=1
+                )
+
+                fig_conf.add_shape(type="line", x0=df_plot_c.index.min(), x1=df_plot_c.index[-1], y0=poc_st_c, y1=poc_st_c, line=dict(color="#ef4444", width=2.4), row=1, col=1)
+                fig_conf.add_annotation(x=df_plot_c.index[-1], y=poc_st_c, text=f"🔴 POC Storico: {poc_st_c:.{dec_c}f}", showarrow=False, xanchor="right", yshift=11, font=dict(color="#ef4444", size=10, weight="bold"), bgcolor="rgba(15,23,42,0.88)", row=1, col=1)
+
+                d_box_start = df_plot_c.index[-min(15, len(df_plot_c))]
+                fig_conf.add_shape(type="line", x0=d_box_start, x1=df_plot_c.index[-1], y0=tp_op_c, y1=tp_op_c, line=dict(color="#22c55e", width=1.8, dash="dash"), row=1, col=1)
+                fig_conf.add_shape(type="line", x0=d_box_start, x1=df_plot_c.index[-1], y0=sl_op_c, y1=sl_op_c, line=dict(color="#f59e0b", width=1.8, dash="dash"), row=1, col=1)
+
+                fig_conf.add_trace(grp.Scatter(
+                    x=df_plot_c.index, y=dd_plot, mode="lines",
+                    name="Drawdown Titolo %", line=dict(color="#38bdf8", width=1.8),
+                    fill="tozeroy", fillcolor="rgba(56, 189, 248, 0.18)"
+                ), row=2, col=1)
+                fig_conf.add_hline(
+                    y=idx_st["dd_medio"], line_dash="dash", line_color="#ef4444",
+                    annotation_text=f"DD Medio {idx_st['ticker']}: {idx_st['dd_medio']:.2f}%",
+                    row=2, col=1
+                )
+
+                fig_conf.update_layout(
+                    template="plotly_dark",
+                    height=680,
+                    margin=dict(l=20, r=20, t=30, b=20),
+                    xaxis_rangeslider_visible=False,
+                    dragmode="pan",
+                    showlegend=False
+                )
+                fig_conf.update_yaxes(title_text=f"Prezzo {tk_conf_sel}", fixedrange=False, row=1, col=1)
+                fig_conf.update_yaxes(title_text="Drawdown %", fixedrange=False, row=2, col=1)
+                fig_conf.update_xaxes(fixedrange=False)
+
+                st.plotly_chart(fig_conf, use_container_width=True, key=f"conf_detail_chart_{tk_conf_sel}", config={"scrollZoom": True})
         else:
             st.warning(f"⚠️ Nessun titolo del paniere si trova attualmente entro ±{tolleranza_poc}% dal proprio POC Storico con i filtri selezionati.")
