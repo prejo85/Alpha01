@@ -3615,7 +3615,7 @@ if scelta_modulo == "📈 Analisi GARCH Volatilità":
                 except Exception as ex:
                     st.error(f"Errore durante la convergenza del modello GARCH: {ex}")
         else:
-            st.warning("Dati storici insufficienti. Prova ad estendere l'orizzonte temporale o verifica il ticker
+            st.warning("Dati storici insufficienti. Prova ad estendere l'orizzonte temporale o verifica il ticker")
 
 # ==============================================================================
 # TAB 04: BREAKOUT SWING HIGH, MARUBOZU, POC ATH & VOLUMI (PARTE 1/7 - GUIDA & UI)
