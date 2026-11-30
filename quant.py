@@ -4765,6 +4765,99 @@ if scelta_modulo == "🎯 Confluenza POC & Drawdown":
                         f"ℹ️ Nell'intero storico di **{tk_conf_sel}** non risultano altri episodi passati nella fascia di drawdown "
                         f"**{dd_ath_c:.2f}% ± 3.5%** (oppure il titolo è vicino ai massimi assoluti)."
                     )
+                                # ==============================================================
+                # GENERAZIONE REPORT TESTUALE RIASSUNTIVO DELLO STUDIO
+                # ==============================================================
+                st.markdown("---")
+                st.markdown(f"#### 📝 Report Riassuntivo dello Studio Quantitativo — **{tk_conf_sel}**")
+
+                # Sintesi statistica dagli analoghi storici (se presenti)
+                if not df_analoghi.empty:
+                    n_ep_r = len(df_analoghi)
+                    n_up_r = int((df_analoghi["Ret. 60g %"] > 0).sum())
+                    prob_up_r = (n_up_r / n_ep_r) * 100.0
+                    ret60_r = float(df_analoghi["Ret. 60g %"].mean())
+                    ret30_r = float(df_analoghi["Ret. 30g %"].mean())
+
+                    # Candela di rottura prevalente
+                    candele_valide = df_analoghi[df_analoghi["Candela Rottura Pattern"] != "Nessuna rottura (20g)"]["Candela Rottura Pattern"]
+                    top_candela = candele_valide.mode().iloc[0] if not candele_valide.empty else "Nessun pattern dominante"
+
+                    # Segnale Z-Score prevalente
+                    z_signals = df_analoghi["Momentum Z-Score (50)"].value_counts()
+                    top_z = z_signals.index[0] if not z_signals.empty else "Neutro"
+
+                    # Posizione POC prevalente
+                    poc_signals = df_analoghi["POC Storico All'Epoca"].value_counts()
+                    top_poc_ep = poc_signals.index[0] if not poc_signals.empty else "N/D"
+
+                    verdetto_storico = (
+                        f"In passato {tk_conf_sel} ha toccato questa fascia di drawdown ({dd_ath_c:.2f}% ± 3.5%) in {n_ep_r} occasioni: "
+                        f"nel {prob_up_r:.0f}% dei casi ({n_up_r}/{n_ep_r}) il titolo è RISALITO nei 60 giorni successivi, "
+                        f"registrando un rendimento medio di {ret30_r:+.2f}% a 30 giorni e {ret60_r:+.2f}% a 60 giorni."
+                    )
+                    dettaglio_tecnico_storico = (
+                        f"• Posizione POC negli episodi passati: prevalenza '{top_poc_ep}'.\n"
+                        f"• Candela di rottura del bottom più frequente: {top_candela}.\n"
+                        f"• Dinamica Momentum (Z-Score 50): {top_z}."
+                    )
+                else:
+                    verdetto_storico = (
+                        f"Nell'intero storico di {tk_conf_sel} non risultano altri episodi comparabili nella fascia di drawdown "
+                        f"{dd_ath_c:.2f}% ± 3.5% (livello di ritracciamento inedito o titolo vicino ai massimi)."
+                    )
+                    dettaglio_tecnico_storico = "• Nessun precedente storico comparabile per pattern di candela o Z-Score."
+
+                diff_idx_c = dd_ath_c - idx_st["dd_medio"]
+                confronto_idx_txt = (
+                    f"più profondo di {abs(diff_idx_c):.2f}% rispetto alla media storica dell'indice {idx_st['ticker']} ({idx_st['dd_medio']:.2f}%)"
+                    if diff_idx_c < 0
+                    else f"più contenuto di {abs(diff_idx_c):.2f}% rispetto alla media storica dell'indice {idx_st['ticker']} ({idx_st['dd_medio']:.2f}%)"
+                )
+
+                # Testo pulito formattato
+                report_pulito = f"""📊 STUDIO QUANTITATIVO & CONFLUENZA VOLUMETRICA: {tk_conf_sel} ({nome_esteso_sel})
+Data Analisi: {pd.Timestamp.now().strftime('%d/%m/%Y %H:%M')} | Benchmark: {idx_st['ticker']}
+
+1. FOTOGRAFIA ATTUALE & CONFLUENZA POC STORICO
+• Prezzo Attuale: {p_now_c:.{dec_c}f} (ATH: {ath_val_c:.{dec_c}f} del {ath_dt_c})
+• POC Storico Assoluto: {poc_st_c:.{dec_c}f} (Distanza attuale: {dist_poc_c:+.2f}% | Fascia attiva: ±{tolleranza_poc}%)
+• Value Area Storica: VAL {val_st_c:.{dec_c}f} — VAH {vah_st_c:.{dec_c}f}
+• Drawdown dall'ATH: {dd_ath_c:.2f}% ({confronto_idx_txt})
+
+2. MEMORIA STORICA DEL DRAWDOWN & PATTERN DI INVERSIONE
+• {verdetto_storico}
+{dettaglio_tecnico_storico}
+
+3. PIANO OPERATIVO E GESTIONE DEL RISCHIO (ATR 14 = {atr_c:.{dec_c}f})
+• Zona di Osservazione / Entry: Area POC Storico {poc_st_c:.{dec_c}f} (conferma su chiusura candela rialzista / Marubozu)
+• Stop Loss Suggerito (1.5x ATR): {sl_op_c:.{dec_c}f}
+• Take Profit Target (R:R 1:2 / 3.0x ATR): {tp_op_c:.{dec_c}f}"""
+
+                # Visualizzazione grafica elegante a schermo
+                st.markdown(f"""
+                <div style='background: rgba(15, 23, 42, 0.78); border: 1px solid rgba(56, 189, 248, 0.30); border-radius: 12px; padding: 18px; line-height: 1.65; color: #e2e8f0; font-size: 14px;'>
+                    <div style='font-size: 16px; font-weight: 700; color: #38bdf8; margin-bottom: 10px;'>
+                        📋 Sintesi Esecutiva — {tk_conf_sel} ({nome_esteso_sel})
+                    </div>
+                    <p style='margin-bottom: 10px;'>
+                        <b>1. Contesto Volumetrico & Drawdown:</b> Il titolo quota <b>{p_now_c:.{dec_c}f}</b> e si trova a <b>{dist_poc_c:+.2f}%</b> dal suo <b>POC Storico ({poc_st_c:.{dec_c}f})</b>, all'interno della fascia di controllo <b>±{tolleranza_poc}%</b>. Il drawdown dai massimi assoluti è pari a <b>{dd_ath_c:.2f}%</b>, risultando {confronto_idx_txt}.
+                    </p>
+                    <p style='margin-bottom: 10px;'>
+                        <b>2. Comportamento Storico & Momentum:</b> {verdetto_storico}<br>
+                        <span style='color: #94a3b8; font-size: 13px;'>{dettaglio_tecnico_storico.replace(chr(10), '<br>')}</span>
+                    </p>
+                    <p style='margin-bottom: 0;'>
+                        <b>3. Livelli Operativi (ATR 14 = {atr_c:.{dec_c}f}):</b> Area Entry attorno a <b>{poc_st_c:.{dec_c}f}</b> | <span style='color:#f59e0b;'><b>Stop Loss: {sl_op_c:.{dec_c}f}</b></span> | <span style='color:#22c55e;'><b>Take Profit (1:2): {tp_op_c:.{dec_c}f}</b></span>.
+                    </p>
+                </div>
+                """, unsafe_allow_html=True)
+
+                with st.expander("📄 Testo Pulito Copiabile / Invio Rapido Telegram", expanded=False):
+                    st.code(report_pulito, language="text")
+                    if st.button("📲 Invia questo Report su Telegram", key=f"btn_send_rep_{tk_conf_sel}"):
+                        invia_messaggio_telegram_sbloccato(T_ID, f"<pre>{report_pulito}</pre>")
+                        st.toast(f"Report di {tk_conf_sel} inviato su Telegram!", icon="✅")
 
         else:
             st.warning(f"⚠️ Nessun titolo del paniere si trova attualmente entro ±{tolleranza_poc}% dal proprio POC Storico con i filtri selezionati.")
