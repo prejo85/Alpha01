@@ -997,6 +997,130 @@ def scansiona_poc_paniere(lista_tickers, timeframe="1d", giorni_recenti=90):
 
     return pd.DataFrame(risultati)
 
+@st.cache_data(ttl=1800, show_spinner=False)
+def analizza_analoghi_storici_dd(df_det, dd_attuale, tolleranza_dd=3.5):
+    if df_det is None or len(df_det) < 100 or dd_attuale >= -2.0:
+        return pd.DataFrame()
+
+    c = df_det["Close"].astype(float)
+    h = df_det["High"].astype(float)
+    l = df_det["Low"].astype(float)
+    o = df_det["Open"].astype(float)
+
+    peak = c.cummax()
+    dd_s = ((c - peak) / peak) * 100.0
+
+    # Calcolo Z-Score (50) & SMA 9 sull'intero storico
+    n_z = 50
+    x_z = np.arange(n_z)
+    sx, sx2 = x_z.sum(), (x_z**2).sum()
+    den_z = n_z * sx2 - (sx**2)
+    sy = c.rolling(window=n_z).sum()
+    sy2 = (c**2).rolling(window=n_z).sum()
+    xy_c = np.convolve(c.values, x_z[::-1], mode="valid")
+    sxy = pd.Series(np.nan, index=c.index)
+    sxy.iloc[n_z - 1:] = xy_c
+    m_z = (n_z * sxy - sx * sy) / den_z
+    q_z = (sx2 * sy - sx * sxy) / den_z
+    p_teo = m_z * n_z + q_z
+    mx, vx = sx / n_z, sx2 / n_z - ((sx / n_z)**2)
+    my, vy = sy / n_z, sy2 / n_z - ((sy / n_z)**2)
+    cov_z = sxy / n_z - (mx * my)
+    std_res = np.sqrt(np.clip(vy - (2 * m_z * cov_z) + (m_z**2 * vx), 1e-5, None))
+    z_s = ((c - p_teo) / std_res).fillna(0.0)
+    z_ma9 = z_s.rolling(9).mean().fillna(0.0)
+
+    # Esclude gli ultimi 45 giorni per evitare di includere il ciclo attuale
+    limite_ricerca = len(df_det) - 45
+    episodi = []
+    ultimo_idx = -999
+
+    for i in range(60, limite_ricerca):
+        val_dd = float(dd_s.iloc[i])
+        # Verifica se in quel punto il drawdown era nella stessa fascia di quello attuale
+        if abs(val_dd - dd_attuale) <= tolleranza_dd and (i - ultimo_idx) >= 40:
+            # Cerca il punto di minimo locale nei 15 giorni intorno all'evento
+            finestra_min = dd_s.iloc[max(0, i - 5):min(limite_ricerca, i + 15)]
+            idx_min_dt = finestra_min.idxmin()
+            pos_min = df_det.index.get_loc(idx_min_dt)
+
+            if pos_min >= limite_ricerca or (pos_min - ultimo_idx) < 40:
+                continue
+
+            ultimo_idx = pos_min
+            p_min = float(c.iloc[pos_min])
+            dd_min_ep = float(dd_s.iloc[pos_min])
+
+            # 1. Comportamento successivo a 30g e 60g di borsa
+            p_30g = float(c.iloc[min(len(df_det) - 1, pos_min + 30)])
+            p_60g = float(c.iloc[min(len(df_det) - 1, pos_min + 60)])
+            ret_30g = ((p_30g - p_min) / p_min) * 100.0
+            ret_60g = ((p_60g - p_min) / p_min) * 100.0
+            esito_str = "🟢 RISALITO" if ret_60g > 3.0 else ("🔴 SCESO ANCORA" if ret_60g < -3.0 else "🟡 LATERALE")
+
+            # 2. Posizione del POC Storico esistente fino a quella data (Point-in-Time)
+            poc_pit, _, _, _, _ = calc_vp(df_det.iloc[:pos_min + 1], div=80)
+            if poc_pit and poc_pit > 0:
+                dist_poc_pit = ((p_min - poc_pit) / poc_pit) * 100.0
+                if abs(dist_poc_pit) <= 2.5:
+                    pos_poc_str = f"🎯 SUL POC ({dist_poc_pit:+.1f}%)"
+                elif dist_poc_pit > 2.5:
+                    pos_poc_str = f"🟢 Sopra POC ({dist_poc_pit:+.1f}%)"
+                else:
+                    pos_poc_str = f"🔴 Sotto POC ({dist_poc_pit:+.1f}%)"
+            else:
+                poc_pit = 0.0
+                pos_poc_str = "N/D"
+
+            # 3. Candela che ha rotto il pattern di bottom (rottura max ultimi 10gg entro 20 sedute)
+            res_bottom = float(h.iloc[max(0, pos_min - 10):pos_min + 1].max())
+            candela_brk = "Nessuna rottura (20g)"
+            data_brk_str = "—"
+            for k in range(pos_min + 1, min(len(df_det), pos_min + 21)):
+                if float(c.iloc[k]) > res_bottom:
+                    o_k, h_k, l_k, c_k = float(o.iloc[k]), float(h.iloc[k]), float(l.iloc[k]), float(c.iloc[k])
+                    rng_k = max(1e-6, h_k - l_k)
+                    body_pct = ((c_k - o_k) / rng_k) * 100.0
+                    low_wick_pct = ((min(o_k, c_k) - l_k) / rng_k) * 100.0
+                    data_brk_str = pd.to_datetime(df_det.index[k]).strftime("%d/%m/%Y")
+                    if body_pct >= 70.0:
+                        candela_brk = f"🔥 Marubozu Bull ({body_pct:.0f}%)"
+                    elif low_wick_pct >= 50.0:
+                        candela_brk = f"🔨 Hammer / Pinbar"
+                    else:
+                        candela_brk = f"🕯️ Bullish Engulf/Std ({body_pct:.0f}%)"
+                    break
+
+            # 4. Cambio di Momentum Z-Score al momento del bottom / ripartenza
+            z_al_min = float(z_s.iloc[pos_min])
+            z_dopo_5g = float(z_s.iloc[min(len(df_det) - 1, pos_min + 5)])
+            ma9_dopo_5g = float(z_ma9.iloc[min(len(df_det) - 1, pos_min + 5)])
+            cross_up = (z_dopo_5g > ma9_dopo_5g) and (z_al_min <= float(z_ma9.iloc[pos_min]))
+
+            if z_al_min <= -1.5 and cross_up:
+                mom_str = f"🚀 Inversione da Ipervenduto (Z: {z_al_min:.2f} → Cross SMA9)"
+            elif cross_up:
+                mom_str = f"🟢 Cross Rialzista Z > SMA9 (Z: {z_al_min:.2f})"
+            elif z_al_min <= -1.8:
+                mom_str = f"❄️ Ipervenduto Estremo (Z: {z_al_min:.2f})"
+            else:
+                mom_str = f"⚪ Neutro (Z: {z_al_min:.2f})"
+
+            episodi.append({
+                "Data Test DD": pd.to_datetime(idx_min_dt).strftime("%d/%m/%Y"),
+                "DD Toccato %": round(dd_min_ep, 2),
+                "Prezzo Min": round(p_min, 2),
+                "Esito (60g)": esito_str,
+                "Ret. 30g %": round(ret_30g, 2),
+                "Ret. 60g %": round(ret_60g, 2),
+                "POC Storico All'Epoca": pos_poc_str,
+                "Data Rottura Bottom": data_brk_str,
+                "Candela Rottura Pattern": candela_brk,
+                "Momentum Z-Score (50)": mom_str
+            })
+
+    return pd.DataFrame(episodi)
+
 
 def rileva_wedge_e_marubozu(df_in, finestra=35, soglia_corpo_pct=75.0):
     res_default = {
@@ -4605,5 +4729,42 @@ if scelta_modulo == "🎯 Confluenza POC & Drawdown":
                 fig_conf.update_xaxes(fixedrange=False)
 
                 st.plotly_chart(fig_conf, use_container_width=True, key=f"conf_detail_chart_{tk_conf_sel}", config={"scrollZoom": True})
+                
+                # ==============================================================
+                # ANALISI ANALOGHI STORICI: COSA È SUCCESSO A QUESTO LIVELLO DI DD?
+                # ==============================================================
+                st.markdown("---")
+                st.markdown(f"#### 🕰️ Memoria Storica del Drawdown ({dd_ath_c:.2f}%): Comportamento Passato, POC & Z-Score")
+                st.caption(
+                    f"Ricerca automatica su tutto lo storico di **{tk_conf_sel}** dei momenti passati in cui il titolo ha toccato "
+                    f"un drawdown simile a quello attuale (**{dd_ath_c:.2f}% ± 3.5%**)."
+                )
+
+                df_analoghi = analizza_analoghi_storici_dd(df_det, dd_ath_c, tolleranza_dd=3.5)
+
+                if not df_analoghi.empty:
+                    n_ep = len(df_analoghi)
+                    n_risaliti = int((df_analoghi["Ret. 60g %"] > 0).sum())
+                    prob_rimbalzo = (n_risaliti / n_ep) * 100.0
+                    ret_medio_60 = float(df_analoghi["Ret. 60g %"].mean())
+                    sul_poc_count = int(df_analoghi["POC Storico All'Epoca"].str.contains("SUL POC|Sopra POC", na=False).sum())
+
+                    ak1, ak2, ak3, ak4 = st.columns(4)
+                    with ak1:
+                        st.metric("Episodi Storici Simili", f"{n_ep} volte", f"Fascia DD ~ {dd_ath_c:.1f}%", delta_color="off")
+                    with ak2:
+                        st.metric("Probabilità di Risalita (60g)", f"{prob_rimbalzo:.0f}%", f"{n_risaliti} risaliti su {n_ep}", delta_color="normal")
+                    with ak3:
+                        st.metric("Rendimento Medio a 60g", f"{ret_medio_60:+.2f}%", f"A 30g: {df_analoghi['Ret. 30g %'].mean():+.2f}%", delta_color="normal")
+                    with ak4:
+                        st.metric("Confluenza POC Passata", f"{sul_poc_count} su {n_ep}", "Episodi sopra/sul POC storico", delta_color="off")
+
+                    st.dataframe(df_analoghi, use_container_width=True, hide_index=True)
+                else:
+                    st.info(
+                        f"ℹ️ Nell'intero storico di **{tk_conf_sel}** non risultano altri episodi passati nella fascia di drawdown "
+                        f"**{dd_ath_c:.2f}% ± 3.5%** (oppure il titolo è vicino ai massimi assoluti)."
+                    )
+
         else:
             st.warning(f"⚠️ Nessun titolo del paniere si trova attualmente entro ±{tolleranza_poc}% dal proprio POC Storico con i filtri selezionati.")
