@@ -1444,7 +1444,7 @@ opzioni_menu = [
     "🧪 TradingView Pro",
     "📁 Analisi Triple-POC",
     "📉 Studio Drawdown & Futures",
-    "🎯 Confluenza POC & Drawdown",
+    "🎯 Radar POC & Audit AI",
     "🚀 Breakout Swing & Higher Low",
     "📈 Analisi GARCH Volatilità",
 ]
@@ -1547,14 +1547,14 @@ descrizioni_moduli = {
         "e velocità di recupero dei **Drawdown** su panieri azionari, crypto e **contratti Futures**. Calcola il **Percentile di Severità** "
         "del calo attuale rispetto alla storia dell'asset, l'**Ulcer Index**, i **rendimenti medi attesi a 60/90 giorni** dopo un ritracciamento "
         "e la **Leva Massima Prudenziale** per calibrare stop loss e marginazione senza farsi espellere dal rumore di mercato."
-    ),    
-        "🎯 Confluenza POC & Drawdown": (
-        "**Scopo Operativo & Architettura:** Motore di screening quantitativo multi-fattore che incrocia i nodi volumetrici "
-        "istituzionali (**POC Storico** e **POC Dall'ATH**) con le metriche statistiche di ritracciamento (**Drawdown Medio/Mediano del Paniere**). "
-        "Filtra automaticamente gli asset che stanno testando un supporto volumetrico ad alta liquidità in una fascia di calo statisticamente "
-        "favorevole, integrando **Smart Money Score (CMF + Forza Relativa)**, calcolo automatico di **Entry/SL/TP su ATR (14)** e grafico "
-        "interattivo sincronizzato con livelli di Volume Profile."
     ),
+        "🎯 Radar POC & Audit AI": (
+        "**Scopo Operativo & Architettura:** Motore istituzionale di selezione *Mean-Reversion* che isola gli asset "
+        "appoggiati sul proprio **POC Storico (±2%)** confrontandone il ritracciamento dall'ATH con il **Drawdown Medio dell'Indice**. "
+        "Integra memoria storica degli episodi passati, report copiabile con alert Telegram e un **Audit Decisionale AI a 6 filtri** "
+        "(Earnings Anti-Gap, Volatilità/Poisson, Hurst, Z-Score/RSI, Random Forest e Price Action) per stabilire se entrare subito o attendere."
+    ),
+
     "🚀 Breakout Swing & Higher Low": (
         "**Scopo Operativo & Architettura:** Motore strutturale di rilevamento **Swing High** (resistenze a gradini tratteggiate in giallo) "
         "e **Swing Low / Higher Low** durante le discese (supporti crescenti tratteggiati in azzurro). Esegue il backtest quantitativo "
@@ -1821,8 +1821,8 @@ if scelta_modulo == "🏠 Home Page":
             "key_btn": "go_dd_home"
         },
         {
-            "titolo": "🎯 Confluenza POC & Drawdown",
-            "desc": "Radar combinato: isola i titoli vicini al POC Storico/ATH e allineati al Drawdown medio del paniere.",
+            "titolo": "🎯 Radar POC & Audit AI",
+            "desc": "Scansiona i titoli in area ±2% sul POC Storico, confronta il DD con l'indice ed esegue l'Audit AI a 6 filtri per l'ingresso.",
             "key_btn": "go_conf_home"
         },
         {
@@ -4382,29 +4382,44 @@ if scelta_modulo == "🚀 Breakout Swing & Higher Low":
             st.error("❌ Dati storici insufficienti per elaborare l'analisi su questo orizzonte temporale.")
 
 # ==============================================================================
-# TAB 05: CONFLUENZA POC STORICO (±2%), DRAWDOWN INDICE & SCHEDA TITOLO (PARTE 1/4)
+# TAB 05: RADAR RIMBALZI POC STORICO (±2%), DRAWDOWN INDICE & AUDIT AI
 # ==============================================================================
-if scelta_modulo == "🎯 Confluenza POC & Drawdown":
+if scelta_modulo == "🎯 Radar POC & Audit AI":
 
-    st.subheader("🎯 Radar POC Storico (±2%), Drawdown vs Indice & Alert Automatici")
+    st.subheader("🎯 Radar Rimbalzi POC Storico (±2%), Benchmark Drawdown & Audit AI")
 
-    with st.expander("📖 Studio Metodologico & Dettagli Operativi del Modulo", expanded=False):
+    with st.expander("📖 Guida Operativa & Architettura Decisionale: Come Funziona e Quando Entrare", expanded=False):
         st.markdown("""
-        ### 🎯 Razionale Quantitativo della Strategia
-        Questo modulo individua **punti di svolta istituzionali ad alta probabilità** incrociando due pilastri statistici:
-        1. **Nodo Volumetrico Primario (POC Storico ±2%):** Il *Point of Control* calcolato sull'intero storico rappresenta il livello di prezzo dove i grandi operatori hanno scambiato il maggior numero di contratti. Quando un titolo ritraccia fino a rientrare nella fascia **±2%** attorno al proprio POC Storico, incontra una forte area di liquidità ed equilibrio.
-        2. **Confronto con il Drawdown Medio dell'Indice:** Misurare il calo dall'All-Time High (`DD ATH %`) ha valore solo se rapportato alla volatilità fisiologica del mercato di appartenenza.
-           * Se l'azione ha un `DD ATH %` **più profondo del Drawdown Medio dell'Indice** (`Diff vs DD Medio Indice % < 0`) e contemporaneamente appoggia sul **POC Storico**, significa che lo sconto statistico è già maturato su un supporto volumetrico chiave.
+        ### 🎯 Obiettivo del Modulo
+        Questo laboratorio automatizza la ricerca di **rimbalzi istituzionali ad alta probabilità (*Mean-Reversion*)**, filtrando i falsi segnali e le *Value Trap* attraverso una selezione a **3 stadi**:
+
+        #### 1️⃣ Fase 1 — Screening Volumetrico & Benchmark (La Tabella)
+        * **Test del POC Storico (±2%):** Scansiona l'intero paniere e isola solo i titoli il cui prezzo attuale rientra nella fascia **±2%** attorno al *Point of Control* storico assoluto (il livello di prezzo con la massima concentrazione di liquidità istituzionale).
+        * **Confronto con il Drawdown Medio dell'Indice:** Rapporta il calo attuale del titolo dall'All-Time High (`DD ATH %`) al **Drawdown Medio Storico del suo Indice di riferimento** (`^GSPC`, `FTSEMIB.MI`, `^STOXX50E`, `BTC-USD`). Quando `Diff vs DD Medio Indice % < 0`, il titolo ha già scontato un ribasso superiore alla media fisiologica di mercato proprio su un supporto chiave.
+        * **Alert Automatici:** I titoli rilevati vengono salvati nel registro cloud (`alerts_geometrici_v2.json`) e notificati su **Telegram** con i livelli esatti.
+
+        #### 2️⃣ Fase 2 — Memoria Storica del Drawdown (La Scheda Titolo)
+        * Cliccando su una riga della tabella, l'algoritmo ricerca in tutto lo storico passato del titolo gli episodi in cui ha toccato una **profondità di drawdown simile a quella attuale (±3.5%)**.
+        * Misura quante volte il titolo è **risalito a 30 e 60 giorni**, dove si trovava il POC in quel momento, con quale **candela** ha rotto il bottom (Marubozu, Hammer) e se c'è stato un cambio di momentum sullo **Z-Score (50)**.
+
+        #### 3️⃣ Fase 3 — Verdetto Decisionale di Ingresso (Audit AI a 6 Filtri)
+        Prima di aprire l'operazione, il semaforo finale assegna uno **Score (0–100)** verificando 6 condizioni:
+        1. **🛡️ Calendario Earnings (Anti-Gap):** Blocca l'ingresso se la trimestrale dista meno di **12 giorni** (evita i gap overnight).
+        2. **⚡ Volatilità 30g & Poisson:** Verifica che le vendite forzate siano in esaurimento (volatilità in calo dai picchi).
+        3. **🧭 Esponente di Hurst (126g):** Premia i titoli in regime *Mean-Reverting* ($H \\le 0.50$), naturalmente predisposti a rimbalzare sui supporti.
+        4. **🌀 Z-Score (50) & RSI (14):** Conferma che il titolo sia statisticamente scarico con spazio di risalita.
+        5. **🤖 Probabilità AI (Random Forest):** Stima la probabilità storica che il rimbalzo dal livello attuale raggiunga il Take Profit (`3.0x ATR`) prima dello Stop Loss (`1.5x ATR`).
+        6. **🕯️ Trigger Price Action:** Richiede una candela verde di reazione o la rottura del massimo della seduta precedente.
 
         ---
 
-        ### ⚙️ Regole Operative & Gestione del Rischio
-        * **Attivazione Alert Automatici:** Ogni titolo rilevato nella fascia ±2% arma automaticamente un alert orizzontale sul livello esatto del POC Storico (salvato nel registro cloud e notificato su **Telegram**).
-        * **Parametri di Innesco (scheda titolo sottostante):**
-          * **Area Entry:** Fascia ±2% attorno al POC Storico (preferibilmente su candela di tenuta o rigetto dei minimi).
-          * **Stop Loss Dinamico:** `1.5 × ATR (14)` sotto il prezzo attuale (o sotto la Value Area Low).
-          * **Take Profit Target:** Rapporto Rischio/Rendimento **1:2** (`3.0 × ATR (14)`) oppure ri-test dei massimi precedenti.
+        ### ⚙️ Regole di Esecuzione & Risk Management
+        * **🟢 Semaforo Verde (Score ≥ 70 + Candela Verde):** Ingresso valido a mercato o su rottura del massimo giornaliero.
+        * **🟡 Semaforo Giallo (Score 50–69):** Livello volumetrico valido ma trigger non ancora scattato; mantieni l'alert attivo e attendi conferma.
+        * **🔴 Semaforo Rosso / Blocco Earnings:** Scarta l'operazione e passa al titolo successivo.
+        * **Gestione Posizione:** Stop Loss tassativo a **`1.5 × ATR (14)`** sotto il punto di ingresso; Take Profit primario a **`3.0 × ATR (14)`** (Rapporto Rischio/Rendimento **1:2**).
         """)
+
 
     c_col1, c_col2, c_col3 = st.columns(3)
     with c_col1:
