@@ -4890,7 +4890,7 @@ if scelta_modulo == "🎯 Radar POC & Audit AI":
 
                 st.dataframe(pd.DataFrame(righe_check), use_container_width=True, hide_index=True)
                 # ==============================================================
-                # TAB 05: MEMORIA STORICA DRAWDOWN & REPORT COPIABILE (PARTE 5)
+                # TAB 05: MEMORIA STORICA DRAWDOWN & REPORT VISUALE + TELEGRAM (PARTE 5)
                 # ==============================================================
                 st.markdown("---")
                 st.markdown(f"#### 🕰️ Memoria Storica del Drawdown ({dd_ath_c:.2f}%): Comportamento Passato, POC & Z-Score")
@@ -4918,32 +4918,76 @@ if scelta_modulo == "🎯 Radar POC & Audit AI":
                     candele_valide = df_analoghi[df_analoghi["Candela Rottura Pattern"] != "Nessuna rottura (20g)"]["Candela Rottura Pattern"]
                     top_candela = candele_valide.mode().iloc[0] if not candele_valide.empty else "Nessun pattern dominante"
                     top_z = df_analoghi["Momentum Z-Score (50)"].value_counts().index[0] if not df_analoghi.empty else "Neutro"
-                    verdetto_storico = f"In passato {tk_conf_sel} ha toccato questa fascia di DD in {n_ep} occasioni: nel {prob_rimbalzo:.0f}% dei casi è RISALITO a 60g (media {ret_medio_60:+.2f}%). Candela prevalente: {top_candela} | Z-Score: {top_z}."
+                    verdetto_storico = (
+                        f"In passato <b>{tk_conf_sel}</b> ha toccato questa fascia di drawdown ({dd_ath_c:.2f}% ± 3.5%) in <b>{n_ep} occasioni</b>: "
+                        f"nel <b>{prob_rimbalzo:.0f}% dei casi</b> ({n_risaliti}/{n_ep}) il titolo è risalito nei 60 giorni successivi "
+                        f"(rendimento medio: <b>{ret_medio_60:+.2f}%</b>). Candela prevalente: {top_candela} | Z-Score: {top_z}."
+                    )
+                    verdetto_tg = (
+                        f"• Passato ({n_ep} episodi): <b>{prob_rimbalzo:.0f}%</b> risaliti a 60g (media <code>{ret_medio_60:+.2f}%</code>)\n"
+                        f"• Candela bottom: {top_candela} | Z-Score: {top_z}"
+                    )
                 else:
                     st.info(f"ℹ️ Nessun episodio storico comparabile nella fascia **{dd_ath_c:.2f}% ± 3.5%**.")
-                    verdetto_storico = f"Nessun precedente storico comparabile nella fascia {dd_ath_c:.2f}% ± 3.5%."
+                    verdetto_storico = f"Nell'intero storico di <b>{tk_conf_sel}</b> non risultano altri episodi comparabili nella fascia {dd_ath_c:.2f}% ± 3.5%."
+                    verdetto_tg = f"• Passato: nessun episodio comparabile nella fascia {dd_ath_c:.2f}% ± 3.5%."
 
+                diff_idx_c = dd_ath_c - idx_st["dd_medio"]
+                confronto_idx_txt = (
+                    f"più profondo di <b>{abs(diff_idx_c):.2f}%</b> rispetto alla media storica di {idx_st['ticker']} ({idx_st['dd_medio']:.2f}%)"
+                    if diff_idx_c < 0
+                    else f"più contenuto di <b>{abs(diff_idx_c):.2f}%</b> rispetto alla media storica di {idx_st['ticker']} ({idx_st['dd_medio']:.2f}%)"
+                )
+
+                # 1. FORMATO VISUALE ELEGANTE PER LA DASHBOARD (SENZA TESTO GREZZO)
                 st.markdown("---")
-                st.markdown(f"#### 📝 Report Riassuntivo dello Studio — **{tk_conf_sel}**")
-                report_pulito = f"""📊 RADAR RIMBALZI POC & AUDIT AI: {tk_conf_sel} ({nome_esteso_sel})
-Data Analisi: {pd.Timestamp.now().strftime('%d/%m/%Y %H:%M')} | Score Audit AI: {score_dec}/100 | Prob. AI: {prob_ai_c}%
+                st.markdown(f"""
+                <div style='background: rgba(15, 23, 42, 0.78); border: 1px solid rgba(56, 189, 248, 0.30); border-radius: 12px; padding: 18px; line-height: 1.65; color: #e2e8f0; font-size: 14px;'>
+                    <div style='font-size: 16px; font-weight: 700; color: #38bdf8; margin-bottom: 10px;'>
+                        📋 Sintesi Esecutiva — {tk_conf_sel} ({nome_esteso_sel}) | Score Audit AI: {score_dec}/100 (Prob. AI: {prob_ai_c}%)
+                    </div>
+                    <p style='margin-bottom: 10px;'>
+                        <b>1. Contesto Volumetrico & Drawdown:</b> Il titolo quota <b>{p_now_c:.{dec_c}f}</b> e si trova a <b>{dist_poc_c:+.2f}%</b> dal suo <b>POC Storico ({poc_st_c:.{dec_c}f})</b> (fascia ±{tolleranza_poc}%). Il drawdown dall'ATH è pari a <b>{dd_ath_c:.2f}%</b>, risultando {confronto_idx_txt}.
+                    </p>
+                    <p style='margin-bottom: 10px;'>
+                        <b>2. Memoria Storica & Pattern di Rottura:</b> {verdetto_storico}
+                    </p>
+                    <p style='margin-bottom: 0;'>
+                        <b>3. Piano Operativo (ATR 14 = {atr_c:.{dec_c}f}):</b> Trigger su chiusura sopra <b>{res_strutturale_c:.{dec_c}f}</b> (Marubozu / Engulfing) | <span style='color:#f59e0b;'><b>Stop Loss: {sl_op_c:.{dec_c}f}</b></span> | <span style='color:#22c55e;'><b>Take Profit (1:2): {tp_op_c:.{dec_c}f}</b></span>.
+                    </p>
+                </div>
+                """, unsafe_allow_html=True)
 
-1. CONFLUENZA VOLUMETRICA & BENCHMARK
-• Prezzo Attuale: {p_now_c:.{dec_c}f} | POC Storico: {poc_st_c:.{dec_c}f} (Dist: {dist_poc_c:+.2f}%)
-• Drawdown dall'ATH: {dd_ath_c:.2f}% (DD Medio {idx_st['ticker']}: {idx_st['dd_medio']:.2f}%)
+                # 2. FORMATO TELEGRAM (INVIATO SU CLIC O IN AUTOMATICO SU SEMAFORO VERDE)
+                msg_telegram_scheda = (
+                    f"🎯 <b>RADAR RIMBALZI POC & AUDIT AI: #{tk_conf_sel}</b>\n"
+                    f"<i>{nome_esteso_sel}</i>\n"
+                    f"🚦 <b>Score Audit:</b> <code>{score_dec}/100</code> | 🤖 <b>Prob. AI:</b> <code>{prob_ai_c}%</code>\n\n"
+                    f"📊 <b>LIVELLI VOLUMETRICI & DRAWDOWN</b>\n"
+                    f"• Prezzo Attuale: <code>{p_now_c:.{dec_c}f}</code>\n"
+                    f"• POC Storico: <code>{poc_st_c:.{dec_c}f}</code> ({dist_poc_c:+.2f}%)\n"
+                    f"• DD dall'ATH: <code>{dd_ath_c:.2f}%</code> (Media {idx_st['ticker']}: <code>{idx_st['dd_medio']:.2f}%</code>)\n\n"
+                    f"🕰️ <b>MEMORIA STORICA</b>\n"
+                    f"{verdetto_tg}\n\n"
+                    f"⚡ <b>PIANO OPERATIVO (ATR: {atr_c:.{dec_c}f})</b>\n"
+                    f"• Trigger: Chiusura &gt; <code>{res_strutturale_c:.{dec_c}f}</code> ({nome_pattern_c})\n"
+                    f"• 🛑 Stop Loss: <code>{sl_op_c:.{dec_c}f}</code>\n"
+                    f"• 🎯 Take Profit: <code>{tp_op_c:.{dec_c}f}</code>"
+                )
 
-2. TRIGGER DI INGRESSO & MEMORIA STORICA
-• Resistenza Strutturale (10g): {res_strutturale_c:.{dec_c}f} | Candela Oggi: {nome_pattern_c}
-• {verdetto_storico}
+                # Invio automatico su Telegram se scatta Semaforo Verde e la spunta Telegram è attiva
+                chiave_tg_auto = f"tg_auto_sent_{tk_conf_sel}_{pd.Timestamp.now().strftime('%Y-%m-%d')}"
+                if auto_alert_telegram and gg_earn_c > 12 and score_dec >= 70 and trigger_acquisto_valido:
+                    if not st.session_state.get(chiave_tg_auto, False):
+                        if invia_messaggio_telegram_sbloccato(T_ID, msg_telegram_scheda):
+                            st.session_state[chiave_tg_auto] = True
+                            st.toast(f"🚨 Semaforo Verde su {tk_conf_sel}: scheda operativa inviata su Telegram!", icon="🟢")
 
-3. PIANO OPERATIVO (ATR 14 = {atr_c:.{dec_c}f})
-• Trigger Ingresso: Chiusura sopra {res_strutturale_c:.{dec_c}f} con Marubozu / Bullish Engulfing
-• Stop Loss (1.5x ATR): {sl_op_c:.{dec_c}f} | Take Profit (3.0x ATR): {tp_op_c:.{dec_c}f}"""
-
-                st.code(report_pulito, language="text")
-                if st.button("📲 Invia Report Completo su Telegram", key=f"btn_send_rep_{tk_conf_sel}"):
-                    invia_messaggio_telegram_sbloccato(T_ID, f"<pre>{report_pulito}</pre>")
-                    st.toast(f"Report di {tk_conf_sel} inviato su Telegram!", icon="✅")
+                st.markdown("<div style='height: 10px;'></div>", unsafe_allow_html=True)
+                if st.button(f"📲 Invia Scheda {tk_conf_sel} su Telegram", use_container_width=True, key=f"btn_send_rep_{tk_conf_sel}"):
+                    if invia_messaggio_telegram_sbloccato(T_ID, msg_telegram_scheda):
+                        st.toast(f"Scheda operativa di {tk_conf_sel} inviata su Telegram!", icon="✅")
+                    else:
+                        st.error("❌ Invio fallito: verifica che TELEGRAM_TOKEN sia configurato.")
         else:
             st.warning(f"⚠️ Nessun titolo del paniere si trova attualmente entro ±{tolleranza_poc}% dal proprio POC Storico.")
-
