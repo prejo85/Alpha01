@@ -4384,7 +4384,7 @@ if scelta_modulo == "🚀 Breakout Swing & Higher Low":
 # ==============================================================================
 # TAB 05: RADAR RIMBALZI POC STORICO (±2%), BENCHMARK DD & AUDIT AI (PARTE 1/5)
 # ==============================================================================
-if scelta_modulo == "🎯 Radar Rimbalzi POC & Audit AI":
+if scelta_modulo == "🎯 Radar POC & Audit AI":
 
     st.subheader("🎯 Radar Rimbalzi POC Storico (±2%), Benchmark Drawdown & Audit AI")
 
