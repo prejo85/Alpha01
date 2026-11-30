@@ -4858,6 +4858,177 @@ Data Analisi: {pd.Timestamp.now().strftime('%d/%m/%Y %H:%M')} | Benchmark: {idx_
                     if st.button("📲 Invia questo Report su Telegram", key=f"btn_send_rep_{tk_conf_sel}"):
                         invia_messaggio_telegram_sbloccato(T_ID, f"<pre>{report_pulito}</pre>")
                         st.toast(f"Report di {tk_conf_sel} inviato su Telegram!", icon="✅")
+                
+                # ==============================================================
+                # CHECKLIST DECISIONALE DI INGRESSO (DA STUDI DASHBOARD V3)
+                # ==============================================================
+                st.markdown("---")
+                st.markdown(f"#### 🚦 Verdetto Decisionale di Ingresso — **{tk_conf_sel}** (6 Filtri Istituzionali)")
+
+                with st.spinner(f"Esecuzione audit multi-fattore (Earnings, Hurst, Poisson, Volatilità, AI) su {tk_conf_sel}..."):
+                    # 1. Controllo Prossimi Earnings (Anti-Gap)
+                    gg_earn_c = 999
+                    earn_msg_c = "⚪ N/A (Non Azione)"
+                    if not any(x in tk_conf_sel for x in ["-USD", "=F", "=X", "^"]):
+                        try:
+                            ed_c = yf.Ticker(tk_conf_sel).get_earnings_dates(limit=6)
+                            if ed_c is not None and not ed_c.empty:
+                                ed_idx_c = pd.to_datetime(ed_c.index).tz_localize(None)
+                                oggi_c = pd.Timestamp.now().tz_localize(None)
+                                fut_c = ed_idx_c[ed_idx_c >= oggi_c]
+                                if len(fut_c) > 0:
+                                    gg_earn_c = int((fut_c.min() - oggi_c).days)
+                                    earn_msg_c = f"🚨 TRA {gg_earn_c}g ({fut_c.min().strftime('%d/%m')})" if gg_earn_c <= 12 else f"✅ Tra {gg_earn_c}g ({fut_c.min().strftime('%d/%m')})"
+                                else:
+                                    earn_msg_c = "⚪ Data non pubblicata"
+                        except Exception:
+                            earn_msg_c = "⚪ Calendario N/D"
+
+                    # 2. Esponente di Hurst (126g)
+                    lp_c = np.log(c_det.tail(126).values)
+                    lgs_c = range(10, 40)
+                    tau_c = [max(1e-8, float(np.std(lp_c[lg:] - lp_c[:-lg]))) for lg in lgs_c]
+                    hurst_c = float(np.clip(np.polyfit(np.log(list(lgs_c)), np.log(tau_c), 1)[0] * 2.0, 0.05, 0.95))
+
+                    # 3. Volatilità Rolling 30g & Cluster di Poisson
+                    lr_c = np.log(c_det / c_det.shift(1)).dropna()
+                    vol30_c = lr_c.rolling(30).std() * np.sqrt(252) * 100.0
+                    vol_now_c = float(vol30_c.iloc[-1])
+                    vol_calo_c = float(vol30_c.diff(7).iloc[-1]) < 0
+
+                    sog_crash_c = float(lr_c.mean()) - 2.0 * float(lr_c.std())
+                    isc_c = (lr_c <= sog_crash_c).astype(int)
+                    lam_c = float(isc_c.mean()) * 20
+                    kc_recent_c = int(isc_c.rolling(20).sum().tail(10).max())
+                    pval_pois_c = float(1.0 - stats.poisson.cdf(kc_recent_c - 1, mu=max(1e-6, lam_c))) if kc_recent_c > 0 else 1.0
+
+                    # 4. Z-Score (50) & RSI (14)
+                    ma50_c = c_det.rolling(50).mean()
+                    sd50_c = c_det.rolling(50).std().replace(0, 1e-6)
+                    z_series_c = (c_det - ma50_c) / sd50_c
+                    z_now_c = float(z_series_c.iloc[-1])
+
+                    dc_c = c_det.diff()
+                    rsi_series_c = 100.0 - (100.0 / (1.0 + dc_c.where(dc_c > 0, 0).rolling(14).mean() / (-dc_c.where(dc_c < 0, 0)).rolling(14).mean().replace(0, 1e-5)))
+                    rsi_now_c = float(rsi_series_c.iloc[-1])
+
+                    # 5. Trigger Candela Immediato (Price Action)
+                    o_last_c = float(df_det["Open"].astype(float).iloc[-1])
+                    h_prev_c = float(h_det.iloc[-2])
+                    p_prev_c = float(c_det.iloc[-2])
+                    candela_verde_c = (p_now_c > o_last_c) and (p_now_c > p_prev_c)
+                    rottura_max_ieri_c = p_now_c > h_prev_c
+
+                    # 6. Stima Probabilità AI (Random Forest su rimbalzi passati)
+                    prob_ai_c = 50.0
+                    try:
+                        from sklearn.ensemble import RandomForestClassifier
+                        sma200_s_c = c_det.rolling(200).mean()
+                        dist_sma_c = ((c_det - sma200_s_c) / sma200_s_c) * 100.0
+                        atr_s_c = tr_c.rolling(14).mean()
+                        sig_ai_c = ((z_series_c <= -1.2) & (z_series_c.shift(1) > -1.2)).astype(int).to_numpy()
+                        ca, ha, la, atra = c_det.to_numpy(), h_det.to_numpy(), l_det.to_numpy(), atr_s_c.to_numpy()
+                        da, za, ra, va = dist_sma_c.to_numpy(), z_series_c.to_numpy(), rsi_series_c.to_numpy(), vol30_c.reindex(c_det.index).bfill().to_numpy()
+
+                        X_r, y_r = [], []
+                        for idx_i in range(205, len(ca) - 20):
+                            if sig_ai_c[idx_i] == 1 and atra[idx_i] > 0 and not np.isnan(da[idx_i]):
+                                ep_i = ca[idx_i]
+                                sl_i = ep_i - 1.5 * atra[idx_i]
+                                tp_i = ep_i + 3.0 * atra[idx_i]
+                                lbl_i = 0
+                                for stp in range(1, 21):
+                                    if la[idx_i + stp] <= sl_i:
+                                        lbl_i = 0
+                                        break
+                                    if ha[idx_i + stp] >= tp_i:
+                                        lbl_i = 1
+                                        break
+                                X_r.append([da[idx_i], za[idx_i], ra[idx_i], va[idx_i]])
+                                y_r.append(lbl_i)
+                        if len(X_r) >= 20 and len(set(y_r)) == 2:
+                            clf_c = RandomForestClassifier(n_estimators=120, max_depth=3, random_state=42, class_weight="balanced")
+                            clf_c.fit(np.array(X_r), np.array(y_r))
+                            prob_ai_c = round(float(clf_c.predict_proba(np.array([[da[-1], za[-1], ra[-1], va[-1]]]))[0, 1]) * 100.0, 1)
+                    except Exception:
+                        prob_ai_c = 50.0
+                # Calcolo Punteggio Decisionale (0 - 100)
+                score_dec = 0
+                righe_check = []
+
+                # Check 1: Earnings
+                if gg_earn_c > 12:
+                    score_dec += 15
+                    esito_e = "✅ PASSATO (Nessun gap imminente)"
+                else:
+                    score_dec -= 25
+                    esito_e = "❌ BLOCCO (Trimestrale troppo vicina)"
+                righe_check.append({"Criterio Decisionale": "1. Calendario Earnings (Anti-Gap)", "Valore Rilevato": earn_msg_c, "Esito": esito_e})
+
+                # Check 2: Volatilità & Poisson
+                if vol_calo_c and pval_pois_c < 0.10:
+                    score_dec += 20
+                    esito_v = "✅ OTTIMO (Capitolazione + Volatilità in rientro)"
+                elif vol_calo_c:
+                    score_dec += 15
+                    esito_v = "✅ POSITIVO (Volatilità 30g in calo)"
+                else:
+                    esito_v = "⚠️ ATTENZIONE (Volatilità ancora in aumento)"
+                righe_check.append({"Criterio Decisionale": "2. Volatilità 30g & Cluster Poisson", "Valore Rilevato": f"Vol: {vol_now_c:.1f}% ({'In calo' if vol_calo_c else 'In salita'}) | Pois p={pval_pois_c:.2f}", "Esito": esito_v})
+
+                # Check 3: Hurst
+                if hurst_c <= 0.50:
+                    score_dec += 15
+                    esito_h = "✅ IDEALE (Regime Mean-Reverting per rimbalzi)"
+                else:
+                    score_dec += 8
+                    esito_h = "🟡 TREND-FOLLOWING (Richiede rottura massimi)"
+                righe_check.append({"Criterio Decisionale": "3. Esponente di Hurst (126g)", "Valore Rilevato": f"H = {hurst_c:.2f}", "Esito": esito_h})
+
+                # Check 4: Z-Score & RSI
+                if z_now_c <= -1.0 or rsi_now_c <= 45.0:
+                    score_dec += 15
+                    esito_z = "✅ SCARICO (Spazio per rimbalzo statistico)"
+                else:
+                    score_dec += 5
+                    esito_z = "⚪ NEUTRO (Non in ipervenduto)"
+                righe_check.append({"Criterio Decisionale": "4. Tensione Z-Score (50) & RSI (14)", "Valore Rilevato": f"Z: {z_now_c:+.2f} | RSI: {rsi_now_c:.1f}", "Esito": esito_z})
+
+                # Check 5: Probabilità AI
+                if prob_ai_c >= 58.0:
+                    score_dec += 20
+                    esito_ai = "✅ APPROVATO DALL'AI (Alta probabilità TP)"
+                elif prob_ai_c >= 50.0:
+                    score_dec += 10
+                    esito_ai = "🟡 NEUTRALE (Probabilità nella media)"
+                else:
+                    esito_ai = "❌ SCONSIGLIATO DALL'AI (Bassa probabilità)"
+                righe_check.append({"Criterio Decisionale": "5. Probabilità AI (Random Forest)", "Valore Rilevato": f"{prob_ai_c:.1f} %", "Esito": esito_ai})
+
+                # Check 6: Trigger Candela Immediato
+                if rottura_max_ieri_c and candela_verde_c:
+                    score_dec += 15
+                    esito_tr = "✅ TRIGGER ATTIVO (Rottura max ieri + chiusura verde)"
+                elif candela_verde_c:
+                    score_dec += 8
+                    esito_tr = "🟡 REAZIONE INIZIALE (Candela verde su POC)"
+                else:
+                    esito_tr = "⏳ ATTENDI TRIGGER (Nessuna candela di inversione oggi)"
+                righe_check.append({"Criterio Decisionale": "6. Price Action / Trigger Candela", "Valore Rilevato": f"Close: {p_now_c:.{dec_c}f} vs Max Ieri: {h_prev_c:.{dec_c}f}", "Esito": esito_tr})
+
+                score_dec = max(0, min(100, score_dec))
+
+                # Banner Semaforo Finale
+                if gg_earn_c <= 12:
+                    st.error(f"🛑 **NON ENTRARE ORA — RISCHIO EARNINGS ({tk_conf_sel}):** Trimestrale tra {gg_earn_c} giorni. Attendi l'uscita dei dati.")
+                elif score_dec >= 70 and candela_verde_c:
+                    st.success(f"🟢 **SEMAFORO VERDE — ENTRA A MERCATO ({tk_conf_sel} | Score: {score_dec}/100):** Supporto POC Storico confermato da volatilità in rientro, AI ({prob_ai_c}%) e reazione del prezzo.")
+                elif score_dec >= 50:
+                    st.warning(f"🟡 **SEMAFORO GIALLO — METTI IN WATCHLIST & ATTENDI TRIGGER ({tk_conf_sel} | Score: {score_dec}/100):** Il livello POC è valido, ma attendi la rottura del massimo di ieri (`{h_prev_c:.{dec_c}f}`) per entrare.")
+                else:
+                    st.error(f"🔴 **SEMAFORO ROSSO — NON ENTRARE ({tk_conf_sel} | Score: {score_dec}/100):** Mancano conferme di esaurimento vendite o l'AI segnala bassa probabilità di rimbalzo.")
+
+                st.dataframe(pd.DataFrame(righe_check), use_container_width=True, hide_index=True)
 
         else:
             st.warning(f"⚠️ Nessun titolo del paniere si trova attualmente entro ±{tolleranza_poc}% dal proprio POC Storico con i filtri selezionati.")
