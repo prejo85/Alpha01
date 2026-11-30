@@ -924,6 +924,80 @@ def calc_vp(df, div=200):
         else: idx_a += 1; v_current += v_p
     return poc, prices[min(div - 1, idx_a)], prices[max(0, idx_b)], prices, vols_list
 
+@st.cache_data(ttl=1800, show_spinner=False)
+def scansiona_poc_paniere(lista_tickers, timeframe="1d", giorni_recenti=90):
+    risultati = []
+    for i in range(0, len(lista_tickers), 25):
+        blocco = lista_tickers[i:i + 25]
+        try:
+            df_batch = yf.download(
+                tickers=blocco,
+                period="max",
+                interval=timeframe,
+                group_by="ticker",
+                auto_adjust=False,
+                threads=False,
+                progress=False
+            )
+        except Exception:
+            continue
+
+        for tk in blocco:
+            try:
+                if isinstance(df_batch.columns, pd.MultiIndex):
+                    if tk not in df_batch.columns.get_level_values(0):
+                        continue
+                    df_t = df_batch[tk].dropna(subset=["Close", "High", "Low", "Volume"])
+                else:
+                    df_t = df_batch.dropna(subset=["Close", "High", "Low", "Volume"])
+
+                if len(df_t) < 30:
+                    continue
+
+                close_s = df_t["Close"].astype(float)
+                high_s = df_t["High"].astype(float)
+                p_att = float(close_s.iloc[-1])
+                ath = float(high_s.max())
+                d_ath = high_s.idxmax()
+                dd_ath = ((p_att - ath) / ath) * 100.0 if ath > 0 else 0.0
+
+                p1, _, _, _, _ = calc_vp(df_t, div=100)
+                df_ath = df_t.loc[d_ath:]
+                if len(df_ath) < 10:
+                    df_ath = df_t.tail(15)
+                p2, _, _, _, _ = calc_vp(df_ath, div=80)
+                p3, _, _, _, _ = calc_vp(df_t.tail(giorni_recenti), div=80)
+
+                if None in (p1, p2, p3):
+                    continue
+
+                d1 = ((p_att - p1) / p1) * 100.0
+                d2 = ((p_att - p2) / p2) * 100.0
+                d3 = ((p_att - p3) / p3) * 100.0
+
+                sopra_tutti = (p_att >= p1) and (p_att >= p2) and (p_att >= p3)
+                sotto_tutti = (p_att < p1) and (p_att < p2) and (p_att < p3)
+                regime = "🟢 SOPRA TUTTI I 3 POC" if sopra_tutti else ("🔴 SOTTO TUTTI I 3 POC" if sotto_tutti else "🟡 MISTO / TRANSIZIONE")
+
+                dec = 4 if "-USD" in tk or "=X" in tk else 2
+                risultati.append({
+                    "Ticker": tk,
+                    "Prezzo": round(p_att, dec),
+                    "DD ATH %": round(dd_ath, 2),
+                    "POC Storico": round(p1, dec),
+                    "Dist. Storico %": round(d1, 2),
+                    "POC ATH": round(p2, dec),
+                    "Dist. ATH %": round(d2, 2),
+                    "POC Recente": round(p3, dec),
+                    "Dist. Recente %": round(d3, 2),
+                    "Regime 3-POC": regime
+                })
+            except Exception:
+                continue
+
+    return pd.DataFrame(risultati)
+
+
 def rileva_wedge_e_marubozu(df_in, finestra=35, soglia_corpo_pct=75.0):
     res_default = {
         "wedge_valido": False, "breakout_marubozu": False,
@@ -1535,8 +1609,8 @@ if scelta_modulo == "🏠 Home Page":
                 key="home_alerts_table"
             )
             sel_al = ev_al_home.get("selection", {}).get("rows", []) if isinstance(ev_al_home, dict) else getattr(ev_al_home.selection, "rows", [])
-            if len(sel_al) > 0 and sel_al < len(df_al_h):
-                tk_jump_al = str(df_al_h.iloc[sel_al]["Ticker"])
+            if len(sel_al) > 0 and sel_al[0] < len(df_al_h):
+                tk_jump_al = str(df_al_h.iloc[sel_al[0]]["Ticker"])
                 def _apri_al_tv(s_tk=tk_jump_al):
                     st.session_state["tv_test_tk"] = s_tk
                     st.session_state["menu_navigazione_moduli"] = "🧪 TradingView Pro"
@@ -2004,7 +2078,7 @@ if scelta_modulo == "📁 Analisi Triple-POC":
                             ic, dir_n = ("🟢", "LONG") if is_long else ("🔴", "SHORT")
                             
                             d_lf = df_s.index[-1]
-                            d_li_rischio = df_s.index[-8] if len(df_s) > 8 else df_s.index
+                            d_li_rischio = df_s.index[-8] if len(df_s) > 8 else df_s.index[0]
                                 
                             if mostra_rr and not np.isnan(atr_att):
                                 fig.add_shape(type="rect", x0=d_li_rischio, x1=d_lf, y0=min(p_att, tp), y1=max(p_att, tp), fillcolor=col_z, line=dict(width=0), row=r_idx, col=1)
@@ -4182,5 +4256,74 @@ if scelta_modulo == "🚀 Breakout Swing & Higher Low":
                 st.warning("⚠️ Nessun breakout ha superato contemporaneamente i filtri Marubozu + POC Storico/ATH + Volumi. Prova ad abbassare leggermente RVOL o CMF.")
         else:
             st.error("❌ Dati storici insufficienti per elaborare l'analisi su questo orizzonte temporale.")
-                       
+
+# ==============================================================================
+# TAB 05: CONFLUENZA POC & DRAWDOWN
+# ==============================================================================
+if scelta_modulo == "🎯 Confluenza POC & Drawdown":
+
+    st.subheader("🎯 Radar di Confluenza: Supporti Volumetrici (POC) + Drawdown Statistico")
+
+    c_col1, c_col2, c_col3 = st.columns(3)
+    with c_col1:
+        conf_macro = st.selectbox("1️⃣ Macro Mercato:", list(GERARCHIA_MERCATI.keys()), key="conf_macro")
+    with c_col2:
+        conf_borse = list(GERARCHIA_MERCATI[conf_macro].keys())
+        conf_borsa = st.selectbox("2️⃣ Borsa / Indice:", conf_borse, key=f"conf_borsa_{conf_macro}")
+    with c_col3:
+        conf_caps = GERARCHIA_MERCATI[conf_macro][conf_borsa]
+        conf_cap = st.selectbox("3️⃣ Capitalizzazione:", conf_caps, key=f"conf_cap_{conf_macro}_{conf_borsa}")
+
+    f_c1, f_c2 = st.columns(2)
+    with f_c1:
+        max_dist_poc = st.slider("📏 Distanza massima dal POC Storico o ATH (%):", 1.0, 15.0, 5.0, 0.5, key="conf_dist_poc")
+    with f_c2:
+        min_dd_conf = st.slider("📉 Drawdown minimo richiesto dall'ATH (%):", 0, 80, 15, 5, key="conf_min_dd")
+
+    conf_tickers_str, conf_fonte = scarica_paniere_universale(conf_macro, conf_borsa, conf_cap)
+    st.caption(f"📌 **{conf_macro} — {conf_borsa}** | {conf_fonte}")
+
+    if st.button("🎯 Avvia Scansione Confluenza POC + Drawdown", type="primary", use_container_width=True):
+        lista_conf = [t.strip().upper() for t in conf_tickers_str.split(",") if t.strip()]
+        with st.spinner(f"Incrocio Volume Profile (POC) e Statistiche Drawdown su {len(lista_conf)} asset..."):
+            df_poc_c = scansiona_poc_paniere(lista_conf, timeframe="1d", giorni_recenti=90)
+            df_dd_c, _ = calcola_stats_drawdown_paniere(lista_conf, periodo_storico="5y")
+
+            if not df_poc_c.empty and not df_dd_c.empty:
+                df_merge = pd.merge(
+                    df_poc_c,
+                    df_dd_c[["Ticker", "Descrizione", "Score Smart Money", "CMF (20g)", "Severità Storica (Pct)", "Giorni Stimati al Recupero"]],
+                    on="Ticker",
+                    how="inner"
+                )
+                cond_vicino_poc = (df_merge["Dist. Storico %"].abs() <= max_dist_poc) | (df_merge["Dist. ATH %"].abs() <= max_dist_poc)
+                cond_dd = df_merge["DD ATH %"] <= -float(min_dd_conf)
+                df_confluenza = df_merge[cond_vicino_poc & cond_dd].sort_values(by="Score Smart Money", ascending=False).reset_index(drop=True)
+                st.session_state["df_confluenza_cache"] = df_confluenza
+            else:
+                st.session_state["df_confluenza_cache"] = pd.DataFrame()
+
+    if "df_confluenza_cache" in st.session_state:
+        df_res_conf = st.session_state["df_confluenza_cache"]
+        if not df_res_conf.empty:
+            st.success(f"✅ Trovati **{len(df_res_conf)} asset** in confluenza tra supporto POC e fascia di Drawdown!")
+            ev_conf = st.dataframe(
+                df_res_conf,
+                use_container_width=True,
+                hide_index=True,
+                on_select="rerun",
+                selection_mode="single-row",
+                key="tab_confluenza_interattiva"
+            )
+            sel_c = ev_conf.get("selection", {}).get("rows", []) if isinstance(ev_conf, dict) else getattr(ev_conf.selection, "rows", [])
+            if len(sel_c) > 0 and sel_c[0] < len(df_res_conf):
+                tk_conf_sel = str(df_res_conf.iloc[sel_c[0]]["Ticker"])
+                def _apri_conf_tv(s_tk=tk_conf_sel):
+                    st.session_state["tv_test_tk"] = s_tk
+                    st.session_state["menu_navigazione_moduli"] = "🧪 TradingView Pro"
+                    st.session_state["jump_to_modulo"] = "🧪 TradingView Pro"
+                st.button(f"🧪 Apri {tk_conf_sel} su TradingView Pro", type="primary", use_container_width=True, on_click=_apri_conf_tv)
+        else:
+            st.warning("⚠️ Nessun asset rientra nei parametri selezionati. Prova ad ampliare la distanza dal POC o a ridurre il Drawdown minimo.")
+
 
