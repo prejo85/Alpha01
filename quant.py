@@ -4382,9 +4382,9 @@ if scelta_modulo == "🚀 Breakout Swing & Higher Low":
             st.error("❌ Dati storici insufficienti per elaborare l'analisi su questo orizzonte temporale.")
 
 # ==============================================================================
-# TAB 05: RADAR RIMBALZI POC STORICO (±2%), DRAWDOWN INDICE & AUDIT AI
+# TAB 05: RADAR RIMBALZI POC STORICO (±2%), BENCHMARK DD & AUDIT AI (PARTE 1/5)
 # ==============================================================================
-if scelta_modulo == "🎯 Radar POC & Audit AI":
+if scelta_modulo == "🎯 Radar Rimbalzi POC & Audit AI":
 
     st.subheader("🎯 Radar Rimbalzi POC Storico (±2%), Benchmark Drawdown & Audit AI")
 
@@ -4394,32 +4394,22 @@ if scelta_modulo == "🎯 Radar POC & Audit AI":
         Questo laboratorio automatizza la ricerca di **rimbalzi istituzionali ad alta probabilità (*Mean-Reversion*)**, filtrando i falsi segnali e le *Value Trap* attraverso una selezione a **3 stadi**:
 
         #### 1️⃣ Fase 1 — Screening Volumetrico & Benchmark (La Tabella)
-        * **Test del POC Storico (±2%):** Scansiona l'intero paniere e isola solo i titoli il cui prezzo attuale rientra nella fascia **±2%** attorno al *Point of Control* storico assoluto (il livello di prezzo con la massima concentrazione di liquidità istituzionale).
-        * **Confronto con il Drawdown Medio dell'Indice:** Rapporta il calo attuale del titolo dall'All-Time High (`DD ATH %`) al **Drawdown Medio Storico del suo Indice di riferimento** (`^GSPC`, `FTSEMIB.MI`, `^STOXX50E`, `BTC-USD`). Quando `Diff vs DD Medio Indice % < 0`, il titolo ha già scontato un ribasso superiore alla media fisiologica di mercato proprio su un supporto chiave.
-        * **Alert Automatici:** I titoli rilevati vengono salvati nel registro cloud (`alerts_geometrici_v2.json`) e notificati su **Telegram** con i livelli esatti.
+        * **Test del POC Storico (±2%):** Scansiona l'intero paniere e isola solo i titoli il cui prezzo attuale rientra nella fascia **±2%** attorno al *Point of Control* storico assoluto.
+        * **Confronto con il Drawdown Medio dell'Indice:** Rapporta il calo attuale del titolo dall'All-Time High (`DD ATH %`) al **Drawdown Medio Storico del suo Indice di riferimento** (`^GSPC`, `FTSEMIB.MI`, `^STOXX50E`, `BTC-USD`).
+        * **Alert Automatici:** I titoli rilevati vengono salvati nel registro cloud (`alerts_geometrici_v2.json`) e notificati su **Telegram**.
 
         #### 2️⃣ Fase 2 — Memoria Storica del Drawdown (La Scheda Titolo)
-        * Cliccando su una riga della tabella, l'algoritmo ricerca in tutto lo storico passato del titolo gli episodi in cui ha toccato una **profondità di drawdown simile a quella attuale (±3.5%)**.
-        * Misura quante volte il titolo è **risalito a 30 e 60 giorni**, dove si trovava il POC in quel momento, con quale **candela** ha rotto il bottom (Marubozu, Hammer) e se c'è stato un cambio di momentum sullo **Z-Score (50)**.
+        * Cliccando su una riga della tabella, l'algoritmo ricerca in tutto lo storico passato del titolo gli episodi in cui ha toccato una **profondità di drawdown simile a quella attuale (±3.5%)**, misurando quante volte è risalito a 30/60 giorni, la posizione del POC all'epoca, la candela di rottura e lo Z-Score.
 
         #### 3️⃣ Fase 3 — Verdetto Decisionale di Ingresso (Audit AI a 6 Filtri)
-        Prima di aprire l'operazione, il semaforo finale assegna uno **Score (0–100)** verificando 6 condizioni:
-        1. **🛡️ Calendario Earnings (Anti-Gap):** Blocca l'ingresso se la trimestrale dista meno di **12 giorni** (evita i gap overnight).
+        Il semaforo finale assegna uno **Score (0–100)** verificando 6 condizioni:
+        1. **🛡️ Calendario Earnings (Anti-Gap):** Blocca l'ingresso se la trimestrale dista meno di **12 giorni**.
         2. **⚡ Volatilità 30g & Poisson:** Verifica che le vendite forzate siano in esaurimento (volatilità in calo dai picchi).
-        3. **🧭 Esponente di Hurst (126g):** Premia i titoli in regime *Mean-Reverting* ($H \\le 0.50$), naturalmente predisposti a rimbalzare sui supporti.
-        4. **🌀 Z-Score (50) & RSI (14):** Conferma che il titolo sia statisticamente scarico con spazio di risalita.
-        5. **🤖 Probabilità AI (Random Forest):** Stima la probabilità storica che il rimbalzo dal livello attuale raggiunga il Take Profit (`3.0x ATR`) prima dello Stop Loss (`1.5x ATR`).
-        6. **🕯️ Trigger Price Action:** Richiede una candela verde di reazione o la rottura del massimo della seduta precedente.
-
-        ---
-
-        ### ⚙️ Regole di Esecuzione & Risk Management
-        * **🟢 Semaforo Verde (Score ≥ 70 + Candela Verde):** Ingresso valido a mercato o su rottura del massimo giornaliero.
-        * **🟡 Semaforo Giallo (Score 50–69):** Livello volumetrico valido ma trigger non ancora scattato; mantieni l'alert attivo e attendi conferma.
-        * **🔴 Semaforo Rosso / Blocco Earnings:** Scarta l'operazione e passa al titolo successivo.
-        * **Gestione Posizione:** Stop Loss tassativo a **`1.5 × ATR (14)`** sotto il punto di ingresso; Take Profit primario a **`3.0 × ATR (14)`** (Rapporto Rischio/Rendimento **1:2**).
+        3. **🧭 Esponente di Hurst (126g):** Premia i titoli in regime *Mean-Reverting* ($H \\le 0.50$).
+        4. **🌀 Z-Score (50) & RSI (14):** Conferma che il titolo sia statisticamente scarico.
+        5. **🤖 Probabilità AI (Random Forest):** Stima la probabilità storica che il rimbalzo raggiunga il Take Profit (`3.0x ATR`) prima dello Stop Loss (`1.5x ATR`).
+        6. **🔥 Rottura Strutturale (10g) + Marubozu / Bullish Engulfing:** Il segnale di acquisto scatta **solo** se il prezzo chiude sopra il massimo delle ultime **10 sedute** con una **Marubozu** (corpo ≥ 70%) o un **Bullish Engulfing**.
         """)
-
 
     c_col1, c_col2, c_col3 = st.columns(3)
     with c_col1:
@@ -4451,7 +4441,7 @@ if scelta_modulo == "🎯 Radar POC & Audit AI":
     conf_tickers_str, conf_fonte = scarica_paniere_universale(conf_macro, conf_borsa, conf_cap)
     st.caption(f"📌 **{conf_macro} — {conf_borsa}** | Benchmark: `{ticker_indice_rif}` | {conf_fonte}")
     # ==========================================================================
-    # TAB 05: SCANSIONE, ALERT TELEGRAM & KPI BENCHMARK (PARTE 2/4)
+    # TAB 05: SCANSIONE, ALERT TELEGRAM & KPI BENCHMARK (PARTE 2/5)
     # ==========================================================================
     if st.button("🎯 Scansiona POC Storico (±2%) & Confronta DD Indice", type="primary", use_container_width=True):
         lista_conf = [t.strip().upper() for t in conf_tickers_str.split(",") if t.strip()]
@@ -4542,7 +4532,7 @@ if scelta_modulo == "🎯 Radar POC & Audit AI":
                             json.dump(db_alerts, f_w, indent=4)
 
                         msg_tg = (
-                            f"🎯 <b>ALERT CONFLUENZA POC STORICO (±{tolleranza_poc}%)</b>\n"
+                            f"🎯 <b>ALERT RADAR POC STORICO (±{tolleranza_poc}%)</b>\n"
                             f"Indice: {ticker_indice_rif} (DD Medio: {dd_medio_indice:.2f}% | Attuale: {dd_attuale_indice:.2f}%)\n\n"
                             + "\n".join(righe_tg)
                         )
@@ -4567,10 +4557,10 @@ if scelta_modulo == "🎯 Radar POC & Audit AI":
             else:
                 st.metric("🎯 Titoli in Area POC", "0", "Nessun titolo nel range")
         # ======================================================================
-        # TAB 05: TABELLA INTERATTIVA & METRICHE PRINCIPALI TITOLO (PARTE 3/4)
+        # TAB 05: TABELLA INTERATTIVA & METRICHE TITOLO SELEZIONATO (PARTE 3A)
         # ======================================================================
         if not df_res_conf.empty:
-            st.success(f"✅ Trovati **{len(df_res_conf)} titoli** in area ±{tolleranza_poc}% dal POC Storico! Clicca su una riga per aprire la scheda grafica dettagliata.")
+            st.success(f"✅ Trovati **{len(df_res_conf)} titoli** in area ±{tolleranza_poc}% dal POC Storico! Clicca su una riga per aprire l'analisi completa.")
             cols_mostra = [
                 "Ticker", "Prezzo", "POC Storico", "Dist. Storico %",
                 "DD ATH %", "DD Medio Indice %", "Diff vs DD Medio Indice %", "Regime 3-POC"
@@ -4617,7 +4607,7 @@ if scelta_modulo == "🎯 Radar POC & Audit AI":
                         except Exception:
                             pass
 
-            with st.spinner(f"Caricamento storico completo, Volume Profile e livelli operativi per {tk_conf_sel}..."):
+            with st.spinner(f"Caricamento storico completo, Volume Profile e Audit AI per {tk_conf_sel}..."):
                 df_det = yf.download(tickers=tk_conf_sel, period="max", interval="1d", auto_adjust=False, multi_level_index=False, progress=False)
 
             if df_det is not None and len(df_det) > 30:
@@ -4639,6 +4629,7 @@ if scelta_modulo == "🎯 Radar POC & Audit AI":
                 sl_op_c = p_now_c - (1.5 * atr_c)
                 tp_op_c = p_now_c + (3.0 * atr_c)
                 dist_poc_c = ((p_now_c - poc_st_c) / poc_st_c) * 100.0 if poc_st_c else 0.0
+                res_strutturale_c = float(h_det.iloc[-11:-1].max())
 
                 m1, m2, m3, m4 = st.columns(4)
                 with m1:
@@ -4648,9 +4639,9 @@ if scelta_modulo == "🎯 Radar POC & Audit AI":
                 with m3:
                     st.metric("📉 Drawdown dall'ATH", f"{dd_ath_c:.2f}%", f"vs DD Medio {idx_st['ticker']}: {dd_ath_c - idx_st['dd_medio']:+.2f}%")
                 with m4:
-                    st.metric("🎯 Livelli Operativi (ATR 1:2)", f"TP: {tp_op_c:.{dec_c}f}", f"SL: {sl_op_c:.{dec_c}f} (ATR: {atr_c:.2f})", delta_color="off")
+                    st.metric("🎯 Livelli Operativi (ATR 1:2)", f"TP: {tp_op_c:.{dec_c}f}", f"SL: {sl_op_c:.{dec_c}f} | Trigger: >{res_strutturale_c:.{dec_c}f}", delta_color="off")
                 # ==============================================================
-                # TAB 05: GRAFICO INTERATTIVO TITOLO & DRAWDOWN (PARTE 4/4)
+                # TAB 05: GRAFICO PLOTLY INTERATTIVO (PARTE 3B)
                 # ==============================================================
                 df_plot_c = df_det.tail(756).copy()
                 c_plot = df_plot_c["Close"].astype(float)
@@ -4663,18 +4654,15 @@ if scelta_modulo == "🎯 Radar POC & Audit AI":
                     vertical_spacing=0.06,
                     row_heights=[0.68, 0.32],
                     subplot_titles=(
-                        f"{tk_conf_sel} — Candele, POC Storico Assoluto ({poc_st_c:.{dec_c}f}), Fascia ±{tolleranza_poc}% & Livelli SL/TP",
+                        f"{tk_conf_sel} — Candele, POC Storico ({poc_st_c:.{dec_c}f}), Resistenza Trigger ({res_strutturale_c:.{dec_c}f}) & Livelli SL/TP",
                         f"Curva Drawdown % dall'ATH vs Drawdown Medio {idx_st['ticker']} ({idx_st['dd_medio']:.2f}%)"
                     )
                 )
 
                 fig_conf.add_trace(grp.Candlestick(
-                    x=df_plot_c.index,
-                    open=df_plot_c["Open"].astype(float),
-                    high=df_plot_c["High"].astype(float),
-                    low=df_plot_c["Low"].astype(float),
-                    close=c_plot,
-                    name=tk_conf_sel
+                    x=df_plot_c.index, open=df_plot_c["Open"].astype(float),
+                    high=df_plot_c["High"].astype(float), low=df_plot_c["Low"].astype(float),
+                    close=c_plot, name=tk_conf_sel
                 ), row=1, col=1)
 
                 fig_conf.add_trace(grp.Scatter(
@@ -4696,191 +4684,33 @@ if scelta_modulo == "🎯 Radar POC & Audit AI":
                         w_days = int(max(1, (float(vp_vols_c[k_vp]) / m_v) * (ext_days_c * 0.18)))
                         in_va = (val_st_c <= y0_b <= vah_st_c)
                         fig_conf.add_shape(
-                            type="rect",
-                            x0=d_i_c, x1=d_i_c + pd.Timedelta(days=w_days),
+                            type="rect", x0=d_i_c, x1=d_i_c + pd.Timedelta(days=w_days),
                             y0=y0_b, y1=float(vp_prices_c[idx_e]),
                             fillcolor="rgba(56, 189, 248, 0.22)" if in_va else "rgba(148, 163, 184, 0.08)",
                             line=dict(width=0), row=1, col=1
                         )
 
-                poc_up_band = poc_st_c * (1.0 + float(tolleranza_poc) / 100.0)
-                poc_dn_band = poc_st_c * (1.0 - float(tolleranza_poc) / 100.0)
-                fig_conf.add_shape(
-                    type="rect",
-                    x0=df_plot_c.index.min(), x1=df_plot_c.index[-1],
-                    y0=poc_dn_band, y1=poc_up_band,
-                    fillcolor="rgba(239, 68, 68, 0.14)", line=dict(width=0),
-                    row=1, col=1
-                )
-
+                fig_conf.add_shape(type="rect", x0=df_plot_c.index.min(), x1=df_plot_c.index[-1], y0=poc_st_c * (1.0 - float(tolleranza_poc) / 100.0), y1=poc_st_c * (1.0 + float(tolleranza_poc) / 100.0), fillcolor="rgba(239, 68, 68, 0.14)", line=dict(width=0), row=1, col=1)
                 fig_conf.add_shape(type="line", x0=df_plot_c.index.min(), x1=df_plot_c.index[-1], y0=poc_st_c, y1=poc_st_c, line=dict(color="#ef4444", width=2.4), row=1, col=1)
                 fig_conf.add_annotation(x=df_plot_c.index[-1], y=poc_st_c, text=f"🔴 POC Storico: {poc_st_c:.{dec_c}f}", showarrow=False, xanchor="right", yshift=11, font=dict(color="#ef4444", size=10, weight="bold"), bgcolor="rgba(15,23,42,0.88)", row=1, col=1)
 
                 d_box_start = df_plot_c.index[-min(15, len(df_plot_c))]
+                fig_conf.add_shape(type="line", x0=d_box_start, x1=df_plot_c.index[-1], y0=res_strutturale_c, y1=res_strutturale_c, line=dict(color="#38bdf8", width=1.8, dash="dot"), row=1, col=1)
                 fig_conf.add_shape(type="line", x0=d_box_start, x1=df_plot_c.index[-1], y0=tp_op_c, y1=tp_op_c, line=dict(color="#22c55e", width=1.8, dash="dash"), row=1, col=1)
                 fig_conf.add_shape(type="line", x0=d_box_start, x1=df_plot_c.index[-1], y0=sl_op_c, y1=sl_op_c, line=dict(color="#f59e0b", width=1.8, dash="dash"), row=1, col=1)
 
-                fig_conf.add_trace(grp.Scatter(
-                    x=df_plot_c.index, y=dd_plot, mode="lines",
-                    name="Drawdown Titolo %", line=dict(color="#38bdf8", width=1.8),
-                    fill="tozeroy", fillcolor="rgba(56, 189, 248, 0.18)"
-                ), row=2, col=1)
-                fig_conf.add_hline(
-                    y=idx_st["dd_medio"], line_dash="dash", line_color="#ef4444",
-                    annotation_text=f"DD Medio {idx_st['ticker']}: {idx_st['dd_medio']:.2f}%",
-                    row=2, col=1
-                )
+                fig_conf.add_trace(grp.Scatter(x=df_plot_c.index, y=dd_plot, mode="lines", name="Drawdown Titolo %", line=dict(color="#38bdf8", width=1.8), fill="tozeroy", fillcolor="rgba(56, 189, 248, 0.18)"), row=2, col=1)
+                fig_conf.add_hline(y=idx_st["dd_medio"], line_dash="dash", line_color="#ef4444", annotation_text=f"DD Medio {idx_st['ticker']}: {idx_st['dd_medio']:.2f}%", row=2, col=1)
 
-                fig_conf.update_layout(
-                    template="plotly_dark",
-                    height=680,
-                    margin=dict(l=20, r=20, t=30, b=20),
-                    xaxis_rangeslider_visible=False,
-                    dragmode="pan",
-                    showlegend=False
-                )
-                fig_conf.update_yaxes(title_text=f"Prezzo {tk_conf_sel}", fixedrange=False, row=1, col=1)
-                fig_conf.update_yaxes(title_text="Drawdown %", fixedrange=False, row=2, col=1)
-                fig_conf.update_xaxes(fixedrange=False)
-
+                fig_conf.update_layout(template="plotly_dark", height=660, margin=dict(l=20, r=20, t=30, b=20), xaxis_rangeslider_visible=False, dragmode="pan", showlegend=False)
                 st.plotly_chart(fig_conf, use_container_width=True, key=f"conf_detail_chart_{tk_conf_sel}", config={"scrollZoom": True})
-                
                 # ==============================================================
-                # ANALISI ANALOGHI STORICI: COSA È SUCCESSO A QUESTO LIVELLO DI DD?
-                # ==============================================================
-                st.markdown("---")
-                st.markdown(f"#### 🕰️ Memoria Storica del Drawdown ({dd_ath_c:.2f}%): Comportamento Passato, POC & Z-Score")
-                st.caption(
-                    f"Ricerca automatica su tutto lo storico di **{tk_conf_sel}** dei momenti passati in cui il titolo ha toccato "
-                    f"un drawdown simile a quello attuale (**{dd_ath_c:.2f}% ± 3.5%**)."
-                )
-
-                df_analoghi = analizza_analoghi_storici_dd(df_det, dd_ath_c, tolleranza_dd=3.5)
-
-                if not df_analoghi.empty:
-                    n_ep = len(df_analoghi)
-                    n_risaliti = int((df_analoghi["Ret. 60g %"] > 0).sum())
-                    prob_rimbalzo = (n_risaliti / n_ep) * 100.0
-                    ret_medio_60 = float(df_analoghi["Ret. 60g %"].mean())
-                    sul_poc_count = int(df_analoghi["POC Storico All'Epoca"].str.contains("SUL POC|Sopra POC", na=False).sum())
-
-                    ak1, ak2, ak3, ak4 = st.columns(4)
-                    with ak1:
-                        st.metric("Episodi Storici Simili", f"{n_ep} volte", f"Fascia DD ~ {dd_ath_c:.1f}%", delta_color="off")
-                    with ak2:
-                        st.metric("Probabilità di Risalita (60g)", f"{prob_rimbalzo:.0f}%", f"{n_risaliti} risaliti su {n_ep}", delta_color="normal")
-                    with ak3:
-                        st.metric("Rendimento Medio a 60g", f"{ret_medio_60:+.2f}%", f"A 30g: {df_analoghi['Ret. 30g %'].mean():+.2f}%", delta_color="normal")
-                    with ak4:
-                        st.metric("Confluenza POC Passata", f"{sul_poc_count} su {n_ep}", "Episodi sopra/sul POC storico", delta_color="off")
-
-                    st.dataframe(df_analoghi, use_container_width=True, hide_index=True)
-                else:
-                    st.info(
-                        f"ℹ️ Nell'intero storico di **{tk_conf_sel}** non risultano altri episodi passati nella fascia di drawdown "
-                        f"**{dd_ath_c:.2f}% ± 3.5%** (oppure il titolo è vicino ai massimi assoluti)."
-                    )
-                                # ==============================================================
-                # GENERAZIONE REPORT TESTUALE RIASSUNTIVO DELLO STUDIO
-                # ==============================================================
-                st.markdown("---")
-                st.markdown(f"#### 📝 Report Riassuntivo dello Studio Quantitativo — **{tk_conf_sel}**")
-
-                # Sintesi statistica dagli analoghi storici (se presenti)
-                if not df_analoghi.empty:
-                    n_ep_r = len(df_analoghi)
-                    n_up_r = int((df_analoghi["Ret. 60g %"] > 0).sum())
-                    prob_up_r = (n_up_r / n_ep_r) * 100.0
-                    ret60_r = float(df_analoghi["Ret. 60g %"].mean())
-                    ret30_r = float(df_analoghi["Ret. 30g %"].mean())
-
-                    # Candela di rottura prevalente
-                    candele_valide = df_analoghi[df_analoghi["Candela Rottura Pattern"] != "Nessuna rottura (20g)"]["Candela Rottura Pattern"]
-                    top_candela = candele_valide.mode().iloc[0] if not candele_valide.empty else "Nessun pattern dominante"
-
-                    # Segnale Z-Score prevalente
-                    z_signals = df_analoghi["Momentum Z-Score (50)"].value_counts()
-                    top_z = z_signals.index[0] if not z_signals.empty else "Neutro"
-
-                    # Posizione POC prevalente
-                    poc_signals = df_analoghi["POC Storico All'Epoca"].value_counts()
-                    top_poc_ep = poc_signals.index[0] if not poc_signals.empty else "N/D"
-
-                    verdetto_storico = (
-                        f"In passato {tk_conf_sel} ha toccato questa fascia di drawdown ({dd_ath_c:.2f}% ± 3.5%) in {n_ep_r} occasioni: "
-                        f"nel {prob_up_r:.0f}% dei casi ({n_up_r}/{n_ep_r}) il titolo è RISALITO nei 60 giorni successivi, "
-                        f"registrando un rendimento medio di {ret30_r:+.2f}% a 30 giorni e {ret60_r:+.2f}% a 60 giorni."
-                    )
-                    dettaglio_tecnico_storico = (
-                        f"• Posizione POC negli episodi passati: prevalenza '{top_poc_ep}'.\n"
-                        f"• Candela di rottura del bottom più frequente: {top_candela}.\n"
-                        f"• Dinamica Momentum (Z-Score 50): {top_z}."
-                    )
-                else:
-                    verdetto_storico = (
-                        f"Nell'intero storico di {tk_conf_sel} non risultano altri episodi comparabili nella fascia di drawdown "
-                        f"{dd_ath_c:.2f}% ± 3.5% (livello di ritracciamento inedito o titolo vicino ai massimi)."
-                    )
-                    dettaglio_tecnico_storico = "• Nessun precedente storico comparabile per pattern di candela o Z-Score."
-
-                diff_idx_c = dd_ath_c - idx_st["dd_medio"]
-                confronto_idx_txt = (
-                    f"più profondo di {abs(diff_idx_c):.2f}% rispetto alla media storica dell'indice {idx_st['ticker']} ({idx_st['dd_medio']:.2f}%)"
-                    if diff_idx_c < 0
-                    else f"più contenuto di {abs(diff_idx_c):.2f}% rispetto alla media storica dell'indice {idx_st['ticker']} ({idx_st['dd_medio']:.2f}%)"
-                )
-
-                # Testo pulito formattato
-                report_pulito = f"""📊 STUDIO QUANTITATIVO & CONFLUENZA VOLUMETRICA: {tk_conf_sel} ({nome_esteso_sel})
-Data Analisi: {pd.Timestamp.now().strftime('%d/%m/%Y %H:%M')} | Benchmark: {idx_st['ticker']}
-
-1. FOTOGRAFIA ATTUALE & CONFLUENZA POC STORICO
-• Prezzo Attuale: {p_now_c:.{dec_c}f} (ATH: {ath_val_c:.{dec_c}f} del {ath_dt_c})
-• POC Storico Assoluto: {poc_st_c:.{dec_c}f} (Distanza attuale: {dist_poc_c:+.2f}% | Fascia attiva: ±{tolleranza_poc}%)
-• Value Area Storica: VAL {val_st_c:.{dec_c}f} — VAH {vah_st_c:.{dec_c}f}
-• Drawdown dall'ATH: {dd_ath_c:.2f}% ({confronto_idx_txt})
-
-2. MEMORIA STORICA DEL DRAWDOWN & PATTERN DI INVERSIONE
-• {verdetto_storico}
-{dettaglio_tecnico_storico}
-
-3. PIANO OPERATIVO E GESTIONE DEL RISCHIO (ATR 14 = {atr_c:.{dec_c}f})
-• Zona di Osservazione / Entry: Area POC Storico {poc_st_c:.{dec_c}f} (conferma su chiusura candela rialzista / Marubozu)
-• Stop Loss Suggerito (1.5x ATR): {sl_op_c:.{dec_c}f}
-• Take Profit Target (R:R 1:2 / 3.0x ATR): {tp_op_c:.{dec_c}f}"""
-
-                # Visualizzazione grafica elegante a schermo
-                st.markdown(f"""
-                <div style='background: rgba(15, 23, 42, 0.78); border: 1px solid rgba(56, 189, 248, 0.30); border-radius: 12px; padding: 18px; line-height: 1.65; color: #e2e8f0; font-size: 14px;'>
-                    <div style='font-size: 16px; font-weight: 700; color: #38bdf8; margin-bottom: 10px;'>
-                        📋 Sintesi Esecutiva — {tk_conf_sel} ({nome_esteso_sel})
-                    </div>
-                    <p style='margin-bottom: 10px;'>
-                        <b>1. Contesto Volumetrico & Drawdown:</b> Il titolo quota <b>{p_now_c:.{dec_c}f}</b> e si trova a <b>{dist_poc_c:+.2f}%</b> dal suo <b>POC Storico ({poc_st_c:.{dec_c}f})</b>, all'interno della fascia di controllo <b>±{tolleranza_poc}%</b>. Il drawdown dai massimi assoluti è pari a <b>{dd_ath_c:.2f}%</b>, risultando {confronto_idx_txt}.
-                    </p>
-                    <p style='margin-bottom: 10px;'>
-                        <b>2. Comportamento Storico & Momentum:</b> {verdetto_storico}<br>
-                        <span style='color: #94a3b8; font-size: 13px;'>{dettaglio_tecnico_storico.replace(chr(10), '<br>')}</span>
-                    </p>
-                    <p style='margin-bottom: 0;'>
-                        <b>3. Livelli Operativi (ATR 14 = {atr_c:.{dec_c}f}):</b> Area Entry attorno a <b>{poc_st_c:.{dec_c}f}</b> | <span style='color:#f59e0b;'><b>Stop Loss: {sl_op_c:.{dec_c}f}</b></span> | <span style='color:#22c55e;'><b>Take Profit (1:2): {tp_op_c:.{dec_c}f}</b></span>.
-                    </p>
-                </div>
-                """, unsafe_allow_html=True)
-
-                with st.expander("📄 Testo Pulito Copiabile / Invio Rapido Telegram", expanded=False):
-                    st.code(report_pulito, language="text")
-                    if st.button("📲 Invia questo Report su Telegram", key=f"btn_send_rep_{tk_conf_sel}"):
-                        invia_messaggio_telegram_sbloccato(T_ID, f"<pre>{report_pulito}</pre>")
-                        st.toast(f"Report di {tk_conf_sel} inviato su Telegram!", icon="✅")
-                
-                # ==============================================================
-                # CHECKLIST DECISIONALE DI INGRESSO (DA STUDI DASHBOARD V3)
+                # TAB 05: CALCOLO AUDIT AI A 6 FILTRI (PARTE 4A)
                 # ==============================================================
                 st.markdown("---")
                 st.markdown(f"#### 🚦 Verdetto Decisionale di Ingresso — **{tk_conf_sel}** (6 Filtri Istituzionali)")
 
-                with st.spinner(f"Esecuzione audit multi-fattore (Earnings, Hurst, Poisson, Volatilità, AI) su {tk_conf_sel}..."):
+                with st.spinner(f"Esecuzione audit multi-fattore (Earnings, Hurst, Poisson, Volatilità, AI, Pattern) su {tk_conf_sel}..."):
                     # 1. Controllo Prossimi Earnings (Anti-Gap)
                     gg_earn_c = 999
                     earn_msg_c = "⚪ N/A (Non Azione)"
@@ -4927,14 +4757,31 @@ Data Analisi: {pd.Timestamp.now().strftime('%d/%m/%Y %H:%M')} | Benchmark: {idx_
                     rsi_series_c = 100.0 - (100.0 / (1.0 + dc_c.where(dc_c > 0, 0).rolling(14).mean() / (-dc_c.where(dc_c < 0, 0)).rolling(14).mean().replace(0, 1e-5)))
                     rsi_now_c = float(rsi_series_c.iloc[-1])
 
-                    # 5. Trigger Candela Immediato (Price Action)
+                    # 5. Trigger Strutturale (Rottura Max 10g + Marubozu o Bullish Engulfing)
                     o_last_c = float(df_det["Open"].astype(float).iloc[-1])
-                    h_prev_c = float(h_det.iloc[-2])
+                    h_last_c = float(h_det.iloc[-1])
+                    l_last_c = float(l_det.iloc[-1])
+                    o_prev_c = float(df_det["Open"].astype(float).iloc[-2])
                     p_prev_c = float(c_det.iloc[-2])
-                    candela_verde_c = (p_now_c > o_last_c) and (p_now_c > p_prev_c)
-                    rottura_max_ieri_c = p_now_c > h_prev_c
 
-                    # 6. Stima Probabilità AI (Random Forest su rimbalzi passati)
+                    rottura_struttura_c = p_now_c > res_strutturale_c
+                    rng_last_c = max(1e-6, h_last_c - l_last_c)
+                    body_last_c = p_now_c - o_last_c
+                    pct_body_c = (body_last_c / rng_last_c) * 100.0
+                    is_marubozu_c = (body_last_c > 0) and (pct_body_c >= 70.0)
+                    is_engulfing_c = (p_prev_c < o_prev_c) and (p_now_c > o_last_c) and (o_last_c <= p_prev_c * 1.002) and (p_now_c >= o_prev_c)
+
+                    pattern_candela_ok = is_marubozu_c or is_engulfing_c
+                    trigger_acquisto_valido = rottura_struttura_c and pattern_candela_ok
+
+                    if is_marubozu_c:
+                        nome_pattern_c = f"🔥 Marubozu Bull ({pct_body_c:.0f}%)"
+                    elif is_engulfing_c:
+                        nome_pattern_c = "🕯️ Bullish Engulfing"
+                    else:
+                        nome_pattern_c = f"⚪ Candela Standard ({max(0.0, pct_body_c):.0f}% corpo)"
+
+                    # 6. Probabilità AI (Random Forest su rimbalzi storici)
                     prob_ai_c = 50.0
                     try:
                         from sklearn.ensemble import RandomForestClassifier
@@ -4967,11 +4814,12 @@ Data Analisi: {pd.Timestamp.now().strftime('%d/%m/%Y %H:%M')} | Benchmark: {idx_
                             prob_ai_c = round(float(clf_c.predict_proba(np.array([[da[-1], za[-1], ra[-1], va[-1]]]))[0, 1]) * 100.0, 1)
                     except Exception:
                         prob_ai_c = 50.0
-                # Calcolo Punteggio Decisionale (0 - 100)
+                # ==============================================================
+                # TAB 05: SCORE DECISIONALE & SEMAFORO FINALE (PARTE 4B)
+                # ==============================================================
                 score_dec = 0
                 righe_check = []
 
-                # Check 1: Earnings
                 if gg_earn_c > 12:
                     score_dec += 15
                     esito_e = "✅ PASSATO (Nessun gap imminente)"
@@ -4980,7 +4828,6 @@ Data Analisi: {pd.Timestamp.now().strftime('%d/%m/%Y %H:%M')} | Benchmark: {idx_
                     esito_e = "❌ BLOCCO (Trimestrale troppo vicina)"
                 righe_check.append({"Criterio Decisionale": "1. Calendario Earnings (Anti-Gap)", "Valore Rilevato": earn_msg_c, "Esito": esito_e})
 
-                # Check 2: Volatilità & Poisson
                 if vol_calo_c and pval_pois_c < 0.10:
                     score_dec += 20
                     esito_v = "✅ OTTIMO (Capitolazione + Volatilità in rientro)"
@@ -4991,7 +4838,6 @@ Data Analisi: {pd.Timestamp.now().strftime('%d/%m/%Y %H:%M')} | Benchmark: {idx_
                     esito_v = "⚠️ ATTENZIONE (Volatilità ancora in aumento)"
                 righe_check.append({"Criterio Decisionale": "2. Volatilità 30g & Cluster Poisson", "Valore Rilevato": f"Vol: {vol_now_c:.1f}% ({'In calo' if vol_calo_c else 'In salita'}) | Pois p={pval_pois_c:.2f}", "Esito": esito_v})
 
-                # Check 3: Hurst
                 if hurst_c <= 0.50:
                     score_dec += 15
                     esito_h = "✅ IDEALE (Regime Mean-Reverting per rimbalzi)"
@@ -5000,7 +4846,6 @@ Data Analisi: {pd.Timestamp.now().strftime('%d/%m/%Y %H:%M')} | Benchmark: {idx_
                     esito_h = "🟡 TREND-FOLLOWING (Richiede rottura massimi)"
                 righe_check.append({"Criterio Decisionale": "3. Esponente di Hurst (126g)", "Valore Rilevato": f"H = {hurst_c:.2f}", "Esito": esito_h})
 
-                # Check 4: Z-Score & RSI
                 if z_now_c <= -1.0 or rsi_now_c <= 45.0:
                     score_dec += 15
                     esito_z = "✅ SCARICO (Spazio per rimbalzo statistico)"
@@ -5009,41 +4854,96 @@ Data Analisi: {pd.Timestamp.now().strftime('%d/%m/%Y %H:%M')} | Benchmark: {idx_
                     esito_z = "⚪ NEUTRO (Non in ipervenduto)"
                 righe_check.append({"Criterio Decisionale": "4. Tensione Z-Score (50) & RSI (14)", "Valore Rilevato": f"Z: {z_now_c:+.2f} | RSI: {rsi_now_c:.1f}", "Esito": esito_z})
 
-                # Check 5: Probabilità AI
                 if prob_ai_c >= 58.0:
-                    score_dec += 20
+                    score_dec += 15
                     esito_ai = "✅ APPROVATO DALL'AI (Alta probabilità TP)"
                 elif prob_ai_c >= 50.0:
-                    score_dec += 10
+                    score_dec += 8
                     esito_ai = "🟡 NEUTRALE (Probabilità nella media)"
                 else:
                     esito_ai = "❌ SCONSIGLIATO DALL'AI (Bassa probabilità)"
                 righe_check.append({"Criterio Decisionale": "5. Probabilità AI (Random Forest)", "Valore Rilevato": f"{prob_ai_c:.1f} %", "Esito": esito_ai})
 
-                # Check 6: Trigger Candela Immediato
-                if rottura_max_ieri_c and candela_verde_c:
-                    score_dec += 15
-                    esito_tr = "✅ TRIGGER ATTIVO (Rottura max ieri + chiusura verde)"
-                elif candela_verde_c:
+                if trigger_acquisto_valido:
+                    score_dec += 20
+                    esito_tr = f"✅ SEGNALE CONFERMATO ({nome_pattern_c} sopra Resistenza {res_strutturale_c:.{dec_c}f})"
+                elif pattern_candela_ok and not rottura_struttura_c:
                     score_dec += 8
-                    esito_tr = "🟡 REAZIONE INIZIALE (Candela verde su POC)"
+                    esito_tr = f"🟡 PATTERN RILEVATO ({nome_pattern_c}), MA MANCA ROTTURA RESISTENZA ({res_strutturale_c:.{dec_c}f})"
+                elif rottura_struttura_c and not pattern_candela_ok:
+                    score_dec += 5
+                    esito_tr = f"🟡 ROTTURA RESISTENZA ({res_strutturale_c:.{dec_c}f}), MA CANDELA DEBOLE ({nome_pattern_c})"
                 else:
-                    esito_tr = "⏳ ATTENDI TRIGGER (Nessuna candela di inversione oggi)"
-                righe_check.append({"Criterio Decisionale": "6. Price Action / Trigger Candela", "Valore Rilevato": f"Close: {p_now_c:.{dec_c}f} vs Max Ieri: {h_prev_c:.{dec_c}f}", "Esito": esito_tr})
+                    esito_tr = f"⏳ ATTENDI ROTTURA STRUTTURALE ({res_strutturale_c:.{dec_c}f}) CON MARUBOZU / ENGULFING"
+                righe_check.append({"Criterio Decisionale": "6. Rottura Strutturale (10g) + Marubozu/Engulfing", "Valore Rilevato": f"Close: {p_now_c:.{dec_c}f} vs Res: {res_strutturale_c:.{dec_c}f} | {nome_pattern_c}", "Esito": esito_tr})
 
                 score_dec = max(0, min(100, score_dec))
 
-                # Banner Semaforo Finale
                 if gg_earn_c <= 12:
-                    st.error(f"🛑 **NON ENTRARE ORA — RISCHIO EARNINGS ({tk_conf_sel}):** Trimestrale tra {gg_earn_c} giorni. Attendi l'uscita dei dati.")
-                elif score_dec >= 70 and candela_verde_c:
-                    st.success(f"🟢 **SEMAFORO VERDE — ENTRA A MERCATO ({tk_conf_sel} | Score: {score_dec}/100):** Supporto POC Storico confermato da volatilità in rientro, AI ({prob_ai_c}%) e reazione del prezzo.")
-                elif score_dec >= 50:
-                    st.warning(f"🟡 **SEMAFORO GIALLO — METTI IN WATCHLIST & ATTENDI TRIGGER ({tk_conf_sel} | Score: {score_dec}/100):** Il livello POC è valido, ma attendi la rottura del massimo di ieri (`{h_prev_c:.{dec_c}f}`) per entrare.")
+                    st.error(f"🛑 **NON ENTRARE ORA — RISCHIO EARNINGS ({tk_conf_sel}):** Trimestrale tra {gg_earn_c} giorni.")
+                elif score_dec >= 70 and trigger_acquisto_valido:
+                    st.success(f"🟢 **SEMAFORO VERDE — SEGNALE DI ACQUISTO ATTIVO ({tk_conf_sel} | Score: {score_dec}/100):** Rottura resistenza strutturale (`{res_strutturale_c:.{dec_c}f}`) confermata da **{nome_pattern_c}**!")
+                elif score_dec >= 55:
+                    st.warning(f"🟡 **SEMAFORO GIALLO — IN WATCHLIST, ATTENDI TRIGGER ({tk_conf_sel} | Score: {score_dec}/100):** Manca ancora una **Marubozu** o **Bullish Engulfing** sopra la resistenza strutturale a **`{res_strutturale_c:.{dec_c}f}`**.")
                 else:
-                    st.error(f"🔴 **SEMAFORO ROSSO — NON ENTRARE ({tk_conf_sel} | Score: {score_dec}/100):** Mancano conferme di esaurimento vendite o l'AI segnala bassa probabilità di rimbalzo.")
+                    st.error(f"🔴 **SEMAFORO ROSSO — NON ENTRARE ({tk_conf_sel} | Score: {score_dec}/100):** Assenza di conferme strutturali o candele impulsive sopra `{res_strutturale_c:.{dec_c}f}`.")
 
                 st.dataframe(pd.DataFrame(righe_check), use_container_width=True, hide_index=True)
+                # ==============================================================
+                # TAB 05: MEMORIA STORICA DRAWDOWN & REPORT COPIABILE (PARTE 5)
+                # ==============================================================
+                st.markdown("---")
+                st.markdown(f"#### 🕰️ Memoria Storica del Drawdown ({dd_ath_c:.2f}%): Comportamento Passato, POC & Z-Score")
+                df_analoghi = analizza_analoghi_storici_dd(df_det, dd_ath_c, tolleranza_dd=3.5)
 
+                if not df_analoghi.empty:
+                    n_ep = len(df_analoghi)
+                    n_risaliti = int((df_analoghi["Ret. 60g %"] > 0).sum())
+                    prob_rimbalzo = (n_risaliti / n_ep) * 100.0
+                    ret_medio_60 = float(df_analoghi["Ret. 60g %"].mean())
+                    sul_poc_count = int(df_analoghi["POC Storico All'Epoca"].str.contains("SUL POC|Sopra POC", na=False).sum())
+
+                    ak1, ak2, ak3, ak4 = st.columns(4)
+                    with ak1:
+                        st.metric("Episodi Storici Simili", f"{n_ep} volte", f"Fascia DD ~ {dd_ath_c:.1f}%", delta_color="off")
+                    with ak2:
+                        st.metric("Probabilità di Risalita (60g)", f"{prob_rimbalzo:.0f}%", f"{n_risaliti} risaliti su {n_ep}", delta_color="normal")
+                    with ak3:
+                        st.metric("Rendimento Medio a 60g", f"{ret_medio_60:+.2f}%", f"A 30g: {df_analoghi['Ret. 30g %'].mean():+.2f}%", delta_color="normal")
+                    with ak4:
+                        st.metric("Confluenza POC Passata", f"{sul_poc_count} su {n_ep}", "Episodi sopra/sul POC storico", delta_color="off")
+
+                    st.dataframe(df_analoghi, use_container_width=True, hide_index=True)
+
+                    candele_valide = df_analoghi[df_analoghi["Candela Rottura Pattern"] != "Nessuna rottura (20g)"]["Candela Rottura Pattern"]
+                    top_candela = candele_valide.mode().iloc[0] if not candele_valide.empty else "Nessun pattern dominante"
+                    top_z = df_analoghi["Momentum Z-Score (50)"].value_counts().index[0] if not df_analoghi.empty else "Neutro"
+                    verdetto_storico = f"In passato {tk_conf_sel} ha toccato questa fascia di DD in {n_ep} occasioni: nel {prob_rimbalzo:.0f}% dei casi è RISALITO a 60g (media {ret_medio_60:+.2f}%). Candela prevalente: {top_candela} | Z-Score: {top_z}."
+                else:
+                    st.info(f"ℹ️ Nessun episodio storico comparabile nella fascia **{dd_ath_c:.2f}% ± 3.5%**.")
+                    verdetto_storico = f"Nessun precedente storico comparabile nella fascia {dd_ath_c:.2f}% ± 3.5%."
+
+                st.markdown("---")
+                st.markdown(f"#### 📝 Report Riassuntivo dello Studio — **{tk_conf_sel}**")
+                report_pulito = f"""📊 RADAR RIMBALZI POC & AUDIT AI: {tk_conf_sel} ({nome_esteso_sel})
+Data Analisi: {pd.Timestamp.now().strftime('%d/%m/%Y %H:%M')} | Score Audit AI: {score_dec}/100 | Prob. AI: {prob_ai_c}%
+
+1. CONFLUENZA VOLUMETRICA & BENCHMARK
+• Prezzo Attuale: {p_now_c:.{dec_c}f} | POC Storico: {poc_st_c:.{dec_c}f} (Dist: {dist_poc_c:+.2f}%)
+• Drawdown dall'ATH: {dd_ath_c:.2f}% (DD Medio {idx_st['ticker']}: {idx_st['dd_medio']:.2f}%)
+
+2. TRIGGER DI INGRESSO & MEMORIA STORICA
+• Resistenza Strutturale (10g): {res_strutturale_c:.{dec_c}f} | Candela Oggi: {nome_pattern_c}
+• {verdetto_storico}
+
+3. PIANO OPERATIVO (ATR 14 = {atr_c:.{dec_c}f})
+• Trigger Ingresso: Chiusura sopra {res_strutturale_c:.{dec_c}f} con Marubozu / Bullish Engulfing
+• Stop Loss (1.5x ATR): {sl_op_c:.{dec_c}f} | Take Profit (3.0x ATR): {tp_op_c:.{dec_c}f}"""
+
+                st.code(report_pulito, language="text")
+                if st.button("📲 Invia Report Completo su Telegram", key=f"btn_send_rep_{tk_conf_sel}"):
+                    invia_messaggio_telegram_sbloccato(T_ID, f"<pre>{report_pulito}</pre>")
+                    st.toast(f"Report di {tk_conf_sel} inviato su Telegram!", icon="✅")
         else:
-            st.warning(f"⚠️ Nessun titolo del paniere si trova attualmente entro ±{tolleranza_poc}% dal proprio POC Storico con i filtri selezionati.")
+            st.warning(f"⚠️ Nessun titolo del paniere si trova attualmente entro ±{tolleranza_poc}% dal proprio POC Storico.")
+
