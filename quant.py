@@ -5233,6 +5233,24 @@ if scelta_modulo == "🔬 Validazione WFO & Deflated Sharpe":
             st.plotly_chart(fig_wfo, use_container_width=True, key="t38_chart_wfo_oos", config={"scrollZoom": True})
 
             st.dataframe(pd.DataFrame(log_finestre), use_container_width=True, hide_index=True)
+                        # Salva ticker in memoria condivisa per tutto il gruppo di studio
+            st.session_state["shared_study_ticker"] = wfo_ticker
+
+            st.markdown("---")
+            def _vai_wfo_to_mc(tk_pass=wfo_ticker):
+                st.session_state["shared_study_ticker"] = tk_pass
+                st.session_state["mc_jump_tk"] = tk_pass
+                st.session_state["menu_navigazione_moduli"] = "🎲 Monte Carlo & Value at Risk"
+                st.session_state["jump_to_modulo"] = "🎲 Monte Carlo & Value at Risk"
+
+            st.button(
+                f"➡️ Passo 2: Stress-Testa {wfo_ticker} su Monte Carlo & VaR (Tab 08)",
+                type="primary",
+                use_container_width=True,
+                key=f"btn_wfo_to_mc_{wfo_ticker}",
+                on_click=_vai_wfo_to_mc
+            )
+
 # ==============================================================================
 # TAB 08: MONTE CARLO & VALUE AT RISK (PARTE 1/3)
 # ==============================================================================
@@ -5247,8 +5265,8 @@ if scelta_modulo == "🎲 Monte Carlo & Value at Risk":
         * **CVaR 95% (Expected Shortfall):** La perdita media calcolata esclusivamente dentro il 5% degli scenari peggiori.
         """)
 
-    if "mc_jump_tk" in st.session_state and st.session_state["mc_jump_tk"]:
-        st.session_state["mc_tk_in"] = st.session_state.pop("mc_jump_tk")
+    default_mc_tk = st.session_state.pop("mc_jump_tk", None) or st.session_state.get("shared_study_ticker", "NVDA")
+    st.session_state["mc_tk_in"] = default_mc_tk
 
     mc_col1, mc_col2, mc_col3 = st.columns(3)
     with mc_col1:
@@ -5349,6 +5367,30 @@ if scelta_modulo == "🎲 Monte Carlo & Value at Risk":
                     "Capitale Finale ($)": f"$ {round(mc_capitale + pnl_s, 2)}"
                 })
             st.dataframe(pd.DataFrame(righe_mc_tab), use_container_width=True, hide_index=True)
+                        st.session_state["shared_study_ticker"] = mc_ticker
+            pezzi_stimati_mc = round(float(mc_capitale) / prezzo_start, 2) if prezzo_start > 0 else 1.0
+
+            st.markdown("---")
+            def _vai_mc_to_pf(tk_p=mc_ticker, pz_p=pezzi_stimati_mc, prz_p=prezzo_start, cap_p=mc_capitale):
+                st.session_state["shared_study_ticker"] = tk_p
+                st.session_state["pf_candidato_simulato"] = {
+                    "Ticker": tk_p,
+                    "Direzione": "LONG",
+                    "Pezzi": pz_p,
+                    "Prezzo_Ingresso": prz_p,
+                    "Strategia": f"🆕 Simulato da Monte Carlo (${cap_p:,.0f})"
+                }
+                st.session_state["menu_navigazione_moduli"] = "⚖️ Gestione Portafoglio Live"
+                st.session_state["jump_to_modulo"] = "⚖️ Gestione Portafoglio Live"
+
+            st.button(
+                f"➡️ Passo 3: Simula Aggiunta di {mc_ticker} ({pezzi_stimati_mc} Pz / ${mc_capitale:,.0f}) nel Portafoglio Live (Tab 09)",
+                type="primary",
+                use_container_width=True,
+                key=f"btn_mc_to_pf_{mc_ticker}",
+                on_click=_vai_mc_to_pf
+            )
+
 # ==============================================================================
 # TAB 09: GESTIONE PORTAFOGLIO LIVE (PARTE 1/3)
 # ==============================================================================
@@ -5400,6 +5442,23 @@ if scelta_modulo == "⚖️ Gestione Portafoglio Live":
             {"Ticker": "TSLA", "Direzione": "SHORT", "Pezzi": 35.0, "Prezzo_Ingresso": 250.0, "Strategia": "Z-Score MeanRev"},
             {"Ticker": "GLD", "Direzione": "LONG", "Pezzi": 40.0, "Prezzo_Ingresso": 240.0, "Strategia": "Risk Parity"}
         ]
+
+    cand_sim = st.session_state.get("pf_candidato_simulato")
+    if cand_sim:
+        c_sim1, c_sim2 = st.columns([3.2, 1.0])
+        with c_sim1:
+            st.success(
+                f"🧪 **Simulazione Impatto Attiva:** Inclusa nel calcolo la potenziale nuova posizione su "
+                f"**{cand_sim['Ticker']}** ({cand_sim['Pezzi']} Pz @ ${cand_sim['Prezzo_Ingresso']:.2f}) arrivata dal Monte Carlo."
+            )
+        with c_sim2:
+            if st.button("❌ Rimuovi Candidato", use_container_width=True, key="btn_rimuovi_cand_pf"):
+                del st.session_state["pf_candidato_simulato"]
+                st.rerun()
+
+        # Aggiunge temporaneamente il candidato alla lista delle posizioni per testarne correlazione e leva
+        posizioni_attive_pf.append(cand_sim)
+
     # ==========================================================================
     # TAB 09: GESTIONE PORTAFOGLIO LIVE (PARTE 2/3)
     # ==========================================================================
