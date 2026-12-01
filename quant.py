@@ -1447,6 +1447,8 @@ opzioni_menu = [
     "🎯 Radar POC & Audit AI",
     "🚀 Breakout Swing & Higher Low",
     "📈 Analisi GARCH Volatilità",
+    "🚦 Verdetto Quantitativo (Compra/Scarta)",
+
 ]
 
 if "modulo_attivo" not in st.session_state:
@@ -1560,6 +1562,11 @@ descrizioni_moduli = {
         "e **Swing Low / Higher Low** durante le discese (supporti crescenti tratteggiati in azzurro). Esegue il backtest quantitativo "
         "multi-frazione sui breakout confermati da candele impulsive e dal filtro **Z-Score (50)**, gestendo l'uscita parziale a **1:4 o su GEO-POC**, "
         "lo spostamento automatico dello Stop Loss a **Break-Even** e la corsa della seconda frazione fino all'**All-Time High (ATH)**."
+    ),
+    "🚦 Verdetto Quantitativo (Compra/Scarta)": (
+        "**Motore Decisionale Unificato:** Fonde in un unico clic **7 studi quantitativi** (Shuffle Drift, Ergodicità, "
+        "Esponente di Hurst, Triple-POC & EMA 200, Cluster di Poisson, Monte Carlo VaR 95% e Filtro Earnings/Macro) "
+        "per stabilire con uno **Score 0–100** se comprare il titolo ora, attendere conferma o scartarlo."
     ),
 
 }
@@ -1835,6 +1842,12 @@ if scelta_modulo == "🏠 Home Page":
             "desc": "Modellazione econometrica GJR-GARCH / EGARCH per individuare Squeeze e picchi di panico prima del trend.",
             "key_btn": "go_garch_home"
         },
+        {
+            "titolo": "🚦 Verdetto Quantitativo (Compra/Scarta)",
+            "desc": "Unisce 7 studi statistici e volumetrici in un solo clic e ti dice se comprare il titolo, a che prezzo e con quale size.",
+            "key_btn": "go_verdetto_home"
+        },
+
     ]
 
     for riga_start in range(0, len(moduli_cards), 3):
@@ -5015,3 +5028,453 @@ if scelta_modulo == "🎯 Radar POC & Audit AI":
                         st.error("❌ Invio fallito: verifica che TELEGRAM_TOKEN sia configurato.")
         else:
             st.warning(f"⚠️ Nessun titolo del paniere si trova attualmente entro ±{tolleranza_poc}% dal proprio POC Storico.")
+# ==============================================================================
+# TAB 07: VERDETTO QUANTITATIVO UNIFICATO (COMPRARE O NO) - PARTE 1/3
+# ==============================================================================
+if scelta_modulo == "🚦 Verdetto Quantitativo (Compra/Scarta)":
+
+    st.subheader("🚦 Verdetto Quantitativo Unificato — Comprare o Non Comprare?")
+
+    if "verdetto_jump_tk" in st.session_state and st.session_state["verdetto_jump_tk"]:
+        st.session_state["v_tk_in"] = st.session_state.pop("verdetto_jump_tk")
+
+    vc1, vc2, vc3 = st.columns(3)
+    with vc1:
+        v_ticker = st.text_input("Inserisci Ticker da Giudicare:", value="NVDA", key="v_tk_in").strip().upper()
+    with vc2:
+        v_capitale = st.number_input("Capitale Operativo ($):", min_value=500, value=10000, step=500, key="v_cap_in")
+    with vc3:
+        v_rischio_pct = st.slider("Rischio Massimo per Trade (%):", min_value=0.5, max_value=3.0, value=1.0, step=0.25, key="v_risk_sl")
+
+    if st.button("🚦 Analizza i 7 Studi & Dammi il Verdetto Finale", type="primary", use_container_width=True, key="v_btn_run"):
+        with st.spinner(f"Esecuzione simultanea dei 7 studi quantitativi + controllo Macro & Earnings su {v_ticker}..."):
+            df_v = yf.download(tickers=v_ticker, period="5y", interval="1d", auto_adjust=False, multi_level_index=False, progress=False)
+            df_mac = yf.download(tickers=["^GSPC", "^VIX"], period="1y", interval="1d", auto_adjust=True, progress=False)
+
+        if df_v is None or df_v.empty or len(df_v) < 260:
+            st.error("❌ Dati storici insufficienti (servono almeno 260 sedute di borsa) o ticker non valido.")
+        else:
+            df_v.columns = [str(c).strip() for c in df_v.columns]
+            close_s = df_v["Close"].astype(float).dropna()
+            high_s = df_v["High"].astype(float).dropna()
+            low_s = df_v["Low"].astype(float).dropna()
+            open_s = df_v["Open"].astype(float).dropna()
+
+            p_att = float(close_s.iloc[-1])
+            p_prev = float(close_s.iloc[-2])
+            p_start = float(close_s.iloc[0])
+            log_ret = np.log(close_s / close_s.shift(1)).dropna()
+            ret_vals = log_ret.values
+            n_days = len(ret_vals)
+
+            # STUDIO 1: Shuffle & Drift (CAGR + Permutazioni)
+            cagr_ann = ((p_att / p_start) ** (252.0 / n_days) - 1.0) * 100.0
+            _, pval_drift = stats.ttest_1samp(ret_vals, 0.0)
+            rng = np.random.default_rng(seed=42)
+            mat_sh = rng.permuted(np.tile(ret_vals, (300, 1)), axis=1)
+            cum_sh = np.cumsum(mat_sh, axis=1)
+            wr_1y_sh = float(np.mean((np.exp(cum_sh[:, 252:] - cum_sh[:, :-252]) - 1.0) > 0) * 100.0)
+
+            # STUDIO 2: Ergodicità & Half-Kelly
+            mu_ann = float(np.mean(ret_vals)) * 252.0
+            var_ann = (float(np.std(ret_vals)) ** 2) * 252.0
+            g_erg = (mu_ann - 0.5 * var_ann) * 100.0
+            idx_erg = (g_erg / (mu_ann * 100.0)) if mu_ann > 0 else 0.0
+            half_kelly = max(0.0, (mu_ann / var_ann) * 0.5) if var_ann > 0 else 0.0
+
+            # STUDIO 3: Esponente di Hurst (126g)
+            lp_126 = np.log(close_s.tail(126).values)
+            lags_h = range(10, 40)
+            tau_h = [max(1e-8, float(np.std(lp_126[lg:] - lp_126[:-lg]))) for lg in lags_h]
+            hurst_val = float(np.clip(np.polyfit(np.log(list(lags_h)), np.log(tau_h), 1)[0] * 2.0, 0.05, 0.95))
+
+            # STUDIO 4: Triple-POC, EMA 200 & ATR(14)
+            ema200 = float(close_s.ewm(span=200, adjust=False).mean().iloc[-1])
+            poc_stor, _, _, _, _ = calc_vp(df_v, div=100)
+            poc_90d, _, _, _, _ = calc_vp(df_v.tail(90), div=80)
+            tr = pd.concat([high_s - low_s, (high_s - close_s.shift(1)).abs(), (low_s - close_s.shift(1)).abs()], axis=1).max(axis=1)
+            atr_val = float(tr.rolling(14).mean().bfill().iloc[-1])
+
+            # STUDIO 5: Poisson Bottom, Z-Score & RSI(14)
+            soglia_crash = float(np.mean(ret_vals)) - 2.0 * float(np.std(ret_vals))
+            is_crash = (ret_vals <= soglia_crash).astype(int)
+            lam_p = float(np.mean(is_crash)) * 20
+            k_crash_20 = int(np.sum(is_crash[-20:]))
+            pval_poisson = float(1.0 - stats.poisson.cdf(k_crash_20 - 1, mu=max(1e-6, lam_p))) if k_crash_20 > 0 else 1.0
+
+            xz = np.arange(50)
+            yz = close_s.tail(50).values
+            mz, qz = np.polyfit(xz, yz, 1)
+            z_score_val = float((yz[-1] - (mz * 50 + qz)) / max(1e-5, np.std(yz - (mz * xz + qz))))
+
+            delta_c = close_s.diff()
+            rsi_val = float((100 - (100 / (1 + delta_c.where(delta_c > 0, 0).rolling(14).mean() / (-delta_c.where(delta_c < 0, 0)).rolling(14).mean().replace(0, 1e-5)))).iloc[-1])
+
+            # STUDIO 6: Monte Carlo Bootstrap (20g) & VaR 95%
+            sim_20 = rng.choice(ret_vals, size=(20, 1200), replace=True)
+            p_end_20 = p_att * np.exp(np.sum(sim_20, axis=0))
+            prob_up_20 = float(np.mean(p_end_20 > p_att) * 100.0)
+            var95_20_pct = float(np.percentile(((p_end_20 - p_att) / p_att) * 100.0, 5))
+
+            # STUDIO 7: Macro S&P 500 + Calendario Earnings Anti-Gap
+            macro_bull = True
+            vix_now = 18.0
+            if df_mac is not None and not df_mac.empty and isinstance(df_mac.columns, pd.MultiIndex):
+                cm = df_mac["Close"].dropna()
+                if "^GSPC" in cm.columns and len(cm["^GSPC"]) >= 200:
+                    macro_bull = float(cm["^GSPC"].iloc[-1]) >= float(cm["^GSPC"].rolling(200).mean().iloc[-1])
+                if "^VIX" in cm.columns and len(cm["^VIX"]) > 0:
+                    vix_now = float(cm["^VIX"].iloc[-1])
+
+            gg_earn = 999
+            earn_str = "⚪ N/A"
+            if not any(x in v_ticker for x in ["-USD", "=F", "=X", "^"]):
+                try:
+                    ed = yf.Ticker(v_ticker).get_earnings_dates(limit=6)
+                    if ed is not None and not ed.empty:
+                        ed_i = pd.to_datetime(ed.index).tz_localize(None)
+                        fut_e = ed_i[ed_i >= pd.Timestamp.now().tz_localize(None)]
+                        if len(fut_e) > 0:
+                            gg_earn = int((fut_e.min() - pd.Timestamp.now().tz_localize(None)).days)
+                            earn_str = f"🚨 TRA {gg_earn}g" if gg_earn <= 12 else f"✅ Tra {gg_earn}g"
+                except Exception:
+                    earn_str = "⚪ N/D"
+            # ==================================================================
+            # TAB 07: VERDETTO QUANTITATIVO UNIFICATO - PARTE 2/3 (SCORING)
+            # ==================================================================
+            score = 0
+            righe_audit = []
+
+            # 1. Drift & Shuffle (max 20 pt)
+            pt1 = 20 if (cagr_ann > 0 and pval_drift < 0.05 and wr_1y_sh >= 62.0) else (12 if (cagr_ann > 0 and wr_1y_sh >= 55.0) else 0)
+            score += pt1
+            righe_audit.append({"Studio Integrato": "1. Shuffle & Drift (CAGR)", "Dato Rilevato": f"CAGR: {cagr_ann:+.1f}% | WR 1Y Shuffle: {wr_1y_sh:.0f}%", "Punti": f"{pt1}/20", "Giudizio": "✅ Motore rialzista reale" if pt1 == 20 else ("⚠️ Positivo ma rumoroso" if pt1 > 0 else "❌ Drift debole/negativo")})
+
+            # 2. Ergodicità (max 15 pt)
+            pt2 = 15 if (idx_erg >= 0.55 and g_erg > 0) else (8 if (idx_erg >= 0.30 and g_erg > 0) else 0)
+            score += pt2
+            righe_audit.append({"Studio Integrato": "2. Indice di Ergodicità", "Dato Rilevato": f"Indice: {idx_erg:.2f} | Half-Kelly: {half_kelly:.2f}x", "Punti": f"{pt2}/15", "Giudizio": "✅ Basso attrito da volatilità" if pt2 == 15 else ("⚠️ Attrito moderato" if pt2 > 0 else "❌ Alta erosione")})
+
+            # 3. Regime Hurst (max 15 pt)
+            if hurst_val > 0.55:
+                pt3, stile_op = 15, "🚀 TREND-FOLLOWING (Compra rottura massimi)"
+            elif hurst_val < 0.45:
+                pt3, stile_op = 13, "🔄 MEAN-REVERSION (Compra solo ritracciamenti/supporti)"
+            else:
+                pt3, stile_op = 5, "🎲 RANDOM WALK (Riduci taglia / Attendi direzione)"
+            score += pt3
+            righe_audit.append({"Studio Integrato": "3. Esponente di Hurst (126g)", "Dato Rilevato": f"H = {hurst_val:.2f}", "Punti": f"{pt3}/15", "Giudizio": stile_op})
+
+            # 4. Struttura Triple-POC & EMA 200 (max 20 pt)
+            sopra_ema = p_att > ema200
+            sopra_p90 = (poc_90d is not None) and (p_att >= poc_90d)
+            sopra_pst = (poc_stor is not None) and (p_att >= poc_stor)
+            pt4 = 20 if (sopra_ema and sopra_p90 and sopra_pst) else (12 if (sopra_ema and (sopra_p90 or sopra_pst)) else 0)
+            score += pt4
+            righe_audit.append({"Studio Integrato": "4. Triple-POC & EMA 200", "Dato Rilevato": f"POC 90g: {poc_90d:.2f}$ | POC Stor: {poc_stor:.2f}$ | EMA200: {ema200:.2f}$", "Punti": f"{pt4}/20", "Giudizio": "✅ Sotto i prezzi c'è accumulo" if pt4 == 20 else ("⚠️ Vicino a resistenze" if pt4 > 0 else "❌ Sotto trend e sotto i POC")})
+
+            # 5. Poisson, Z-Score & RSI (max 15 pt)
+            if pval_poisson < 0.05 and p_att > p_prev:
+                pt5, g5 = 15, "✅ Bottom di Poisson in rimbalzo"
+            elif rsi_val < 72 and z_score_val > -1.5:
+                pt5, g5 = 10, "✅ Momentum equilibrato (no eccessi)"
+            else:
+                pt5, g5 = 3, "⚠️ Ipercomprato estremo o panico aperto"
+            score += pt5
+            righe_audit.append({"Studio Integrato": "5. Poisson, Z-Score & RSI", "Dato Rilevato": f"RSI: {rsi_val:.1f} | Z: {z_score_val:+.2f} | Pois p={pval_poisson:.2f}", "Punti": f"{pt5}/15", "Giudizio": g5})
+
+            # 6. Monte Carlo & VaR 95% (max 15 pt)
+            sl_sug = p_att - (1.5 * atr_val)
+            tp_sug = p_att + (3.0 * atr_val)
+            dist_sl_pct = ((p_att - sl_sug) / p_att) * 100.0
+            pt6 = 15 if (prob_up_20 >= 53.0 and abs(var95_20_pct) <= dist_sl_pct * 2.3) else (8 if prob_up_20 >= 50.0 else 0)
+            score += pt6
+            righe_audit.append({"Studio Integrato": "6. Monte Carlo 20g (VaR 95%)", "Dato Rilevato": f"Prob. Rialzo: {prob_up_20:.0f}% | VaR 95%: {var95_20_pct:.1f}%", "Punti": f"{pt6}/15", "Giudizio": "✅ Rischio coda protetto" if pt6 == 15 else "⚠️ Rischio coda elevato"})
+
+            # 7. Filtro Macro & Anti-Gap Earnings (Bonus/Malus)
+            penalita = 0
+            if not macro_bull or vix_now > 28.0:
+                penalita -= 10
+            if gg_earn <= 12:
+                penalita -= 30
+            score = max(0, min(100, score + penalita))
+            righe_audit.append({"Studio Integrato": "7. Filtro Macro & Earnings", "Dato Rilevato": f"S&P500: {'Bull' if macro_bull else 'Bear'} | VIX: {vix_now:.1f} | Earnings: {earn_str}", "Punti": f"{penalita:+d} pt", "Giudizio": "🚨 Blocco Gap Trimestrale" if gg_earn <= 12 else ("✅ Contesto favorevole" if penalita == 0 else "⚠️ Mercato difensivo")})
+            # ==================================================================
+            # TAB 07: VERDETTO QUANTITATIVO UNIFICATO - PARTE 3/3 (OUTPUT UI)
+            # ==================================================================
+            rischio_usd = float(v_capitale) * (float(v_rischio_pct) / 100.0)
+            pezzi_cons = rischio_usd / max(0.01, p_att - sl_sug)
+            nozionale_usd = pezzi_cons * p_att
+
+            if gg_earn <= 12:
+                st.error(f"## 🔴 NON COMPRARE ORA — TRIMESTRALE TRA {gg_earn} GIORNI ({v_ticker} | Score: {score}/100)")
+            elif score >= 75:
+                st.success(f"## 🟢 SÌ, COMPRA ({v_ticker} | Score Quantitativo: {score}/100)")
+            elif score >= 55:
+                st.warning(f"## 🟡 ATTENDI CONFERMA ({v_ticker} | Score Quantitativo: {score}/100)")
+            else:
+                st.error(f"## 🔴 NO, NON COMPRARE ({v_ticker} | Score Quantitativo: {score}/100)")
+
+            st.info(f"**Strategia Consigliata dall'Algoritmo:** {stile_op}")
+
+            m1, m2, m3, m4 = st.columns(4)
+            with m1:
+                st.metric("Score Finale", f"{score} / 100", "Soglia acquisto: ≥ 75")
+            with m2:
+                st.metric("Prezzo Entry & Taglia", f"$ {p_att:.2f}", f"{pezzi_cons:.2f} Pz (${nozionale_usd:,.0f})")
+            with m3:
+                st.metric("Stop Loss (1.5x ATR)", f"$ {sl_sug:.2f}", f"-{dist_sl_pct:.2f}% (Rischio: ${rischio_usd:.0f})")
+            with m4:
+                st.metric("Take Profit (3.0x ATR)", f"$ {tp_sug:.2f}", f"+{((tp_sug - p_att)/p_att)*100:.2f}% (R:R 1:2)")
+
+            col_rad, col_tab = st.columns([1.0, 1.45])
+            with col_rad:
+                cats = ["Shuffle Drift", "Ergodicità", "Hurst", "Triple-POC", "Poisson/RSI", "Monte Carlo"]
+                vals_r = [round(pt1/20*100, 1), round(pt2/15*100, 1), round(pt3/15*100, 1), round(pt4/20*100, 1), round(pt5/15*100, 1), round(pt6/15*100, 1)]
+                fig_r = grp.Figure(data=grp.Scatterpolar(
+                    r=vals_r + [vals_r[0]],
+                    theta=cats + [cats[0]],
+                    fill="toself",
+                    fillcolor="rgba(34, 197, 94, 0.25)" if score >= 75 else "rgba(56, 189, 248, 0.25)",
+                    line=dict(color="#22c55e" if score >= 75 else "#38bdf8", width=2.5)
+                ))
+                fig_r.update_layout(template="plotly_dark", height=360, polar=dict(radialaxis=dict(visible=True, range=[0, 100])), margin=dict(l=35, r=35, t=20, b=20), showlegend=False)
+                st.plotly_chart(fig_r, use_container_width=True, key="v_radar_chart")
+
+            with col_tab:
+                st.dataframe(pd.DataFrame(righe_audit), use_container_width=True, hide_index=True, height=360)
+
+            def _apri_v_tv(s_tk=v_ticker):
+                st.session_state["tv_test_tk"] = s_tk
+                st.session_state["menu_navigazione_moduli"] = "🧪 TradingView Pro"
+                st.session_state["jump_to_modulo"] = "🧪 TradingView Pro"
+
+            st.button(f"🧪 Apri Grafico Operativo di {v_ticker} su TradingView Pro", use_container_width=True, on_click=_apri_v_tv)
+    # ==========================================================================
+    # TAB 07: VERDETTO QUANTITATIVO UNIFICATO - PARTE 4A (UI & MACRO SCANNER)
+    # ==========================================================================
+    st.markdown("---")
+    st.markdown("### 📡 Scanner Multi-Asset: Trova i Migliori Titoli del Paniere (Score 0–100)")
+    st.caption("Esegue i 7 studi quantitativi su tutto il listino selezionato per isolare solo i titoli con **Verdetto COMPRA (Score ≥ 75)**.")
+
+    sc_v1, sc_v2, sc_v3 = st.columns(3)
+    with sc_v1:
+        v_macro_sc = st.selectbox("1️⃣ Macro Mercato:", list(GERARCHIA_MERCATI.keys()), key="v_sc_macro")
+    with sc_v2:
+        v_borse_sc = list(GERARCHIA_MERCATI[v_macro_sc].keys())
+        v_borsa_sc = st.selectbox("2️⃣ Borsa / Indice:", v_borse_sc, key=f"v_sc_borsa_{v_macro_sc}")
+    with sc_v3:
+        v_caps_sc = GERARCHIA_MERCATI[v_macro_sc][v_borsa_sc]
+        v_cap_sc = st.selectbox("3️⃣ Categoria / Cap:", v_caps_sc, key=f"v_sc_cap_{v_macro_sc}_{v_borsa_sc}")
+
+    sc_f1, sc_f2 = st.columns([1.3, 1.7])
+    with sc_f1:
+        v_max_titoli = st.slider("Max Titoli da Scansionare:", min_value=10, max_value=250, value=40, step=10, key="v_sc_max_tk")
+    with sc_f2:
+        st.markdown("<div style='padding-top:28px;'></div>", unsafe_allow_html=True)
+        v_solo_compra = st.checkbox("🟢 Mostra solo Verdetto COMPRA (Score ≥ 75)", value=False, key="v_sc_solo_buy")
+
+    tickers_sc_str, fonte_sc_lbl = scarica_paniere_universale(v_macro_sc, v_borsa_sc, v_cap_sc)
+    st.caption(f"📌 **{v_macro_sc} — {v_borsa_sc}** | {fonte_sc_lbl}")
+
+    if st.button("🚀 Avvia Scansione Verdetto su Tutto il Paniere", type="primary", use_container_width=True, key="v_btn_scan_all"):
+        lista_tk_sc = [t.strip().upper() for t in tickers_sc_str.split(",") if t.strip()][:v_max_titoli]
+
+        if not lista_tk_sc:
+            st.error("❌ Nessun ticker trovato nel paniere selezionato.")
+        else:
+            barra_v = st.progress(0.0, text="Inizializzazione motore macro e scansione...")
+            risultati_v_sc = []
+            rng_v = np.random.default_rng(seed=42)
+            rischio_usd_sc = float(v_capitale) * (float(v_rischio_pct) / 100.0)
+
+            macro_bull_sc = True
+            vix_sc = 18.0
+            try:
+                df_mac_sc = yf.download(tickers=["^GSPC", "^VIX"], period="1y", interval="1d", auto_adjust=True, progress=False)
+                if df_mac_sc is not None and not df_mac_sc.empty and isinstance(df_mac_sc.columns, pd.MultiIndex):
+                    cm_sc = df_mac_sc["Close"].dropna()
+                    if "^GSPC" in cm_sc.columns and len(cm_sc["^GSPC"]) >= 200:
+                        macro_bull_sc = float(cm_sc["^GSPC"].iloc[-1]) >= float(cm_sc["^GSPC"].rolling(200).mean().iloc[-1])
+                    if "^VIX" in cm_sc.columns and len(cm_sc["^VIX"]) > 0:
+                        vix_sc = float(cm_sc["^VIX"].iloc[-1])
+            except Exception:
+                pass
+            # ==================================================================
+            # TAB 07: VERDETTO QUANTITATIVO UNIFICATO - PARTE 4B (LOOP 7 STUDI)
+            # ==================================================================
+            for idx_i, tk_s in enumerate(lista_tk_sc):
+                barra_v.progress((idx_i + 1) / len(lista_tk_sc), text=f"Audit 7 Studi su {tk_s} ({idx_i + 1}/{len(lista_tk_sc)})...")
+                try:
+                    df_item = yf.download(tickers=tk_s, period="5y", interval="1d", auto_adjust=False, multi_level_index=False, progress=False, timeout=8)
+                    if df_item is None or df_item.empty or len(df_item) < 260:
+                        continue
+
+                    df_item.columns = [str(c).strip() for c in df_item.columns]
+                    c_i = df_item["Close"].astype(float).dropna()
+                    h_i = df_item["High"].astype(float).dropna()
+                    l_i = df_item["Low"].astype(float).dropna()
+
+                    p_now = float(c_i.iloc[-1])
+                    p_prev = float(c_i.iloc[-2])
+                    p_ini = float(c_i.iloc[0])
+                    lr_i = np.log(c_i / c_i.shift(1)).dropna().values
+                    nd_i = len(lr_i)
+
+                    # 1. Shuffle & Drift
+                    cagr_i = ((p_now / p_ini) ** (252.0 / nd_i) - 1.0) * 100.0
+                    _, pvd_i = stats.ttest_1samp(lr_i, 0.0)
+                    mat_i = rng_v.permuted(np.tile(lr_i, (150, 1)), axis=1)
+                    cum_i = np.cumsum(mat_i, axis=1)
+                    wr1y_i = float(np.mean((np.exp(cum_i[:, 252:] - cum_i[:, :-252]) - 1.0) > 0) * 100.0)
+                    pt1_i = 20 if (cagr_i > 0 and pvd_i < 0.05 and wr1y_i >= 62.0) else (12 if (cagr_i > 0 and wr1y_i >= 55.0) else 0)
+
+                    # 2. Ergodicità
+                    mu_i = float(np.mean(lr_i)) * 252.0
+                    var_i = (float(np.std(lr_i)) ** 2) * 252.0
+                    g_i = (mu_i - 0.5 * var_i) * 100.0
+                    erg_i = (g_i / (mu_i * 100.0)) if mu_i > 0 else 0.0
+                    pt2_i = 15 if (erg_i >= 0.55 and g_i > 0) else (8 if (erg_i >= 0.30 and g_i > 0) else 0)
+
+                    # 3. Hurst (126g)
+                    lp_i = np.log(c_i.tail(126).values)
+                    lgs_i = range(10, 40)
+                    tau_i = [max(1e-8, float(np.std(lp_i[lg:] - lp_i[:-lg]))) for lg in lgs_i]
+                    h_i_val = float(np.clip(np.polyfit(np.log(list(lgs_i)), np.log(tau_i), 1)[0] * 2.0, 0.05, 0.95))
+                    if h_i_val > 0.55:
+                        pt3_i, reg_i_lbl = 15, "🚀 Trend-Following"
+                    elif h_i_val < 0.45:
+                        pt3_i, reg_i_lbl = 13, "🔄 Mean-Reversion"
+                    else:
+                        pt3_i, reg_i_lbl = 5, "🎲 Random Walk"
+
+                    # 4. Triple-POC & EMA 200
+                    ema200_i = float(c_i.ewm(span=200, adjust=False).mean().iloc[-1])
+                    poc_st_i, _, _, _, _ = calc_vp(df_item, div=80)
+                    poc_90_i, _, _, _, _ = calc_vp(df_item.tail(90), div=60)
+                    s_ema = p_now > ema200_i
+                    s_p90 = (poc_90_i is not None) and (p_now >= poc_90_i)
+                    s_pst = (poc_st_i is not None) and (p_now >= poc_st_i)
+                    pt4_i = 20 if (s_ema and s_p90 and s_pst) else (12 if (s_ema and (s_p90 or s_pst)) else 0)
+
+                    # 5. Poisson, Z-Score & RSI
+                    sog_c_i = float(np.mean(lr_i)) - 2.0 * float(np.std(lr_i))
+                    isc_i = (lr_i <= sog_c_i).astype(int)
+                    lam_i = float(np.mean(isc_i)) * 20
+                    kc_i = int(np.sum(isc_i[-20:]))
+                    pvp_i = float(1.0 - stats.poisson.cdf(kc_i - 1, mu=max(1e-6, lam_i))) if kc_i > 0 else 1.0
+
+                    xz_i = np.arange(50)
+                    yz_i = c_i.tail(50).values
+                    mz_i, qz_i = np.polyfit(xz_i, yz_i, 1)
+                    z_i_val = float((yz_i[-1] - (mz_i * 50 + qz_i)) / max(1e-5, np.std(yz_i - (mz_i * xz_i + qz_i))))
+
+                    dc_i = c_i.diff()
+                    rsi_i = float((100 - (100 / (1 + dc_i.where(dc_i > 0, 0).rolling(14).mean() / (-dc_i.where(dc_i < 0, 0)).rolling(14).mean().replace(0, 1e-5)))).iloc[-1])
+                    pt5_i = 15 if (pvp_i < 0.05 and p_now > p_prev) else (10 if (rsi_i < 72 and z_i_val > -1.5) else 3)
+
+                    # 6. Monte Carlo 20g & ATR SL/TP
+                    tr_i = pd.concat([h_i - l_i, (h_i - c_i.shift(1)).abs(), (l_i - c_i.shift(1)).abs()], axis=1).max(axis=1)
+                    atr_i = float(tr_i.rolling(14).mean().bfill().iloc[-1])
+                    sl_i = p_now - (1.5 * atr_i)
+                    tp_i = p_now + (3.0 * atr_i)
+                    dist_sl_i = ((p_now - sl_i) / p_now) * 100.0
+
+                    sim_i = rng_v.choice(lr_i, size=(20, 600), replace=True)
+                    pend_i = p_now * np.exp(np.sum(sim_i, axis=0))
+                    pup_i = float(np.mean(pend_i > p_now) * 100.0)
+                    var95_i = float(np.percentile(((pend_i - p_now) / p_now) * 100.0, 5))
+                    pt6_i = 15 if (pup_i >= 53.0 and abs(var95_i) <= dist_sl_i * 2.3) else (8 if pup_i >= 50.0 else 0)
+
+                    # 7. Macro Penalty
+                    pen_i = -10 if (not macro_bull_sc or vix_sc > 28.0) else 0
+                    tot_sc_i = max(0, min(100, pt1_i + pt2_i + pt3_i + pt4_i + pt5_i + pt6_i + pen_i))
+
+                    verdetto_i = "🟢 COMPRA" if tot_sc_i >= 75 else ("🟡 ATTENDI" if tot_sc_i >= 55 else "🔴 SCARTA")
+                    pz_i = rischio_usd_sc / max(0.01, p_now - sl_i)
+                    dec_i = 4 if "-USD" in tk_s or "=X" in tk_s else 2
+
+                    risultati_v_sc.append({
+                        "Ticker": tk_s,
+                        "Verdetto": verdetto_i,
+                        "Score": int(tot_sc_i),
+                        "Regime (Hurst)": reg_i_lbl,
+                        "Prezzo ($)": round(p_now, dec_i),
+                        "Stop Loss ($)": round(sl_i, dec_i),
+                        "Take Profit ($)": round(tp_i, dec_i),
+                        "Taglia (Pz)": round(pz_i, 2),
+                        "CAGR (%)": round(cagr_i, 1),
+                        "Ergodicità": round(erg_i, 2),
+                        "Hurst": round(h_i_val, 2),
+                        "Prob. MC 20g": f"{pup_i:.0f}%"
+                    })
+                except Exception:
+                    continue
+
+            barra_v.empty()
+            if risultati_v_sc:
+                st.session_state["v_scan_cache_df"] = pd.DataFrame(risultati_v_sc).sort_values(by="Score", ascending=False).reset_index(drop=True)
+                st.session_state["v_scan_cache_nome"] = f"{v_borsa_sc} ({v_cap_sc})"
+            else:
+                st.warning("⚠️ Nessun titolo elaborato con successo.")
+    # ==========================================================================
+    # TAB 07: VERDETTO QUANTITATIVO UNIFICATO - PARTE 4C (CLASSIFICA & TELEGRAM)
+    # ==========================================================================
+    if "v_scan_cache_df" in st.session_state and not st.session_state["v_scan_cache_df"].empty:
+        df_v_view = st.session_state["v_scan_cache_df"].copy()
+        nome_pan_v = st.session_state.get("v_scan_cache_nome", "")
+
+        if v_solo_compra:
+            df_v_view = df_v_view[df_v_view["Score"] >= 75].reset_index(drop=True)
+
+        st.success(f"📊 **Classifica Verdetto Quantitativo — {nome_pan_v}:** `{len(df_v_view)}` titoli visualizzati. Clicca su una riga per aprire il grafico su **TradingView Pro**.")
+
+        if not df_v_view.empty:
+            ev_v_sc = st.dataframe(
+                df_v_view,
+                use_container_width=True,
+                hide_index=True,
+                on_select="rerun",
+                selection_mode="single-row",
+                key="v_df_scan_interattivo"
+            )
+
+            sel_v_rows = ev_v_sc.get("selection", {}).get("rows", []) if isinstance(ev_v_sc, dict) else getattr(ev_v_sc.selection, "rows", [])
+            if len(sel_v_rows) > 0 and sel_v_rows[0] < len(df_v_view):
+                tk_jump_v = str(df_v_view.iloc[sel_v_rows[0]]["Ticker"])
+                st.session_state["tv_test_tk"] = tk_jump_v
+                st.session_state["menu_navigazione_moduli"] = "🧪 TradingView Pro"
+                st.session_state["jump_to_modulo"] = "🧪 TradingView Pro"
+                st.rerun()
+
+            b_v1, b_v2 = st.columns(2)
+            with b_v1:
+                csv_v_out = df_v_view.to_csv(index=False).encode("utf-8")
+                st.download_button(
+                    label="📥 Esporta Classifica Verdetto (CSV)",
+                    data=csv_v_out,
+                    file_name=f"verdetto_quantitativo_{nome_pan_v.replace(' ', '_')}.csv",
+                    mime="text/csv",
+                    use_container_width=True
+                )
+            with b_v2:
+                df_top_tg = st.session_state["v_scan_cache_df"]
+                df_top_tg = df_top_tg[df_top_tg["Score"] >= 75].head(8)
+                if st.button("📲 Invia Top Verdetti COMPRA su Telegram", use_container_width=True, key="v_btn_tg_scan"):
+                    if df_top_tg.empty:
+                        st.warning("⚠️ Nessun titolo con Score ≥ 75 da inviare su Telegram.")
+                    else:
+                        righe_tg_v = [f"🚦 <b>VERDETTO QUANTITATIVO ({nome_pan_v})</b>\n"]
+                        for _, r_tvg in df_top_tg.iterrows():
+                            tk_c_v = str(r_tvg["Ticker"]).replace(".MI", "").replace("-USD", "")
+                            righe_tg_v.append(
+                                f"🟢 <b>#{tk_c_v}</b> — Score: <b>{int(r_tvg['Score'])}/100</b> ({r_tvg['Regime (Hurst)']})\n"
+                                f"   ▪️ Entry: <code>{r_tvg['Prezzo ($)']}$</code> | SL: <code>{r_tvg['Stop Loss ($)']}$</code> | TP: <code>{r_tvg['Take Profit ($)']}$</code>\n"
+                                f"   ▪️ Taglia: <b>{r_tvg['Taglia (Pz)']} Pz</b> | CAGR: {r_tvg['CAGR (%)']}% | Prob. MC: {r_tvg['Prob. MC 20g']}\n"
+                            )
+                        if invia_messaggio_telegram_sbloccato(T_ID, "\n".join(righe_tg_v)):
+                            st.success(f"✅ Inviati {len(df_top_tg)} segnali COMPRA su Telegram!")
+                        else:
+                            st.error("❌ Invio fallito: verifica TELEGRAM_TOKEN.")
+        else:
+            st.info("Nessun titolo ha raggiunto il Verdetto COMPRA (Score ≥ 75). Deseleziona la spunta per vedere tutti i titoli scansionati.")
