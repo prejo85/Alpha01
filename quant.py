@@ -4384,7 +4384,7 @@ if scelta_modulo == "🚀 Breakout Swing & Higher Low":
 # ==============================================================================
 # TAB 05: RADAR RIMBALZI POC STORICO (±2%), BENCHMARK DD & AUDIT AI (PARTE 1/5)
 # ==============================================================================
-if scelta_modulo == "🎯 Radar POC & Audit AI":
+if scelta_modulo == "🎯 Radar Rimbalzi POC & Audit AI":
 
     st.subheader("🎯 Radar Rimbalzi POC Storico (±2%), Benchmark Drawdown & Audit AI")
 
@@ -4394,9 +4394,9 @@ if scelta_modulo == "🎯 Radar POC & Audit AI":
         Questo laboratorio automatizza la ricerca di **rimbalzi istituzionali ad alta probabilità (*Mean-Reversion*)**, filtrando i falsi segnali e le *Value Trap* attraverso una selezione a **3 stadi**:
 
         #### 1️⃣ Fase 1 — Screening Volumetrico & Benchmark (La Tabella)
-        * **Test del POC Storico (±2%):** Scansiona l'intero paniere e isola solo i titoli il cui prezzo attuale rientra nella fascia **±2%** attorno al *Point of Control* storico assoluto.
+        * **Test del POC Storico (±2%):** Scansiona l'intero paniere e isola solo i titoli il cui prezzo attuale rientra nella fascia **±2%** attorno al *Point of Control* storico assoluto (oppure analizza direttamente i **ticker specifici** che inserisci manualmente).
         * **Confronto con il Drawdown Medio dell'Indice:** Rapporta il calo attuale del titolo dall'All-Time High (`DD ATH %`) al **Drawdown Medio Storico del suo Indice di riferimento** (`^GSPC`, `FTSEMIB.MI`, `^STOXX50E`, `BTC-USD`).
-        * **Alert Automatici:** I titoli rilevati vengono salvati nel registro cloud (`alerts_geometrici_v2.json`) e notificati su **Telegram**.
+        * **Alert Automatici:** I titoli in area ±2% vengono salvati nel registro cloud (`alerts_geometrici_v2.json`) e notificati su **Telegram**.
 
         #### 2️⃣ Fase 2 — Memoria Storica del Drawdown (La Scheda Titolo)
         * Cliccando su una riga della tabella, l'algoritmo ricerca in tutto lo storico passato del titolo gli episodi in cui ha toccato una **profondità di drawdown simile a quella attuale (±3.5%)**, misurando quante volte è risalito a 30/60 giorni, la posizione del POC all'epoca, la candela di rottura e lo Z-Score.
@@ -4440,11 +4440,27 @@ if scelta_modulo == "🎯 Radar POC & Audit AI":
 
     conf_tickers_str, conf_fonte = scarica_paniere_universale(conf_macro, conf_borsa, conf_cap)
     st.caption(f"📌 **{conf_macro} — {conf_borsa}** | Benchmark: `{ticker_indice_rif}` | {conf_fonte}")
+
+    conf_custom_tickers = st.text_input(
+        "🔍 Analizza uno o più Ticker specifici (lascia vuoto per scansionare tutto il paniere):",
+        value="",
+        placeholder="Es: NVDA, AAPL, ENEL.MI, BTC-USD (analizza direttamente questi titoli anche fuori fascia ±2%)",
+        key="conf_custom_tk_input"
+    ).strip().upper()
+
+     # ==========================================================================
+    # TAB 05: SCANSIONE, TICKER SPECIFICI, ALERT TELEGRAM & KPI (PARTE 2/5)
     # ==========================================================================
-    # TAB 05: SCANSIONE, ALERT TELEGRAM & KPI BENCHMARK (PARTE 2/5)
-    # ==========================================================================
-    if st.button("🎯 Scansiona POC Storico (±2%) & Confronta DD Indice", type="primary", use_container_width=True):
-        lista_conf = [t.strip().upper() for t in conf_tickers_str.split(",") if t.strip()]
+    btn_label_conf = f"🎯 Analizza Ticker Specifici ({conf_custom_tickers})" if conf_custom_tickers else "🎯 Scansiona POC Storico (±2%) & Confronta DD Indice"
+
+    if st.button(btn_label_conf, type="primary", use_container_width=True):
+        if conf_custom_tickers:
+            lista_conf = [t.strip().upper() for t in conf_custom_tickers.split(",") if t.strip()]
+            is_ricerca_mirata = True
+        else:
+            lista_conf = [t.strip().upper() for t in conf_tickers_str.split(",") if t.strip()]
+            is_ricerca_mirata = False
+
         with st.spinner(f"Calcolo POC Storico e Drawdown Medio dell'indice {ticker_indice_rif}..."):
             dd_medio_indice = 0.0
             dd_attuale_indice = 0.0
@@ -4463,7 +4479,8 @@ if scelta_modulo == "🎯 Radar POC & Audit AI":
             st.session_state["conf_idx_stats"] = {
                 "ticker": ticker_indice_rif,
                 "dd_medio": dd_medio_indice,
-                "dd_attuale": dd_attuale_indice
+                "dd_attuale": dd_attuale_indice,
+                "mirata": is_ricerca_mirata
             }
 
             df_poc_c = scansiona_poc_paniere(lista_conf, timeframe="1d", giorni_recenti=90)
@@ -4473,18 +4490,24 @@ if scelta_modulo == "🎯 Radar POC & Audit AI":
                 df_poc_c["DD Medio Indice %"] = dd_medio_indice
                 df_poc_c["Diff vs DD Medio Indice %"] = (df_poc_c["DD ATH %"] - dd_medio_indice).round(2)
 
-                cond_area = df_poc_c["Dist. Storico %"].abs() <= float(tolleranza_poc)
-                if solo_dd_oltre_indice:
-                    cond_dd_idx = df_poc_c["DD ATH %"] <= dd_medio_indice
-                    df_in_area = df_poc_c[cond_area & cond_dd_idx].copy()
+                if is_ricerca_mirata:
+                    # Se hai inserito ticker specifici, li mostra tutti senza escluderli per distanza POC
+                    df_in_area = df_poc_c.copy()
                 else:
-                    df_in_area = df_poc_c[cond_area].copy()
+                    cond_area = df_poc_c["Dist. Storico %"].abs() <= float(tolleranza_poc)
+                    if solo_dd_oltre_indice:
+                        cond_dd_idx = df_poc_c["DD ATH %"] <= dd_medio_indice
+                        df_in_area = df_poc_c[cond_area & cond_dd_idx].copy()
+                    else:
+                        df_in_area = df_poc_c[cond_area].copy()
 
                 df_in_area["_abs_d"] = df_in_area["Dist. Storico %"].abs()
                 df_in_area = df_in_area.sort_values(by="_abs_d", ascending=True).drop(columns=["_abs_d"]).reset_index(drop=True)
                 st.session_state["df_confluenza_cache"] = df_in_area
 
-                if not df_in_area.empty and auto_alert_telegram:
+                # Arma alert automatici solo per i titoli effettivamente nella fascia +- tolleranza_poc
+                df_per_alert = df_in_area[df_in_area["Dist. Storico %"].abs() <= float(tolleranza_poc)]
+                if not df_per_alert.empty and auto_alert_telegram:
                     FILE_GEO = "alerts_geometrici_v2.json"
                     try:
                         with open(FILE_GEO, "r") as f_r:
@@ -4498,7 +4521,7 @@ if scelta_modulo == "🎯 Radar POC & Audit AI":
                     nuovi_alert = 0
                     righe_tg = []
 
-                    for _, row_a in df_in_area.iterrows():
+                    for _, row_a in df_per_alert.iterrows():
                         tk_a = str(row_a["Ticker"])
                         poc_val = float(row_a["POC Storico"])
                         prz_val = float(row_a["Prezzo"])
@@ -4553,9 +4576,10 @@ if scelta_modulo == "🎯 Radar POC & Audit AI":
         with k3:
             if not df_res_conf.empty:
                 dd_med_titoli = float(df_res_conf["DD ATH %"].mean())
-                st.metric("🎯 DD ATH Medio Titoli in Area POC", f"{dd_med_titoli:.2f}%", f"{dd_med_titoli - idx_st['dd_medio']:+.2f}% vs DD Medio Indice")
+                st.metric("🎯 DD ATH Medio Titoli Analizzati", f"{dd_med_titoli:.2f}%", f"{dd_med_titoli - idx_st['dd_medio']:+.2f}% vs DD Medio Indice")
             else:
-                st.metric("🎯 Titoli in Area POC", "0", "Nessun titolo nel range")
+                st.metric("🎯 Titoli Rilevati", "0", "Nessun titolo nel range")
+
         # ======================================================================
         # TAB 05: TABELLA INTERATTIVA & METRICHE TITOLO SELEZIONATO (PARTE 3A)
         # ======================================================================
