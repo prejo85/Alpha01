@@ -1447,11 +1447,7 @@ opzioni_menu = [
     "🎯 Radar POC & Audit AI",
     "🚀 Breakout Swing & Higher Low",
     "📈 Analisi GARCH Volatilità",
-    "🔬 Validazione WFO & Deflated Sharpe",
-    "🎲 Monte Carlo & Value at Risk",
-    "⚖️ Gestione Portafoglio Live",
 ]
-
 
 if "modulo_attivo" not in st.session_state:
     st.session_state["modulo_attivo"] = "🏠 Home Page"
@@ -1564,21 +1560,6 @@ descrizioni_moduli = {
         "e **Swing Low / Higher Low** durante le discese (supporti crescenti tratteggiati in azzurro). Esegue il backtest quantitativo "
         "multi-frazione sui breakout confermati da candele impulsive e dal filtro **Z-Score (50)**, gestendo l'uscita parziale a **1:4 o su GEO-POC**, "
         "lo spostamento automatico dello Stop Loss a **Break-Even** e la corsa della seconda frazione fino all'**All-Time High (ATH)**."
-    ),
-    "🔬 Validazione WFO & Deflated Sharpe": (
-        "**Scopo Operativo & Architettura:** Laboratorio istituzionale anti-overfitting (*data snooping*). "
-        "Esegue la **Walk-Forward Optimization (WFO)** su finestre In-Sample e Out-of-Sample scorrevoli e calcola "
-        "il **Deflated Sharpe Ratio (DSR)** di Bailey & López de Prado correggendo lo Sharpe per numero di test effettuati, skewness e curtosi."
-    ),
-    "🎲 Monte Carlo & Value at Risk": (
-        "**Scopo Operativo & Architettura:** Motore stocastico di stress-test previsionale basato sul **Bootstrap Storico** "
-        "(cattura delle code grasse) e sul **Moto Browniano Geometrico (GBM)**. Simula migliaia di traiettorie future, "
-        "traccia il *Fan Chart* a percentili e calcola il **Value at Risk (VaR 95% e 99%)** e l'**Expected Shortfall (CVaR)**."
-    ),
-    "⚖️ Gestione Portafoglio Live": (
-        "**Scopo Operativo & Architettura:** Centrale di controllo del rischio multi-strategia. Legge le posizioni attive dal "
-        "database JSON (`posizioni_z.json`), calcola in tempo reale **Esposizione Lorda (Gross)**, **Esposizione Netta (Net)**, "
-        "la **matrice di correlazione live** tra i titoli già a mercato e suggerisce il **ribilanciamento Risk-Parity**."
     ),
 
 }
@@ -1854,22 +1835,6 @@ if scelta_modulo == "🏠 Home Page":
             "desc": "Modellazione econometrica GJR-GARCH / EGARCH per individuare Squeeze e picchi di panico prima del trend.",
             "key_btn": "go_garch_home"
         },
-                {
-            "titolo": "🔬 Validazione WFO & Deflated Sharpe",
-            "desc": "Test fuori campione (Walk-Forward) e Deflated Sharpe Ratio per certificare che il setup non sia overfitting.",
-            "key_btn": "go_wfo_home"
-        },
-        {
-            "titolo": "🎲 Monte Carlo & Value at Risk",
-            "desc": "Simulazione stocastica a migliaia di scenari (Bootstrap/GBM), Fan Chart e calcolo VaR/CVaR 95% sul capitale.",
-            "key_btn": "go_mc_home"
-        },
-        {
-            "titolo": "⚖️ Gestione Portafoglio Live",
-            "desc": "Monitoraggio Gross/Net Exposure, matrice di correlazione live tra posizioni aperte e ribilanciamento Risk-Parity.",
-            "key_btn": "go_pf_home"
-        },
-
     ]
 
     for riga_start in range(0, len(moduli_cards), 3):
@@ -2880,15 +2845,6 @@ if scelta_modulo == "🧪 TradingView Pro":
         )
 
         tv_rect_extend = False
-            # Selettore rapido Modalità Mouse (Disegna vs Sposta Grafico)
-        tv_mouse_mode = st.radio(
-            "🖱️ Modalità Mouse sul Grafico:",
-            ["✏️ Disegna con Clic", "✋ Sposta Grafico (Pan)"],
-            horizontal=True,
-            key="tv_mouse_mode_sel"
-        )
-        plotly_dragmode = "select" if "Disegna" in tv_mouse_mode else "pan"
-
         if "Rettangolo" in tv_tool:
             tv_rect_extend = st.checkbox("➡️ Estendi Rettangolo all'infinito a destra (Zona Supply/Demand)", value=True, key="tv_rect_ext_chk")
 
@@ -3084,15 +3040,18 @@ if scelta_modulo == "🧪 TradingView Pro":
     d_future = d_end + (step_tempo * 30)
 
     p_min_g, p_max_g = float(low_s.min()) * 0.90, float(high_s.max()) * 1.10
-    livelli_y_liberi = np.linspace(p_min_g, p_max_g, 65)
-    date_griglia = list(df_tv.index) + [d_end + step_tempo * k for k in range(1, 30)]
+    livelli_y_liberi = np.linspace(p_min_g, p_max_g, 45)
+    date_griglia = list(df_tv.index[::max(1, len(df_tv) // 60)]) + [d_end + step_tempo * k for k in range(1, 29, 1)]
 
-    xm = np.repeat(date_griglia, len(livelli_y_liberi))
-    ym = np.tile(livelli_y_liberi, len(date_griglia))
+    xm, ym = [], []
+    for dt_g in date_griglia:
+        for y_g in livelli_y_liberi:
+            xm.append(dt_g)
+            ym.append(float(y_g))
 
     fig_tv.add_trace(grp.Scatter(
         x=xm, y=ym, mode="markers",
-        marker=dict(size=18, opacity=0.005, color="#38bdf8"),
+        marker=dict(size=16, opacity=0.01, color="#38bdf8"),
         showlegend=False,
         hovertemplate="Data: %{x|%Y-%m-%d}<br>Prezzo: <b>%{y:.2f} $</b><extra></extra>"
     ), row=1, col=1)
@@ -3280,14 +3239,9 @@ if scelta_modulo == "🧪 TradingView Pro":
 
     fig_tv.update_layout(
         template="plotly_dark", height=720, margin=dict(l=20, r=20, t=15, b=15),
-        xaxis_rangeslider_visible=False,
-        clickmode="event+select",
-        dragmode=plotly_dragmode,
-        hovermode="closest",
-        hoverdistance=35,
+        xaxis_rangeslider_visible=False, clickmode="event+select", dragmode="pan", hovermode="closest",
         legend=dict(orientation="h", yanchor="bottom", y=1.01, xanchor="right", x=1)
     )
-
     fig_tv.update_yaxes(type="log" if tv_log_scale else "linear", fixedrange=False, row=1, col=1)
     fig_tv.update_xaxes(range=(d_start, d_future), fixedrange=False)
 
@@ -4249,28 +4203,6 @@ if scelta_modulo == "🚀 Breakout Swing & Higher Low":
                     st.session_state["menu_navigazione_moduli"] = "🧪 TradingView Pro"
                     st.session_state["jump_to_modulo"] = "🧪 TradingView Pro"
                 st.button(f"🧪 Apri {bt_ticker} su TradingView Pro", use_container_width=True, on_click=_apri_bt_in_tv)
-
-            p_bt1, p_bt2, p_bt3 = st.columns(3)
-            with p_bt1:
-                def _apri_bt_mc(sim_bt=bt_ticker):
-                    st.session_state["mc_jump_tk"] = sim_bt
-                    st.session_state["menu_navigazione_moduli"] = "🎲 Monte Carlo & Value at Risk"
-                    st.session_state["jump_to_modulo"] = "🎲 Monte Carlo & Value at Risk"
-                st.button(f"🎲 Stress-Test Monte Carlo ({bt_ticker})", use_container_width=True, key=f"btn_bt_mc_{bt_ticker}", on_click=_apri_bt_mc)
-
-            with p_bt2:
-                def _apri_bt_wfo(sim_bt=bt_ticker):
-                    st.session_state["wfo_jump_tk"] = sim_bt
-                    st.session_state["menu_navigazione_moduli"] = "🔬 Validazione WFO & Deflated Sharpe"
-                    st.session_state["jump_to_modulo"] = "🔬 Validazione WFO & Deflated Sharpe"
-                st.button(f"🔬 Validazione WFO & DSR ({bt_ticker})", use_container_width=True, key=f"btn_bt_wfo_{bt_ticker}", on_click=_apri_bt_wfo)
-
-            with p_bt3:
-                def _apri_bt_pf():
-                    st.session_state["menu_navigazione_moduli"] = "⚖️ Gestione Portafoglio Live"
-                    st.session_state["jump_to_modulo"] = "⚖️ Gestione Portafoglio Live"
-                st.button("⚖️ Controllo Esposizione Portafoglio Live", use_container_width=True, key=f"btn_bt_pf_{bt_ticker}", on_click=_apri_bt_pf)
-
             # ==================================================================
             # TAB 04: BREAKOUT SWING HIGH (PARTE 6/7 - GRAFICO PANNELLO PREZZO)
             # ==================================================================
@@ -4698,28 +4630,6 @@ if scelta_modulo == "🎯 Radar POC & Audit AI":
                             st.toast(f"Alert POC Storico rimosso per {tk_conf_sel}", icon="🗑️")
                         except Exception:
                             pass
-            # --- PONTE OPERATIVO RAPIDO VERSO VALIDAZIONE & RISCHIO ---
-            p_conf1, p_conf2, p_conf3 = st.columns(3)
-            with p_conf1:
-                def _apri_conf_mc(s_tk=tk_conf_sel):
-                    st.session_state["mc_jump_tk"] = s_tk
-                    st.session_state["menu_navigazione_moduli"] = "🎲 Monte Carlo & Value at Risk"
-                    st.session_state["jump_to_modulo"] = "🎲 Monte Carlo & Value at Risk"
-                st.button(f"🎲 Monte Carlo & VaR ({tk_conf_sel})", use_container_width=True, key=f"btn_conf_mc_{tk_conf_sel}", on_click=_apri_conf_mc)
-
-            with p_conf2:
-                def _apri_conf_wfo(s_tk=tk_conf_sel):
-                    st.session_state["wfo_jump_tk"] = s_tk
-                    st.session_state["menu_navigazione_moduli"] = "🔬 Validazione WFO & Deflated Sharpe"
-                    st.session_state["jump_to_modulo"] = "🔬 Validazione WFO & Deflated Sharpe"
-                st.button(f"🔬 Validazione WFO & DSR ({tk_conf_sel})", use_container_width=True, key=f"btn_conf_wfo_{tk_conf_sel}", on_click=_apri_conf_wfo)
-
-            with p_conf3:
-                def _apri_conf_pf():
-                    st.session_state["menu_navigazione_moduli"] = "⚖️ Gestione Portafoglio Live"
-                    st.session_state["jump_to_modulo"] = "⚖️ Gestione Portafoglio Live"
-                st.button("⚖️ Verifica Correlazione Portafoglio Live", use_container_width=True, key=f"btn_conf_pf_{tk_conf_sel}", on_click=_apri_conf_pf)
-
 
             with st.spinner(f"Caricamento storico completo, Volume Profile e Audit AI per {tk_conf_sel}..."):
                 df_det = yf.download(tickers=tk_conf_sel, period="max", interval="1d", auto_adjust=False, multi_level_index=False, progress=False)
@@ -5105,465 +5015,3 @@ if scelta_modulo == "🎯 Radar POC & Audit AI":
                         st.error("❌ Invio fallito: verifica che TELEGRAM_TOKEN sia configurato.")
         else:
             st.warning(f"⚠️ Nessun titolo del paniere si trova attualmente entro ±{tolleranza_poc}% dal proprio POC Storico.")
-# ==============================================================================
-# TAB 07: VALIDAZIONE WFO & DEFLATED SHARPE RATIO (PARTE 1/3)
-# ==============================================================================
-if scelta_modulo == "🔬 Validazione WFO & Deflated Sharpe":
-
-    st.subheader("🔬 Validazione Statistica: Walk-Forward Optimization & Deflated Sharpe Ratio")
-
-    with st.expander("📖 Guida Quantitativa: Come Validare una Strategia Prima di Andare a Mercato", expanded=False):
-        st.markdown("""
-        * **Walk-Forward Optimization (WFO):** Ottimizza i parametri su una finestra storica (*In-Sample*) e li applica al buio sul periodo successivo (*Out-of-Sample*). Una **Walk-Forward Efficiency (WFE) > 50%** indica robustezza.
-        * **Deflated Sharpe Ratio (DSR):** Sgonfia lo Sharpe Ratio penalizzandolo per il numero di test/filtri provati (*Multiple Testing Bias*) e per le code grasse. Un **DSR ≥ 90–95%** certifica che l'edge non è frutto del caso.
-        """)
-
-    if "wfo_jump_tk" in st.session_state and st.session_state["wfo_jump_tk"]:
-        st.session_state["t38_wfo_tk"] = st.session_state.pop("wfo_jump_tk")
-
-    wfo_c1, wfo_c2, wfo_c3, wfo_c4 = st.columns(4)
-    with wfo_c1:
-        wfo_ticker = st.text_input("Ticker da Validare:", value="AAPL", key="t38_wfo_tk").strip().upper()
-    with wfo_c2:
-        wfo_is_days = st.slider("Finestra In-Sample (Train - Giorni):", min_value=126, max_value=504, value=252, step=63, key="t38_wfo_is")
-    with wfo_c3:
-        wfo_oos_days = st.slider("Finestra Out-of-Sample (Test - Giorni):", min_value=21, max_value=126, value=63, step=21, key="t38_wfo_oos")
-    with wfo_c4:
-        wfo_n_trials = st.number_input("N° Moduli/Parametri Testati (Trials):", min_value=1, max_value=500, value=36, step=5, key="t38_wfo_trials")
-
-    if st.button("🔬 Avvia Walk-Forward Optimization & Calcola DSR", type="primary", use_container_width=True, key="t38_btn_wfo_run"):
-        with st.spinner(f"Esecuzione Walk-Forward Analysis su finestre scorrevoli per {wfo_ticker}..."):
-            df_wfo = yf.download(tickers=wfo_ticker, period="5y", interval="1d", auto_adjust=True, multi_level_index=False, progress=False)
-        # ======================================================================
-        # TAB 07: VALIDAZIONE WFO & DEFLATED SHARPE RATIO (PARTE 2/3)
-        # ======================================================================
-        if df_wfo is None or len(df_wfo) < (wfo_is_days + wfo_oos_days + 50):
-            st.error("❌ Dati storici insufficienti per completare i cicli Walk-Forward.")
-        else:
-            df_wfo.columns = [str(c).strip() for c in df_wfo.columns]
-            close_w = df_wfo["Close"].astype(float)
-            rets_w = close_w.pct_change().fillna(0.0)
-
-            griglia_ema = [(10, 50), (20, 100), (30, 150), (50, 200)]
-            oos_returns = pd.Series(0.0, index=close_w.index)
-            is_sharpes, oos_sharpes, log_finestre = [], [], []
-
-            idx_start = 0
-            fold_num = 1
-            while (idx_start + wfo_is_days + wfo_oos_days) <= len(close_w):
-                sl_is = slice(idx_start, idx_start + wfo_is_days)
-                sl_oos = slice(idx_start + wfo_is_days, idx_start + wfo_is_days + wfo_oos_days)
-
-                best_sr_is = -999.0
-                best_ef, best_es = griglia_ema[0]
-
-                for ef, es in griglia_ema:
-                    sig_tmp = (close_w.ewm(span=ef).mean() > close_w.ewm(span=es).mean()).astype(int).shift(1).fillna(0)
-                    r_is = sig_tmp.iloc[sl_is] * rets_w.iloc[sl_is]
-                    sr_tmp = (r_is.mean() / r_is.std()) * np.sqrt(252) if r_is.std() > 0 else 0.0
-                    if sr_tmp > best_sr_is:
-                        best_sr_is = sr_tmp
-                        best_ef, best_es = ef, es
-
-                sig_best = (close_w.ewm(span=best_ef).mean() > close_w.ewm(span=best_es).mean()).astype(int).shift(1).fillna(0)
-                r_oos = sig_best.iloc[sl_oos] * rets_w.iloc[sl_oos]
-                oos_returns.iloc[sl_oos] = r_oos
-                sr_oos = (r_oos.mean() / r_oos.std()) * np.sqrt(252) if r_oos.std() > 0 else 0.0
-
-                is_sharpes.append(best_sr_is)
-                oos_sharpes.append(sr_oos)
-                log_finestre.append({
-                    "Fold #": fold_num,
-                    "Periodo OOS": f"{close_w.index[sl_oos][0].strftime('%Y-%m-%d')} → {close_w.index[sl_oos][-1].strftime('%Y-%m-%d')}",
-                    "Parametri Ottimi IS": f"EMA {best_ef}/{best_es}",
-                    "Sharpe In-Sample": round(best_sr_is, 2),
-                    "Sharpe Out-of-Sample": round(sr_oos, 2)
-                })
-                idx_start += wfo_oos_days
-                fold_num += 1
-
-            mean_is = float(np.mean(is_sharpes)) if is_sharpes else 0.0
-            mean_oos = float(np.mean(oos_sharpes)) if oos_sharpes else 0.0
-            wfe_pct = (mean_oos / mean_is * 100.0) if mean_is > 0 else 0.0
-
-            oos_clean = oos_returns[oos_returns != 0]
-            sr_obs = float((oos_clean.mean() / oos_clean.std()) * np.sqrt(252)) if len(oos_clean) > 10 and oos_clean.std() > 0 else 0.0
-            skew_v = float(stats.skew(oos_clean)) if len(oos_clean) > 10 else 0.0
-            kurt_v = float(stats.kurtosis(oos_clean, fisher=False)) if len(oos_clean) > 10 else 3.0
-
-            euler_gamma = 0.5772156649
-            sr_std_trials = 0.35
-            sr_max_expected = sr_std_trials * (
-                (1.0 - euler_gamma) * stats.norm.ppf(1.0 - 1.0 / max(2, wfo_n_trials))
-                + euler_gamma * stats.norm.ppf(1.0 - 1.0 / (max(2, wfo_n_trials) * np.e))
-            )
-            n_obs = max(10, len(oos_clean))
-            denom_dsr = np.sqrt(max(1e-6, 1.0 - skew_v * sr_obs + ((kurt_v - 1.0) / 4.0) * (sr_obs ** 2)))
-            z_dsr = ((sr_obs - sr_max_expected) * np.sqrt(n_obs - 1)) / denom_dsr
-            dsr_prob = float(stats.norm.cdf(z_dsr) * 100.0)
-            # ==================================================================
-            # TAB 07: VALIDAZIONE WFO & DEFLATED SHARPE RATIO (PARTE 3/3)
-            # ==================================================================
-            k1, k2, k3, k4 = st.columns(4)
-            with k1:
-                st.metric("Sharpe Osservato (OOS)", f"{sr_obs:.2f}", f"Media IS: {mean_is:.2f}")
-            with k2:
-                st.metric("Deflated Sharpe Ratio (DSR)", f"{dsr_prob:.1f} %", "✅ Valido (>95%)" if dsr_prob >= 95 else "⚠️ Rischio Overfitting")
-            with k3:
-                st.metric("Walk-Forward Efficiency", f"{wfe_pct:.1f} %", "Target istituzionale: > 50%")
-            with k4:
-                st.metric("Finestre OOS Testate", f"{len(log_finestre)} fold", f"Trials penalizzati: {wfo_n_trials}")
-
-            eq_oos = 10000.0 * (1.0 + oos_returns).cumprod()
-            fig_wfo = grp.Figure()
-            fig_wfo.add_trace(grp.Scatter(
-                x=eq_oos.index,
-                y=eq_oos,
-                mode="lines",
-                name="Equity Out-of-Sample (Walk-Forward)",
-                line=dict(color="#38bdf8", width=2.4)
-            ))
-            fig_wfo.update_layout(
-                template="plotly_dark",
-                height=420,
-                title=f"Equity Concatenata Out-of-Sample — {wfo_ticker}",
-                yaxis_title="Capitale ($)",
-                dragmode="pan"
-            )
-            st.plotly_chart(fig_wfo, use_container_width=True, key="t38_chart_wfo_oos", config={"scrollZoom": True})
-
-            st.dataframe(pd.DataFrame(log_finestre), use_container_width=True, hide_index=True)
-                        # Salva ticker in memoria condivisa per tutto il gruppo di studio
-            st.session_state["shared_study_ticker"] = wfo_ticker
-
-            st.markdown("---")
-            def _vai_wfo_to_mc(tk_pass=wfo_ticker):
-                st.session_state["shared_study_ticker"] = tk_pass
-                st.session_state["mc_jump_tk"] = tk_pass
-                st.session_state["menu_navigazione_moduli"] = "🎲 Monte Carlo & Value at Risk"
-                st.session_state["jump_to_modulo"] = "🎲 Monte Carlo & Value at Risk"
-
-            st.button(
-                f"➡️ Passo 2: Stress-Testa {wfo_ticker} su Monte Carlo & VaR (Tab 08)",
-                type="primary",
-                use_container_width=True,
-                key=f"btn_wfo_to_mc_{wfo_ticker}",
-                on_click=_vai_wfo_to_mc
-            )
-
-# ==============================================================================
-# TAB 08: MONTE CARLO & VALUE AT RISK (PARTE 1/3)
-# ==============================================================================
-if scelta_modulo == "🎲 Monte Carlo & Value at Risk":
-
-    st.subheader("🎲 Stress Test Previsionale: Simulazione Monte Carlo & Value at Risk (VaR)")
-
-    with st.expander("📖 Guida Quantitativa: Fan Chart, VaR 95% e Expected Shortfall (CVaR)", expanded=False):
-        st.markdown("""
-        * **Bootstrap Storico (Consigliato):** Estrae casualmente i veri rendimenti giornalieri del passato catturando le **code grasse (*Fat Tails*)** e gli shock improvvisi.
-        * **VaR 95% (Value at Risk):** La perdita massima attesa nell'orizzonte scelto con il 95% di probabilità.
-        * **CVaR 95% (Expected Shortfall):** La perdita media calcolata esclusivamente dentro il 5% degli scenari peggiori.
-        """)
-
-    default_mc_tk = st.session_state.pop("mc_jump_tk", None) or st.session_state.get("shared_study_ticker", "NVDA")
-    st.session_state["mc_tk_in"] = default_mc_tk
-
-    mc_col1, mc_col2, mc_col3 = st.columns(3)
-    with mc_col1:
-        mc_ticker = st.text_input("Inserisci Ticker:", value="NVDA", key="mc_tk_in").strip().upper()
-        mc_capitale = st.number_input("Capitale Allocato sulla Posizione ($):", min_value=100, value=10000, step=500, key="mc_cap_in")
-    with mc_col2:
-        mc_giorni_futuri = st.slider("Giorni di Borsa Futuri:", min_value=10, max_value=252, value=63, step=5, key="mc_days_sl")
-        mc_num_paths = st.slider("Numero Traiettorie Simulate:", min_value=500, max_value=10000, value=2500, step=500, key="mc_paths_sl")
-    with mc_col3:
-        mc_metodo = st.selectbox("Metodo di Simulazione:", ["Bootstrap Storico (Fat Tails)", "Moto Browniano Geometrico (GBM)"], index=0, key="mc_method_sel")
-        mc_storico = st.selectbox("Storico Calibrazione:", ["1 Anno", "3 Anni", "5 Anni", "10 Anni"], index=1, key="mc_hist_sel")
-        mappa_per_mc = {"1 Anno": "1y", "3 Anni": "3y", "5 Anni": "5y", "10 Anni": "10y"}
-
-    if st.button("🎲 Avvia Simulazione Monte Carlo & Calcola VaR", type="primary", use_container_width=True, key="btn_run_mc"):
-        with st.spinner(f"Generazione di {mc_num_paths} scenari futuri a {mc_giorni_futuri} giorni per {mc_ticker}..."):
-            df_mc = yf.download(tickers=mc_ticker, period=mappa_per_mc[mc_storico], interval="1d", auto_adjust=False, multi_level_index=False, progress=False)
-        # ======================================================================
-        # TAB 08: MONTE CARLO & VALUE AT RISK (PARTE 2/3)
-        # ======================================================================
-        if df_mc is None or df_mc.empty or len(df_mc) < 60:
-            st.error("❌ Dati storici insufficienti per calibrare il simulatore.")
-        else:
-            df_mc.columns = [str(c).strip() for c in df_mc.columns]
-            close_mc = df_mc["Close"].astype(float).dropna()
-            prezzo_start = float(close_mc.iloc[-1])
-
-            log_rets = np.log(close_mc / close_mc.shift(1)).dropna().values
-            mu = float(np.mean(log_rets))
-            sigma = float(np.std(log_rets))
-
-            np.random.seed(42)
-            if "GBM" in mc_metodo:
-                drift = mu - 0.5 * (sigma ** 2)
-                shocks = np.random.normal(0.0, 1.0, size=(mc_giorni_futuri, mc_num_paths))
-                daily_log_sim = drift + sigma * shocks
-            else:
-                daily_log_sim = np.random.choice(log_rets, size=(mc_giorni_futuri, mc_num_paths), replace=True)
-
-            cum_log_returns = np.vstack([np.zeros((1, mc_num_paths)), np.cumsum(daily_log_sim, axis=0)])
-            price_paths = prezzo_start * np.exp(cum_log_returns)
-
-            prezzi_finali = price_paths[-1, :]
-            rendimenti_finali_pct = ((prezzi_finali - prezzo_start) / prezzo_start) * 100.0
-            pnl_finali_usd = mc_capitale * (rendimenti_finali_pct / 100.0)
-
-            p05 = np.percentile(price_paths, 5, axis=1)
-            p25 = np.percentile(price_paths, 25, axis=1)
-            p50 = np.percentile(price_paths, 50, axis=1)
-            p75 = np.percentile(price_paths, 75, axis=1)
-            p95 = np.percentile(price_paths, 95, axis=1)
-
-            var_95_pct = float(np.percentile(rendimenti_finali_pct, 5))
-            cvar_95_pct = float(np.mean(rendimenti_finali_pct[rendimenti_finali_pct <= var_95_pct]))
-            var_95_usd = mc_capitale * (var_95_pct / 100.0)
-            cvar_95_usd = mc_capitale * (cvar_95_pct / 100.0)
-            prob_profitto = float(np.mean(prezzi_finali > prezzo_start) * 100.0)
-            prezzo_mediano_finale = float(np.median(prezzi_finali))
-            # ==================================================================
-            # TAB 08: MONTE CARLO & VALUE AT RISK (PARTE 3/3)
-            # ==================================================================
-            k1, k2, k3, k4 = st.columns(4)
-            with k1:
-                st.metric(f"🎯 Target Mediano ({mc_giorni_futuri}g)", f"$ {round(prezzo_mediano_finale, 2)}", f"Da $ {round(prezzo_start, 2)} ({round(float(np.median(rendimenti_finali_pct)), 1)}%)")
-            with k2:
-                st.metric("🟢 Probabilità di Profitto", f"{round(prob_profitto, 1)} %", f"Su {mc_num_paths} scenari simulati")
-            with k3:
-                st.metric("⚠️ VaR 95% (Rischio Limite)", f"{round(var_95_pct, 2)} %", f"Perdita Max Attesa: $ {round(var_95_usd, 2)}")
-            with k4:
-                st.metric("🚨 CVaR 95% (Cigno Nero)", f"{round(cvar_95_pct, 2)} %", f"Perdita Media Coda: $ {round(cvar_95_usd, 2)}")
-
-            asse_giorni = list(range(0, mc_giorni_futuri + 1))
-            fig_mc = grp.Figure()
-            for s_idx in range(min(60, mc_num_paths)):
-                fig_mc.add_trace(grp.Scatter(x=asse_giorni, y=price_paths[:, s_idx], mode="lines", line=dict(color="rgba(148, 163, 184, 0.12)", width=1), showlegend=False, hoverinfo="skip"))
-
-            fig_mc.add_trace(grp.Scatter(x=asse_giorni, y=p95, mode="lines", line=dict(color="#22c55e", width=1.5, dash="dot"), name="95° Percentile (Ottimistico)"))
-            fig_mc.add_trace(grp.Scatter(x=asse_giorni, y=p05, mode="lines", line=dict(color="#ef4444", width=1.5, dash="dot"), fill="tonexty", fillcolor="rgba(56, 189, 248, 0.08)", name="5° Percentile (Soglia VaR 95%)"))
-            fig_mc.add_trace(grp.Scatter(x=asse_giorni, y=p75, mode="lines", line=dict(width=0), showlegend=False, hoverinfo="skip"))
-            fig_mc.add_trace(grp.Scatter(x=asse_giorni, y=p25, mode="lines", line=dict(width=0), fill="tonexty", fillcolor="rgba(56, 189, 248, 0.22)", name="Fascia Centrale (25° - 75° Pct)"))
-            fig_mc.add_trace(grp.Scatter(x=asse_giorni, y=p50, mode="lines", line=dict(color="#f59e0b", width=3), name="Mediana Prevista (50° Pct)"))
-            fig_mc.add_hline(y=prezzo_start, line_dash="dash", line_color="rgba(255,255,255,0.4)")
-
-            fig_mc.update_layout(template="plotly_dark", xaxis_title="Giorni di Borsa Futuri", yaxis_title=f"Prezzo Simulato {mc_ticker} ($)", height=480, margin=dict(l=20, r=20, t=20, b=20), dragmode="pan", hovermode="x unified", legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1))
-            st.plotly_chart(fig_mc, use_container_width=True, key="chart_mc_fanchart", config={"scrollZoom": True})
-
-            percentili_lista = [1, 5, 10, 25, 50, 75, 90, 95]
-            nomi_scenari = ["🚨 Cigno Nero (1° Pct)", "⚠️ Soglia VaR 95% (5° Pct)", "🔸 Sfavorevole (10° Pct)", "🟡 Sotto Media (25° Pct)", "🎯 Mediano (50° Pct)", "🟢 Sopra Media (75° Pct)", "🚀 Rally Forte (90° Pct)", "🌟 Euforia (95° Pct)"]
-            righe_mc_tab = []
-            for pct_v, label_s in zip(percentili_lista, nomi_scenari):
-                prz_s = float(np.percentile(prezzi_finali, pct_v))
-                ret_s = float(np.percentile(rendimenti_finali_pct, pct_v))
-                pnl_s = float(np.percentile(pnl_finali_usd, pct_v))
-                righe_mc_tab.append({
-                    "Scenario Statistico": label_s,
-                    "Prezzo Stimato ($)": round(prz_s, 2),
-                    "Variazione (%)": f"{round(ret_s, 2)} %",
-                    "Profitto / Perdita ($)": f"$ {round(pnl_s, 2)}",
-                    "Capitale Finale ($)": f"$ {round(mc_capitale + pnl_s, 2)}"
-                })
-            st.dataframe(pd.DataFrame(righe_mc_tab), use_container_width=True, hide_index=True)
-            st.session_state["shared_study_ticker"] = mc_ticker
-            pezzi_stimati_mc = round(float(mc_capitale) / prezzo_start, 2) if prezzo_start > 0 else 1.0
-
-            st.markdown("---")
-            def _vai_mc_to_pf(tk_p=mc_ticker, pz_p=pezzi_stimati_mc, prz_p=prezzo_start, cap_p=mc_capitale):
-                st.session_state["shared_study_ticker"] = tk_p
-                st.session_state["pf_candidato_simulato"] = {
-                    "Ticker": tk_p,
-                    "Direzione": "LONG",
-                    "Pezzi": pz_p,
-                    "Prezzo_Ingresso": prz_p,
-                    "Strategia": f"🆕 Simulato da Monte Carlo (${cap_p:,.0f})"
-                }
-                st.session_state["menu_navigazione_moduli"] = "⚖️ Gestione Portafoglio Live"
-                st.session_state["jump_to_modulo"] = "⚖️ Gestione Portafoglio Live"
-
-            st.button(
-                f"➡️ Passo 3: Simula Aggiunta di {mc_ticker} ({pezzi_stimati_mc} Pz / ${mc_capitale:,.0f}) nel Portafoglio Live (Tab 09)",
-                type="primary",
-                use_container_width=True,
-                key=f"btn_mc_to_pf_{mc_ticker}",
-                on_click=_vai_mc_to_pf
-            )
-
-# ==============================================================================
-# TAB 09: GESTIONE PORTAFOGLIO LIVE (PARTE 1/3)
-# ==============================================================================
-if scelta_modulo == "⚖️ Gestione Portafoglio Live":
-
-    st.subheader("⚖️ Gestione Portafoglio Live: Ribilanciamento, Gross/Net Exposure & Correlazione")
-
-    with st.expander("📖 Guida Quantitativa: Esposizione Lorda/Netta, Correlazione Live e Risk-Parity", expanded=False):
-        st.markdown("""
-        * **Gross Exposure (Lorda):** Somma di tutte le posizioni Long e Short rispetto al capitale totale (misura la leva impiegata).
-        * **Net Exposure (Netta):** Differenza tra Long e Short (misura la reale esposizione direzionale al mercato).
-        * **Ribilanciamento Risk-Parity:** Calcola il peso ideale di ogni titolo in base all'inverso della sua volatilità per evitare che i titoli più nervosi dominino il rischio del conto.
-        """)
-
-    FILE_POS_LIVE = "posizioni_z.json"
-    db_live_pf = {}
-    if os.path.exists(FILE_POS_LIVE):
-        try:
-            with open(FILE_POS_LIVE, "r") as f_pf:
-                db_live_pf = json.load(f_pf)
-        except Exception:
-            db_live_pf = {}
-
-    pf_c1, pf_c2, pf_c3 = st.columns(3)
-    with pf_c1:
-        pf_nav = st.number_input("NAV / Capitale Totale Portafoglio ($):", min_value=1000, value=50000, step=1000, key="t39_pf_nav_in")
-    with pf_c2:
-        pf_max_gross = st.slider("Limite Max Gross Exposure (%):", min_value=50, max_value=300, value=150, step=10, key="t39_pf_gross_lim")
-    with pf_c3:
-        pf_corr_alert = st.slider("Soglia Allarme Correlazione Live:", min_value=0.50, max_value=0.95, value=0.75, step=0.05, key="t39_pf_corr_lim")
-
-    posizioni_attive_pf = []
-    for k_pf, v_pf in db_live_pf.items():
-        if isinstance(v_pf, dict) and v_pf.get("Direzione") in ["LONG", "SHORT"]:
-            tk_clean_pf = str(v_pf.get("Ticker_Puro", str(k_pf).split("_")[0])).upper()
-            posizioni_attive_pf.append({
-                "Ticker": tk_clean_pf,
-                "Direzione": v_pf.get("Direzione"),
-                "Pezzi": float(v_pf.get("Taglia_Pz", 0.0)),
-                "Prezzo_Ingresso": float(v_pf.get("Prezzo_Ingresso", 0.0)),
-                "Strategia": "Z-Score Engine"
-            })
-
-    if not posizioni_attive_pf:
-        st.info("ℹ️ Nessuna posizione attiva trovata in `posizioni_z.json`. Caricato portafoglio multi-strategia di esempio:")
-        posizioni_attive_pf = [
-            {"Ticker": "NVDA", "Direzione": "LONG", "Pezzi": 80.0, "Prezzo_Ingresso": 135.0, "Strategia": "Breakout Trend"},
-            {"Ticker": "MSFT", "Direzione": "LONG", "Pezzi": 25.0, "Prezzo_Ingresso": 420.0, "Strategia": "Triple-POC"},
-            {"Ticker": "TSLA", "Direzione": "SHORT", "Pezzi": 35.0, "Prezzo_Ingresso": 250.0, "Strategia": "Z-Score MeanRev"},
-            {"Ticker": "GLD", "Direzione": "LONG", "Pezzi": 40.0, "Prezzo_Ingresso": 240.0, "Strategia": "Risk Parity"}
-        ]
-
-    cand_sim = st.session_state.get("pf_candidato_simulato")
-    if cand_sim:
-        c_sim1, c_sim2 = st.columns([3.2, 1.0])
-        with c_sim1:
-            st.success(
-                f"🧪 **Simulazione Impatto Attiva:** Inclusa nel calcolo la potenziale nuova posizione su "
-                f"**{cand_sim['Ticker']}** ({cand_sim['Pezzi']} Pz @ ${cand_sim['Prezzo_Ingresso']:.2f}) arrivata dal Monte Carlo."
-            )
-        with c_sim2:
-            if st.button("❌ Rimuovi Candidato", use_container_width=True, key="btn_rimuovi_cand_pf"):
-                del st.session_state["pf_candidato_simulato"]
-                st.rerun()
-
-        # Aggiunge temporaneamente il candidato alla lista delle posizioni per testarne correlazione e leva
-        posizioni_attive_pf.append(cand_sim)
-
-    # ==========================================================================
-    # TAB 09: GESTIONE PORTAFOGLIO LIVE (PARTE 2/3)
-    # ==========================================================================
-    if st.button("⚖️ Calcola Esposizione Live, Correlazione & Ribilanciamento", type="primary", use_container_width=True, key="t39_btn_pf_live"):
-        tickers_pf = list(dict.fromkeys([p["Ticker"] for p in posizioni_attive_pf]))
-        with st.spinner("Scaricamento quotazioni live e calcolo matrice di correlazione..."):
-            raw_dl_pf = yf.download(tickers=tickers_pf, period="6mo", interval="1d", auto_adjust=True, progress=False)
-            if isinstance(raw_dl_pf.columns, pd.MultiIndex):
-                dl_pf = raw_dl_pf["Close"].copy()
-            elif "Close" in raw_dl_pf.columns:
-                dl_pf = raw_dl_pf[["Close"]].rename(columns={"Close": tickers_pf[0]})
-            else:
-                dl_pf = raw_dl_pf.copy()
-
-            if isinstance(dl_pf, pd.Series):
-                dl_pf = dl_pf.to_frame(name=tickers_pf[0])
-
-            dl_pf = dl_pf.ffill().dropna(how="all")
-
-        long_usd, short_usd = 0.0, 0.0
-        righe_pf_tab = []
-        vols_dict = {}
-
-        for p_item in posizioni_attive_pf:
-            tk = p_item["Ticker"]
-            p_live = float(dl_pf[tk].dropna().iloc[-1]) if tk in dl_pf.columns and not dl_pf[tk].dropna().empty else p_item["Prezzo_Ingresso"]
-            nozionale = p_item["Pezzi"] * p_live
-            pnl_open = ((p_live - p_item["Prezzo_Ingresso"]) * p_item["Pezzi"]) if p_item["Direzione"] == "LONG" else ((p_item["Prezzo_Ingresso"] - p_live) * p_item["Pezzi"])
-
-            if p_item["Direzione"] == "LONG":
-                long_usd += nozionale
-            else:
-                short_usd += nozionale
-
-            vol_tk = float(dl_pf[tk].dropna().pct_change().dropna().std() * np.sqrt(252)) if tk in dl_pf.columns else 0.25
-            vols_dict[tk] = max(0.05, vol_tk if not np.isnan(vol_tk) else 0.25)
-
-            righe_pf_tab.append({
-                "Ticker": tk,
-                "Strategia": p_item["Strategia"],
-                "Direzione": f"🟢 {p_item['Direzione']}" if p_item["Direzione"] == "LONG" else f"🔴 {p_item['Direzione']}",
-                "Pezzi": round(p_item["Pezzi"], 2),
-                "Prezzo Live ($)": round(p_live, 2),
-                "Nozionale ($)": round(nozionale, 2),
-                "Peso % NAV": round((nozionale / pf_nav) * 100.0, 1),
-                "PnL Aperto ($)": round(pnl_open, 2)
-            })
-
-        gross_usd = long_usd + short_usd
-        net_usd = long_usd - short_usd
-        gross_pct = (gross_usd / pf_nav) * 100.0
-        net_pct = (net_usd / pf_nav) * 100.0
-
-        k1, k2, k3, k4 = st.columns(4)
-        with k1:
-            st.metric("Gross Exposure (Lorda)", f"$ {gross_usd:,.0f}", f"{gross_pct:.1f}% del NAV (Lim: {pf_max_gross}%)")
-        with k2:
-            st.metric("Net Exposure (Netta)", f"$ {net_usd:,.0f}", f"{net_pct:+.1f}% Direzionalità")
-        with k3:
-            st.metric("Esposizione Long / Short", f"${long_usd:,.0f} L", f"${short_usd:,.0f} S")
-        with k4:
-            stato_risk = "🚨 FUORI LIMITE GROSS" if gross_pct > pf_max_gross else "✅ ESPOSIZIONE BILANCIATA"
-            st.metric("Stato Rischio Live", stato_risk, f"{len(posizioni_attive_pf)} posizioni aperte")
-        # ======================================================================
-        # TAB 09: GESTIONE PORTAFOGLIO LIVE (PARTE 3/3)
-        # ======================================================================
-        st.markdown("##### 📋 Dettaglio Posizioni Aperte & Suggerimenti Ribilanciamento Risk-Parity")
-        df_pf_show = pd.DataFrame(righe_pf_tab)
-
-        inv_vols = {k: 1.0 / v for k, v in vols_dict.items()}
-        tot_inv = sum(inv_vols.values())
-        df_pf_show["Target Risk-Parity (%)"] = [round((inv_vols[r["Ticker"]] / tot_inv) * 100.0, 1) for _, r in df_pf_show.iterrows()]
-        df_pf_show["Azione Ribilanciamento"] = [
-            f"Riduci di {abs(r['Peso % NAV'] - r['Target Risk-Parity (%)']):.1f}%" if r["Peso % NAV"] > r["Target Risk-Parity (%)"] + 3.0
-            else (f"Incrementa di {abs(r['Target Risk-Parity (%)'] - r['Peso % NAV']):.1f}%" if r["Target Risk-Parity (%)"] > r["Peso % NAV"] + 3.0 else "✅ In Target")
-            for _, r in df_pf_show.iterrows()
-        ]
-        st.dataframe(df_pf_show, use_container_width=True, hide_index=True)
-
-        if len(tickers_pf) >= 2:
-            st.markdown("##### 🔥 Matrice di Correlazione Live tra le Posizioni già Aperte")
-            rets_live = dl_pf.pct_change().dropna(how="all")
-            corr_live = rets_live.corr(min_periods=10).fillna(0.0)
-
-            z_vals = corr_live.values.astype(float)
-            text_vals = np.round(z_vals, 2).astype(str)
-
-            fig_cp = grp.Figure(data=grp.Heatmap(
-                z=z_vals,
-                x=list(corr_live.columns),
-                y=list(corr_live.index),
-                colorscale="RdBu",
-                zmin=-1.0,
-                zmax=1.0,
-                text=text_vals,
-                texttemplate="%{text}",
-                textfont=dict(size=12, color="white"),
-                showscale=True
-            ))
-            fig_cp.update_layout(template="plotly_dark", height=420, margin=dict(l=20, r=20, t=20, b=20), yaxis=dict(autorange="reversed"))
-            st.plotly_chart(fig_cp, use_container_width=True, key="t39_chart_pf_live_corr", config={"scrollZoom": True})
-
-            cols_c = list(corr_live.columns)
-            for i_c in range(len(cols_c)):
-                for j_c in range(i_c + 1, len(cols_c)):
-                    val_c = float(corr_live.iloc[i_c, j_c])
-                    if abs(val_c) >= pf_corr_alert:
-                        st.warning(f"⚠️ **Concentrazione Rischio Rilevata:** `{cols_c[i_c]}` e `{cols_c[j_c]}` hanno correlazione live pari a **{val_c:.2f}** (sopra soglia {pf_corr_alert}).")
