@@ -3049,24 +3049,6 @@ if scelta_modulo == "🧪 TradingView Pro":
     d_future = d_end + (step_tempo * 30)
 
     p_min_g, p_max_g = float(low_s.min()) * 0.90, float(high_s.max()) * 1.10
-    livelli_y_liberi = np.linspace(p_min_g, p_max_g, 45)
-    date_griglia = list(df_tv.index[::max(1, len(df_tv) // 60)]) + [d_end + step_tempo * k for k in range(1, 29, 1)]
-
-    xm, ym = [], []
-    for dt_g in date_griglia:
-        for y_g in livelli_y_liberi:
-            xm.append(dt_g)
-            ym.append(float(y_g))
-
-    fig_tv.add_trace(grp.Scatter(
-        x=xm, y=ym, mode="markers",
-        marker=dict(size=16, opacity=0.01, color="#38bdf8"),
-        showlegend=False,
-        hovertemplate="Data: %{x|%Y-%m-%d}<br>Prezzo: <b>%{y:.2f} $</b><extra></extra>"
-    ), row=1, col=1)
-
-    # CON QUESTO:
-    p_min_g, p_max_g = float(low_s.min()) * 0.90, float(high_s.max()) * 1.10
     livelli_y_liberi = np.linspace(p_min_g, p_max_g, 65)
     date_griglia = list(df_tv.index) + [d_end + step_tempo * k for k in range(1, 30)]
 
@@ -3263,10 +3245,14 @@ if scelta_modulo == "🧪 TradingView Pro":
 
     fig_tv.update_layout(
         template="plotly_dark", height=720, margin=dict(l=20, r=20, t=15, b=15),
-        xaxis_rangeslider_visible=False, clickmode="event+select", dragmode="select",
-        hovermode="closest", hoverdistance=35,
+        xaxis_rangeslider_visible=False,
+        clickmode="event+select",
+        dragmode=plotly_dragmode,
+        hovermode="closest",
+        hoverdistance=35,
         legend=dict(orientation="h", yanchor="bottom", y=1.01, xanchor="right", x=1)
     )
+
     fig_tv.update_yaxes(type="log" if tv_log_scale else "linear", fixedrange=False, row=1, col=1)
     fig_tv.update_xaxes(range=(d_start, d_future), fixedrange=False)
 
