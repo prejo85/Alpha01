@@ -2845,6 +2845,15 @@ if scelta_modulo == "🧪 TradingView Pro":
         )
 
         tv_rect_extend = False
+            # Selettore rapido Modalità Mouse (Disegna vs Sposta Grafico)
+        tv_mouse_mode = st.radio(
+            "🖱️ Modalità Mouse sul Grafico:",
+            ["✏️ Disegna con Clic", "✋ Sposta Grafico (Pan)"],
+            horizontal=True,
+            key="tv_mouse_mode_sel"
+        )
+        plotly_dragmode = "select" if "Disegna" in tv_mouse_mode else "pan"
+
         if "Rettangolo" in tv_tool:
             tv_rect_extend = st.checkbox("➡️ Estendi Rettangolo all'infinito a destra (Zona Supply/Demand)", value=True, key="tv_rect_ext_chk")
 
@@ -3056,6 +3065,21 @@ if scelta_modulo == "🧪 TradingView Pro":
         hovertemplate="Data: %{x|%Y-%m-%d}<br>Prezzo: <b>%{y:.2f} $</b><extra></extra>"
     ), row=1, col=1)
 
+    # CON QUESTO:
+    p_min_g, p_max_g = float(low_s.min()) * 0.90, float(high_s.max()) * 1.10
+    livelli_y_liberi = np.linspace(p_min_g, p_max_g, 65)
+    date_griglia = list(df_tv.index) + [d_end + step_tempo * k for k in range(1, 30)]
+
+    xm = np.repeat(date_griglia, len(livelli_y_liberi))
+    ym = np.tile(livelli_y_liberi, len(date_griglia))
+
+    fig_tv.add_trace(grp.Scatter(
+        x=xm, y=ym, mode="markers",
+        marker=dict(size=18, opacity=0.005, color="#38bdf8"),
+        showlegend=False,
+        hovertemplate="Data: %{x|%Y-%m-%d}<br>Prezzo: <b>%{y:.2f} $</b><extra></extra>"
+    ), row=1, col=1)
+
     colori_ema = {"EMA20": "#38bdf8", "EMA50": "#f59e0b", "EMA100": "#a855f7", "EMA200": "#ef4444"}
     for col_e, col_hex in colori_ema.items():
         if col_e in df_tv.columns:
@@ -3239,7 +3263,8 @@ if scelta_modulo == "🧪 TradingView Pro":
 
     fig_tv.update_layout(
         template="plotly_dark", height=720, margin=dict(l=20, r=20, t=15, b=15),
-        xaxis_rangeslider_visible=False, clickmode="event+select", dragmode="pan", hovermode="closest",
+        xaxis_rangeslider_visible=False, clickmode="event+select", dragmode="select",
+        hovermode="closest", hoverdistance=35,
         legend=dict(orientation="h", yanchor="bottom", y=1.01, xanchor="right", x=1)
     )
     fig_tv.update_yaxes(type="log" if tv_log_scale else "linear", fixedrange=False, row=1, col=1)
