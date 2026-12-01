@@ -5367,7 +5367,7 @@ if scelta_modulo == "🎲 Monte Carlo & Value at Risk":
                     "Capitale Finale ($)": f"$ {round(mc_capitale + pnl_s, 2)}"
                 })
             st.dataframe(pd.DataFrame(righe_mc_tab), use_container_width=True, hide_index=True)
-                        st.session_state["shared_study_ticker"] = mc_ticker
+            st.session_state["shared_study_ticker"] = mc_ticker
             pezzi_stimati_mc = round(float(mc_capitale) / prezzo_start, 2) if prezzo_start > 0 else 1.0
 
             st.markdown("---")
