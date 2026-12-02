@@ -3306,7 +3306,7 @@ if scelta_modulo == "🧪 TradingView Pro":
         if not gh_token or not gh_repo:
             return False, "Variabili GITHUB_TOKEN o GITHUB_REPO mancanti nei Secrets/env."
 
-        url_api = f"https://github.com{gh_repo.strip('/')}/contents/{percorso_file}"
+        url_api = f"https://api.github.com/repos/{gh_repo}/contents/{percorso_file}"
         headers = {"Authorization": f"token {gh_token}", "Accept": "application/vnd.github.v3+json"}
 
         sha_esistente = None
@@ -3330,6 +3330,7 @@ if scelta_modulo == "🧪 TradingView Pro":
             return False, f"Errore API GitHub: {res_put.status_code}"
         except Exception as ex_gh:
             return False, f"Errore connessione GitHub: {ex_gh}"
+
 
     if "Posizione" in tv_tool:
         with st.expander("🎯 Calcolatore Esatto Posizione & Size (Entry / Stop Loss / Take Profit)", expanded=True):
