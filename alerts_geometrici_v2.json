@@ -1,0 +1,15 @@
+{
+    "TEN_1d_horizontal_0": {
+        "Ticker": "TEN",
+        "Timeframe_Label": "Giornaliero (1D)",
+        "Timeframe": "1d",
+        "Tipo_Geometria": "horizontal",
+        "x0": "2026-11-16",
+        "x1": "2026-12-02 00:00:00",
+        "y0": 47.77186318744313,
+        "y1": 47.77186318744313,
+        "Regola": "Rottura Livello Orizzontale (47.77$)",
+        "Soglia_Corpo_Pct": 80.0,
+        "Stato": "ATTIVO"
+    }
+}
