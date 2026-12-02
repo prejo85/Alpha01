@@ -3171,12 +3171,21 @@ if scelta_modulo == "🧪 TradingView Pro":
 
         for p_val, p_col, p_lbl, p_dash in [(p1, "#ef4444", "POC Storico", "solid"), (p2, "#3b82f6", "POC ATH", "dash"), (p3, "#10b981", "POC Recente", "dot")]:
             if p_val is not None:
-                fig_tv.add_shape(type="line", x0=d_start, x1=d_end, y0=p_val, y1=p_val, line=dict(color=p_col, width=1.8, dash=p_dash), row=1, col=1)
+                fig_tv.add_trace(grp.Scatter(
+                    x=[d_start, d_end],
+                    y=[p_val, p_val],
+                    mode="lines",
+                    line=dict(color=p_col, width=1.8, dash=p_dash),
+                    name=f"{p_lbl} ({round(p_val, 2)})"
+                ), row=1, col=1)
                 fig_tv.add_annotation(x=d_end, y=p_val, text=f"{p_lbl}: {round(p_val, 2)}", showarrow=False, xanchor="right", yshift=10, font=dict(color=p_col, size=10), bgcolor="rgba(15,23,42,0.8)", row=1, col=1)
     # ==========================================================================
     # TAB 19: PARTE 3B - LIVELLI HTF & ALERT GIÀ ARMATI SUL CLOUD
     # ==========================================================================
     if tv_show_htf and tv_tf in ["15m", "1h", "4h", "1d"]:
+        fig_tv.add_trace(grp.Scatter(x=[None], y=[None], mode="lines", line=dict(color="#38bdf8", width=1.3, dash="dashdot"), name="PWH / PWL (Settimana)"), row=1, col=1)
+        fig_tv.add_trace(grp.Scatter(x=[None], y=[None], mode="lines", line=dict(color="#f59e0b", width=1.5, dash="longdash"), name="PMH / PML (Mese)"), row=1, col=1)
+
         try:
             df_htf = yf.download(tickers=tv_ticker, period="6mo", interval="1d", auto_adjust=False, multi_level_index=False, progress=False)
             if df_htf is not None and len(df_htf) >= 25:
@@ -5590,43 +5599,39 @@ if scelta_modulo == "📊 Dashboard Drawdown & Recovery":
 
     with st.expander("📖 Guida Operativa: Come Leggere il Recovery Rate % e Confrontare i Mercati", expanded=False):
         st.markdown("""
-        * **Confronto Multi-Mercato (Tab Dedicati):** Seleziona fino a **4 listini contemporaneamente** (es. *S&P 500*, *NASDAQ 100*, *NASDAQ Completo*, *NYSE* oppure *FTSE MIB* e *Crypto*) per confrontarne la resilienza storica.
+        * **Analisi Integrale Automatica:** Elabora **tutto lo storico disponibile (`MAX`)** su **tutti i titoli** di ciascun mercato selezionato.
         * **Recovery Rate % per Fascia Drawdown (`-10%` → `-80%`):** Misura quante volte un titolo, dopo aver toccato almeno quella soglia di perdita dai massimi, è riuscito a segnare un **nuovo massimo storico (ATH)** (barre verdi) rispetto agli episodi mai recuperati (barre rosse).
         * **Mappa Efficienza & Classifica Titoli:** Individua quali aziende hanno combinato il miglior rendimento composto (**CAGR %**) con il minor drawdown e la massima velocità di recupero.
         """)
 
     MERCATI_DISPONIBILI_DD = {
-        "🇺🇸 USA — S&P 500": ("🇺🇸 USA", "S&P 500", "Large Cap (>10B)"),
+        "🇺🇸 USA — S&P 500": ("🇺🇸 USA", "S&P 500", "Tutte (500 titoli)"),
         "🇺🇸 USA — NASDAQ 100": ("🇺🇸 USA", "NASDAQ 100", "Large Cap (>10B)"),
         "🇺🇸 USA — NASDAQ Completo": ("🇺🇸 USA", "NASDAQ (Tutti / Tech)", "Large Cap (>10B)"),
         "🇺🇸 USA — NYSE": ("🇺🇸 USA", "NYSE (New York Stock Exchange)", "Large Cap (>10B)"),
         "🇮🇹 Italia — FTSE MIB": ("🇮🇹 Italia (Borsa Italiana)", "FTSE MIB", "Large Cap (>10B)"),
         "🇮🇹 Italia — Mid Cap": ("🇮🇹 Italia (Borsa Italiana)", "FTSE Italia Mid Cap", "Mid Cap (2B–10B)"),
+        "🇮🇹 Italia — Tutte (.MI Completo)": ("🇮🇹 Italia (Borsa Italiana)", "Tutte (.MI Completo)", "Tutte le Cap"),
         "🇪🇺 Europa — EURO STOXX 50": ("🇪🇺 Europa", "EURO STOXX 50", "Large Cap (>10B)"),
         "🇪🇺 Europa — DAX 40": ("🇪🇺 Europa", "DAX 40 (Germania .DE)", "Large Cap (>10B)"),
         "🪙 Crypto — Top 30 (TOTAL 1 & 2)": ("🪙 Crypto", "TOTAL 1 & 2 (Top 30)", "Large Cap (>10B)"),
     }
 
-    dd_m_c1, dd_m_c2, dd_m_c3 = st.columns([2.2, 1.0, 1.0])
-    with dd_m_c1:
-        mercati_scelti = st.multiselect(
-            "🌍 Seleziona i Mercati da Comparare (max 5):",
-            options=list(MERCATI_DISPONIBILI_DD.keys()),
-            default=[
-                "🇺🇸 USA — S&P 500",
-                "🇺🇸 USA — NASDAQ 100",
-                "🇺🇸 USA — NASDAQ Completo",
-                "🇺🇸 USA — NYSE"
-            ],
-            max_selections=5,
-            key="ddr_mercati_multi"
-        )
-    with dd_m_c2:
-        ddr_per_map = {"5 Anni": "5y", "10 Anni": "10y", "20 Anni": "20y", "Storico Massimo": "max"}
-        ddr_per_lbl = st.selectbox("📅 Orizzonte Storico:", list(ddr_per_map.keys()), index=2, key="ddr_per_sel")
-        ddr_per_val = ddr_per_map[ddr_per_lbl]
-    with dd_m_c3:
-        ddr_max_tk = st.slider("Max Titoli per Mercato:", min_value=20, max_value=150, value=60, step=10, key="ddr_max_tk")
+    mercati_scelti = st.multiselect(
+        "🌍 Seleziona i Mercati da Comparare (calcolo automatico su tutti i titoli e storico massimo):",
+        options=list(MERCATI_DISPONIBILI_DD.keys()),
+        default=[
+            "🇺🇸 USA — S&P 500",
+            "🇺🇸 USA — NASDAQ 100",
+            "🇺🇸 USA — NASDAQ Completo",
+            "🇺🇸 USA — NYSE"
+        ],
+        max_selections=5,
+        key="ddr_mercati_multi"
+    )
+    ddr_per_val = "max"
+    ddr_per_lbl = "Storico Massimo (Completo)"
+
     # ==========================================================================
     # TAB 08: DASHBOARD DRAWDOWN & RECOVERY RATE % (PARTE 2/3 - CALCOLO BATCH)
     # ==========================================================================
@@ -5754,7 +5759,7 @@ if scelta_modulo == "📊 Dashboard Drawdown & Recovery":
                 barra_ddr.progress((idx_m + 1) / len(mercati_scelti), text=f"Elaborazione {m_lbl}...")
                 mac, bor, cap = MERCATI_DISPONIBILI_DD[m_lbl]
                 tk_str, _ = scarica_paniere_universale(mac, bor, cap)
-                lista_tk = [t.strip().upper() for t in tk_str.split(",") if t.strip()][:ddr_max_tk]
+                lista_tk = [t.strip().upper() for t in tk_str.split(",") if t.strip()]
                 df_tk_m, df_fs_m = _elabora_recovery_mercato(tuple(lista_tk), ddr_per_val)
                 archivio_mercati[m_lbl] = {"titoli": df_tk_m, "fasce": df_fs_m}
             barra_ddr.empty()
