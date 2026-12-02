@@ -4641,9 +4641,24 @@ if scelta_modulo == "🎯 Radar POC & Audit AI":
                                 del db_tmp[k_rem]
                             with open(FILE_GEO, "w") as f_w:
                                 json.dump(db_tmp, f_w, indent=4)
+                                
                             st.toast(f"Alert POC Storico rimosso per {tk_conf_sel}", icon="🗑️")
                         except Exception:
                             pass
+                        # Sincronizza anche su GitHub per renderli permanenti
+                        gh_token = os.getenv("GITHUB_TOKEN")
+                        gh_repo = os.getenv("GITHUB_REPO")
+                        if gh_token and gh_repo:
+                            url_api = f"https://github.com{gh_repo.strip('/')}/contents/{FILE_GEO}"
+                            hdr_gh = {"Authorization": f"token {gh_token}", "Accept": "application/vnd.github.v3+json"}
+                            r_get = requests.get(url_api, headers=hdr_gh, timeout=10)
+                            sha_gh = r_get.json().get("sha") if r_get.status_code == 200 else None
+                            b64_gh = base64.b64encode(json.dumps(db_alerts, indent=4).encode("utf-8")).decode("utf-8")
+                            pay_gh = {"message": f"Alert POC Storico {oggi_str}", "content": b64_gh}
+                            if sha_gh:
+                                pay_gh["sha"] = sha_gh
+                            requests.put(url_api, headers=hdr_gh, json=pay_gh, timeout=10)
+
 
             with st.spinner(f"Caricamento storico completo, Volume Profile e Audit AI per {tk_conf_sel}..."):
                 df_det = yf.download(tickers=tk_conf_sel, period="max", interval="1d", auto_adjust=False, multi_level_index=False, progress=False)
