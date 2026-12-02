@@ -1599,6 +1599,23 @@ if scelta_modulo == "🏠 Home Page":
             carica_dati_home_live.clear()
             carica_calendario_macro_3stelle.clear()
             st.rerun()
+            
+    if not os.path.exists("alerts_geometrici_v2.json"):
+        gh_tk_h = os.getenv("GITHUB_TOKEN")
+        gh_rp_h = os.getenv("GITHUB_REPO")
+        if gh_tk_h and gh_rp_h:
+            try:
+                r_gh_h = requests.get(
+                    f"https://github.com{gh_rp_h.strip('/')}/contents/alerts_geometrici_v2.json",
+                    headers={"Authorization": f"token {gh_tk_h}", "Accept": "application/vnd.github.v3+json"},
+                    timeout=8
+                )
+                if r_gh_h.status_code == 200:
+                    raw_b64_h = r_gh_h.json().get("content", "")
+                    with open("alerts_geometrici_v2.json", "w") as f_init_h:
+                        f_init_h.write(base64.b64decode(raw_b64_h).decode("utf-8"))
+            except Exception:
+                pass
 
     db_alert_home = {}
     if os.path.exists("alerts_geometrici_v2.json"):
@@ -1874,8 +1891,10 @@ if scelta_modulo == "🏠 Home Page":
                 """, unsafe_allow_html=True)
 
                 def _jump_mod(dest_mod=md["titolo"]):
+                    st.session_state["modulo_attivo"] = dest_mod
                     st.session_state["menu_navigazione_moduli"] = dest_mod
                     st.session_state["jump_to_modulo"] = dest_mod
+
 
                 st.button(f"Apri {md['titolo'].split(' ', 1)[1]}", use_container_width=True, key=md["key_btn"], on_click=_jump_mod)
         st.markdown("<div style='height: 8px;'></div>", unsafe_allow_html=True)
@@ -4579,6 +4598,23 @@ if scelta_modulo == "🎯 Radar POC & Audit AI":
                         with open(FILE_GEO, "w") as f_w:
                             json.dump(db_alerts, f_w, indent=4)
 
+                        gh_token = os.getenv("GITHUB_TOKEN")
+                        gh_repo = os.getenv("GITHUB_REPO")
+                        if gh_token and gh_repo:
+                            try:
+                                url_api = f"https://api.github.com/repos/{gh_repo}/contents/{FILE_GEO}"
+                                hdr_gh = {"Authorization": f"token {gh_token}", "Accept": "application/vnd.github.v3+json"}
+                                r_get = requests.get(url_api, headers=hdr_gh, timeout=10)
+                                sha_gh = r_get.json().get("sha") if r_get.status_code == 200 else None
+                                b64_gh = base64.b64encode(json.dumps(db_alerts, indent=4).encode("utf-8")).decode("utf-8")
+                                pay_gh = {"message": f"Alert POC Storico {oggi_str}", "content": b64_gh}
+                                if sha_gh:
+                                    pay_gh["sha"] = sha_gh
+                                requests.put(url_api, headers=hdr_gh, json=pay_gh, timeout=10)
+                            except Exception:
+                                pass
+
+
                         msg_tg = (
                             f"🎯 <b>ALERT RADAR POC STORICO (±{tolleranza_poc}%)</b>\n"
                             f"Indice: {ticker_indice_rif} (DD Medio: {dd_medio_indice:.2f}% | Attuale: {dd_attuale_indice:.2f}%)\n\n"
@@ -4652,26 +4688,24 @@ if scelta_modulo == "🎯 Radar POC & Audit AI":
                                 del db_tmp[k_rem]
                             with open(FILE_GEO, "w") as f_w:
                                 json.dump(db_tmp, f_w, indent=4)
-                                
+
+                            gh_token = os.getenv("GITHUB_TOKEN")
+                            gh_repo = os.getenv("GITHUB_REPO")
+                            if gh_token and gh_repo:
+                                url_api = f"https://api.github.com/repos/{gh_repo}/contents/{FILE_GEO}"
+                                hdr_gh = {"Authorization": f"token {gh_token}", "Accept": "application/vnd.github.v3+json"}
+                                r_get = requests.get(url_api, headers=hdr_gh, timeout=10)
+                                sha_gh = r_get.json().get("sha") if r_get.status_code == 200 else None
+                                b64_gh = base64.b64encode(json.dumps(db_tmp, indent=4).encode("utf-8")).decode("utf-8")
+                                pay_gh = {"message": f"Rimosso alert POC {tk_conf_sel}", "content": b64_gh}
+                                if sha_gh:
+                                    pay_gh["sha"] = sha_gh
+                                requests.put(url_api, headers=hdr_gh, json=pay_gh, timeout=10)
+
                             st.toast(f"Alert POC Storico rimosso per {tk_conf_sel}", icon="🗑️")
                         except Exception:
-                            pass                        
-                        # Sincronizza anche su GitHub per renderli permanenti
-                        gh_token = os.getenv("GITHUB_TOKEN")
-                        gh_repo = os.getenv("GITHUB_REPO")
-                        if gh_token and gh_repo:
-                            url_api = f"https://github.com{gh_repo.strip('/')}/contents/{FILE_GEO}"
-                            hdr_gh = {"Authorization": f"token {gh_token}", "Accept": "application/vnd.github.v3+json"}
-                            r_get = requests.get(url_api, headers=hdr_gh, timeout=10)
-                            sha_gh = r_get.json().get("sha") if r_get.status_code == 200 else None
-                            b64_gh = base64.b64encode(json.dumps(db_alerts, indent=4).encode("utf-8")).decode("utf-8")
-                            pay_gh = {"message": f"Alert POC Storico {oggi_str}", "content": b64_gh}
-                            if sha_gh:
-                                pay_gh["sha"] = sha_gh
-                            requests.put(url_api, headers=hdr_gh, json=pay_gh, timeout=10)
-
-
-
+                            pass
+                    
             with st.spinner(f"Caricamento storico completo, Volume Profile e Audit AI per {tk_conf_sel}..."):
                 df_det = yf.download(tickers=tk_conf_sel, period="max", interval="1d", auto_adjust=False, multi_level_index=False, progress=False)
 
