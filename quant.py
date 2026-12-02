@@ -1448,6 +1448,7 @@ opzioni_menu = [
     "🚀 Breakout Swing & Higher Low",
     "📈 Analisi GARCH Volatilità",
     "🚦 Verdetto Quantitativo (Compra/Scarta)",
+    "📊 Dashboard Drawdown & Recovery",
 
 ]
 
@@ -1563,10 +1564,15 @@ descrizioni_moduli = {
         "multi-frazione sui breakout confermati da candele impulsive e dal filtro **Z-Score (50)**, gestendo l'uscita parziale a **1:4 o su GEO-POC**, "
         "lo spostamento automatico dello Stop Loss a **Break-Even** e la corsa della seconda frazione fino all'**All-Time High (ATH)**."
     ),
-    "🚦 Verdetto Quantitativo (Compra/Scarta)": (
+        "🚦 Verdetto Quantitativo (Compra/Scarta)": (
         "**Motore Decisionale Unificato:** Fonde in un unico clic **7 studi quantitativi** (Shuffle Drift, Ergodicità, "
         "Esponente di Hurst, Triple-POC & EMA 200, Cluster di Poisson, Monte Carlo VaR 95% e Filtro Earnings/Macro) "
         "per stabilire con uno **Score 0–100** se comprare il titolo ora, attendere conferma o scartarlo."
+    ),
+        "📊 Dashboard Drawdown & Recovery": (
+        "**Laboratorio Comparativo Multi-Mercato:** Confronta i listini **USA (S&P 500, NASDAQ 100, NASDAQ Completo, NYSE)**, "
+        "**Italia**, **Europa** e **Crypto** su rendimento, rischio e resilienza ai ribassi. Calcola il **Recovery Rate %** "
+        "per ogni fascia di drawdown (`-10%` → `-80%`), i tempi mediani di recupero e la mappa di efficienza dei singoli titoli."
     ),
 
 }
@@ -1846,6 +1852,11 @@ if scelta_modulo == "🏠 Home Page":
             "titolo": "🚦 Verdetto Quantitativo (Compra/Scarta)",
             "desc": "Unisce 7 studi statistici e volumetrici in un solo clic e ti dice se comprare il titolo, a che prezzo e con quale size.",
             "key_btn": "go_verdetto_home"
+        },
+        {
+            "titolo": "📊 Dashboard Drawdown & Recovery",
+            "desc": "Confronta mercati USA, Italia ed Europa su rischio, CAGR e % di recupero per fasce di drawdown (-10% / -80%).",
+            "key_btn": "go_dd_rec_home"
         },
 
     ]
@@ -5495,3 +5506,357 @@ if scelta_modulo == "🚦 Verdetto Quantitativo (Compra/Scarta)":
                             st.error("❌ Invio fallito: verifica TELEGRAM_TOKEN.")
         else:
             st.info("Nessun titolo ha raggiunto il Verdetto COMPRA (Score ≥ 75). Deseleziona la spunta per vedere tutti i titoli scansionati.")
+# ==============================================================================
+# TAB 08: DASHBOARD DRAWDOWN, RECOVERY RATE % & COMPARAZIONE MERCATI (PARTE 1/3)
+# ==============================================================================
+if scelta_modulo == "📊 Dashboard Drawdown & Recovery":
+
+    st.subheader("📊 Dashboard Drawdown, Recovery Rate % & Comparazione Mercati")
+
+    with st.expander("📖 Guida Operativa: Come Leggere il Recovery Rate % e Confrontare i Mercati", expanded=False):
+        st.markdown("""
+        * **Confronto Multi-Mercato (Tab Dedicati):** Seleziona fino a **4 listini contemporaneamente** (es. *S&P 500*, *NASDAQ 100*, *NASDAQ Completo*, *NYSE* oppure *FTSE MIB* e *Crypto*) per confrontarne la resilienza storica.
+        * **Recovery Rate % per Fascia Drawdown (`-10%` → `-80%`):** Misura quante volte un titolo, dopo aver toccato almeno quella soglia di perdita dai massimi, è riuscito a segnare un **nuovo massimo storico (ATH)** (barre verdi) rispetto agli episodi mai recuperati (barre rosse).
+        * **Mappa Efficienza & Classifica Titoli:** Individua quali aziende hanno combinato il miglior rendimento composto (**CAGR %**) con il minor drawdown e la massima velocità di recupero.
+        """)
+
+    MERCATI_DISPONIBILI_DD = {
+        "🇺🇸 USA — S&P 500": ("🇺🇸 USA", "S&P 500", "Large Cap (>10B)"),
+        "🇺🇸 USA — NASDAQ 100": ("🇺🇸 USA", "NASDAQ 100", "Large Cap (>10B)"),
+        "🇺🇸 USA — NASDAQ Completo": ("🇺🇸 USA", "NASDAQ (Tutti / Tech)", "Large Cap (>10B)"),
+        "🇺🇸 USA — NYSE": ("🇺🇸 USA", "NYSE (New York Stock Exchange)", "Large Cap (>10B)"),
+        "🇮🇹 Italia — FTSE MIB": ("🇮🇹 Italia (Borsa Italiana)", "FTSE MIB", "Large Cap (>10B)"),
+        "🇮🇹 Italia — Mid Cap": ("🇮🇹 Italia (Borsa Italiana)", "FTSE Italia Mid Cap", "Mid Cap (2B–10B)"),
+        "🇪🇺 Europa — EURO STOXX 50": ("🇪🇺 Europa", "EURO STOXX 50", "Large Cap (>10B)"),
+        "🇪🇺 Europa — DAX 40": ("🇪🇺 Europa", "DAX 40 (Germania .DE)", "Large Cap (>10B)"),
+        "🪙 Crypto — Top 30 (TOTAL 1 & 2)": ("🪙 Crypto", "TOTAL 1 & 2 (Top 30)", "Large Cap (>10B)"),
+    }
+
+    dd_m_c1, dd_m_c2, dd_m_c3 = st.columns([2.2, 1.0, 1.0])
+    with dd_m_c1:
+        mercati_scelti = st.multiselect(
+            "🌍 Seleziona i Mercati da Comparare (max 5):",
+            options=list(MERCATI_DISPONIBILI_DD.keys()),
+            default=[
+                "🇺🇸 USA — S&P 500",
+                "🇺🇸 USA — NASDAQ 100",
+                "🇺🇸 USA — NASDAQ Completo",
+                "🇺🇸 USA — NYSE"
+            ],
+            max_selections=5,
+            key="ddr_mercati_multi"
+        )
+    with dd_m_c2:
+        ddr_per_map = {"5 Anni": "5y", "10 Anni": "10y", "20 Anni": "20y", "Storico Massimo": "max"}
+        ddr_per_lbl = st.selectbox("📅 Orizzonte Storico:", list(ddr_per_map.keys()), index=2, key="ddr_per_sel")
+        ddr_per_val = ddr_per_map[ddr_per_lbl]
+    with dd_m_c3:
+        ddr_max_tk = st.slider("Max Titoli per Mercato:", min_value=20, max_value=150, value=60, step=10, key="ddr_max_tk")
+    # ==========================================================================
+    # TAB 08: DASHBOARD DRAWDOWN & RECOVERY RATE % (PARTE 2/3 - CALCOLO BATCH)
+    # ==========================================================================
+    @st.cache_data(ttl=1800, show_spinner=False)
+    def _elabora_recovery_mercato(lista_tickers, periodo_yf):
+        soglie_dd = [-80, -70, -60, -50, -40, -30, -20, -10]
+        stats_soglie = {
+            s: {"totale": 0, "recuperati": 0, "non_recuperati": 0, "titoli": set(), "giorni_rec": []}
+            for s in soglie_dd
+        }
+        righe_titoli = []
+
+        for i in range(0, len(lista_tickers), 30):
+            blocco = lista_tickers[i:i + 30]
+            try:
+                raw_b = yf.download(
+                    tickers=blocco,
+                    period=periodo_yf,
+                    interval="1d",
+                    group_by="ticker",
+                    auto_adjust=True,
+                    threads=False,
+                    progress=False
+                )
+            except Exception:
+                continue
+
+            for tk in blocco:
+                try:
+                    if isinstance(raw_b.columns, pd.MultiIndex):
+                        if tk not in raw_b.columns.get_level_values(0):
+                            continue
+                        s_close = raw_b[tk]["Close"].astype(float).dropna()
+                    else:
+                        s_close = raw_b["Close"].astype(float).dropna()
+
+                    if len(s_close) < 120:
+                        continue
+
+                    vals = s_close.values
+                    rets = s_close.pct_change().dropna()
+                    anni_eff = len(rets) / 252.0
+                    cagr = (((vals[-1] / vals[0]) ** (1.0 / max(0.2, anni_eff))) - 1.0) * 100.0
+                    vol_ann = float(rets.std() * np.sqrt(252.0) * 100.0)
+                    sharpe = float((rets.mean() / rets.std()) * np.sqrt(252.0)) if rets.std() > 0 else 0.0
+
+                    running_max = float(vals[0])
+                    peak_i = 0
+                    min_dd_ciclo = 0.0
+                    max_dd_assoluto = 0.0
+                    durate_rec_tk = []
+
+                    for idx_k in range(1, len(vals)):
+                        p_c = float(vals[idx_k])
+                        if p_c >= running_max:
+                            if min_dd_ciclo <= -0.10:
+                                gg_rec = idx_k - peak_i
+                                durate_rec_tk.append(gg_rec)
+                                for s in soglie_dd:
+                                    if min_dd_ciclo <= (s / 100.0):
+                                        stats_soglie[s]["totale"] += 1
+                                        stats_soglie[s]["recuperati"] += 1
+                                        stats_soglie[s]["titoli"].add(tk)
+                                        stats_soglie[s]["giorni_rec"].append(gg_rec)
+                            running_max = p_c
+                            peak_i = idx_k
+                            min_dd_ciclo = 0.0
+                        else:
+                            dd_c = (p_c - running_max) / running_max
+                            if dd_c < min_dd_ciclo:
+                                min_dd_ciclo = dd_c
+                            if dd_c < max_dd_assoluto:
+                                max_dd_assoluto = dd_c
+
+                    dd_attuale = ((float(vals[-1]) - running_max) / running_max) * 100.0
+                    if min_dd_ciclo <= -0.10:
+                        for s in soglie_dd:
+                            if min_dd_ciclo <= (s / 100.0):
+                                stats_soglie[s]["totale"] += 1
+                                stats_soglie[s]["non_recuperati"] += 1
+                                stats_soglie[s]["titoli"].add(tk)
+
+                    righe_titoli.append({
+                        "Ticker": tk.replace("-USD", ""),
+                        "Ticker_Full": tk,
+                        "Descrizione": _ottieni_descrizione_ticker(tk),
+                        "Prezzo": round(float(vals[-1]), 2),
+                        "CAGR %": round(cagr, 2),
+                        "Volatilità %": round(vol_ann, 2),
+                        "Sharpe": round(sharpe, 2),
+                        "DD Attuale %": round(dd_attuale, 2),
+                        "Max DD Storico %": round(max_dd_assoluto * 100.0, 2),
+                        "Recupero Mediano (gg)": int(np.median(durate_rec_tk)) if durate_rec_tk else 0
+                    })
+                except Exception:
+                    continue
+
+        righe_fasce = []
+        for s in soglie_dd:
+            tot = stats_soglie[s]["totale"]
+            rec = stats_soglie[s]["recuperati"]
+            non_rec = stats_soglie[s]["non_recuperati"]
+            rate = (rec / tot * 100.0) if tot > 0 else 0.0
+            med_gg = int(np.median(stats_soglie[s]["giorni_rec"])) if stats_soglie[s]["giorni_rec"] else 0
+            righe_fasce.append({
+                "Soglia": f"{s}%",
+                "Soglia_Num": s,
+                "Episodi Totali": tot,
+                "Titoli Coinvolti": len(stats_soglie[s]["titoli"]),
+                "Recuperati": rec,
+                "NON Recuperati": non_rec,
+                "Recovery Rate %": round(rate, 1),
+                "Recupero Mediano (gg)": med_gg
+            })
+
+        return pd.DataFrame(righe_titoli), pd.DataFrame(righe_fasce)
+
+    if st.button("📊 Avvia Comparazione Multi-Mercato & Recovery Rate", type="primary", use_container_width=True, key="btn_run_ddr_multi"):
+        if not mercati_scelti:
+            st.error("❌ Seleziona almeno un mercato da analizzare.")
+        else:
+            archivio_mercati = {}
+            barra_ddr = st.progress(0.0, text="Analisi comparativa dei listini in corso...")
+            for idx_m, m_lbl in enumerate(mercati_scelti):
+                barra_ddr.progress((idx_m + 1) / len(mercati_scelti), text=f"Elaborazione {m_lbl}...")
+                mac, bor, cap = MERCATI_DISPONIBILI_DD[m_lbl]
+                tk_str, _ = scarica_paniere_universale(mac, bor, cap)
+                lista_tk = [t.strip().upper() for t in tk_str.split(",") if t.strip()][:ddr_max_tk]
+                df_tk_m, df_fs_m = _elabora_recovery_mercato(tuple(lista_tk), ddr_per_val)
+                archivio_mercati[m_lbl] = {"titoli": df_tk_m, "fasce": df_fs_m}
+            barra_ddr.empty()
+            st.session_state["ddr_archivio_cache"] = archivio_mercati
+            st.session_state["ddr_periodo_usato"] = ddr_per_lbl
+    # ==========================================================================
+    # TAB 08: DASHBOARD DRAWDOWN & RECOVERY RATE % (PARTE 3/3 - GRAFICI & TAB)
+    # ==========================================================================
+    if "ddr_archivio_cache" in st.session_state and st.session_state["ddr_archivio_cache"]:
+        archivio = st.session_state["ddr_archivio_cache"]
+        per_usato = st.session_state.get("ddr_periodo_usato", "")
+
+        # 1. TABELLA COMPARATIVA TRA TUTTI I MERCATI SELEZIONATI
+        st.markdown(f"##### 🌍 Tabella Comparativa Diretta tra Mercati ({per_usato})")
+        righe_comp_mkt = []
+        fig_comp_rates = grp.Figure()
+
+        for m_nome, dati_m in archivio.items():
+            df_t_m = dati_m["titoli"]
+            df_f_m = dati_m["fasce"]
+            if df_t_m.empty or df_f_m.empty:
+                continue
+
+            rec_20 = float(df_f_m[df_f_m["Soglia_Num"] == -20]["Recovery Rate %"].iloc[0])
+            rec_50 = float(df_f_m[df_f_m["Soglia_Num"] == -50]["Recovery Rate %"].iloc[0])
+            rec_70 = float(df_f_m[df_f_m["Soglia_Num"] == -70]["Recovery Rate %"].iloc[0])
+
+            righe_comp_mkt.append({
+                "Mercato / Indice": m_nome,
+                "Titoli Analizzati": len(df_t_m),
+                "CAGR Mediano %": round(float(df_t_m["CAGR %"].median()), 2),
+                "Sharpe Mediano": round(float(df_t_m["Sharpe"].median()), 2),
+                "Max DD Mediano %": round(float(df_t_m["Max DD Storico %"].median()), 2),
+                "DD Attuale Mediano %": round(float(df_t_m["DD Attuale %"].median()), 2),
+                "Recovery Rate DD ≤ -20%": f"{rec_20:.1f}%",
+                "Recovery Rate DD ≤ -50%": f"{rec_50:.1f}%",
+                "Recovery Rate DD ≤ -70%": f"{rec_70:.1f}%",
+                "Recupero Mediano (gg)": int(df_t_m["Recupero Mediano (gg)"].median())
+            })
+
+            fig_comp_rates.add_trace(grp.Scatter(
+                x=df_f_m["Soglia"],
+                y=df_f_m["Recovery Rate %"],
+                mode="lines+markers",
+                name=m_nome,
+                line=dict(width=2.6),
+                marker=dict(size=8)
+            ))
+
+        if righe_comp_mkt:
+            st.dataframe(pd.DataFrame(righe_comp_mkt), use_container_width=True, hide_index=True)
+
+            fig_comp_rates.update_layout(
+                template="plotly_dark",
+                title="Curva Comparativa Recovery Rate % per Fascia di Drawdown (-80% → -10%)",
+                xaxis_title="Soglia Drawdown dal Massimo",
+                yaxis_title="% Episodi Recuperati con Nuovo Massimo",
+                yaxis=dict(range=[0, 105]),
+                height=380,
+                margin=dict(l=20, r=20, t=40, b=20),
+                legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1)
+            )
+            st.plotly_chart(fig_comp_rates, use_container_width=True, key="ddr_chart_comp_curves")
+
+        st.markdown("---")
+
+        # 2. SCHEDE DETTAGLIATE CON TAB DEDICATO PER CIASCUN MERCATO
+        tabs_mkt = st.tabs(list(archivio.keys()))
+        for m_nome, tab_m in zip(archivio.keys(), tabs_mkt):
+            with tab_m:
+                df_t_sub = archivio[m_nome]["titoli"]
+                df_f_sub = archivio[m_nome]["fasce"]
+
+                if df_t_sub.empty:
+                    st.warning("Dati non disponibili per questo mercato.")
+                    continue
+
+                g_left, g_right = st.columns([1.15, 1.0])
+
+                # Grafico A: Barre Impilate Recuperati / Non Recuperati + % Recovery Rate
+                with g_left:
+                    fig_rec_bar = make_subplots(specs=[[{"secondary_y": True}]])
+                    fig_rec_bar.add_trace(
+                        grp.Bar(
+                            x=df_f_sub["Soglia"],
+                            y=df_f_sub["Recuperati"],
+                            name="✅ Recuperati (Nuovo ATH)",
+                            marker_color="#22c55e",
+                            text=df_f_sub["Recuperati"],
+                            textposition="inside"
+                        ),
+                        secondary_y=False
+                    )
+                    fig_rec_bar.add_trace(
+                        grp.Bar(
+                            x=df_f_sub["Soglia"],
+                            y=df_f_sub["NON Recuperati"],
+                            name="❌ NON Recuperati",
+                            marker_color="#ef4444",
+                            text=df_f_sub["NON Recuperati"],
+                            textposition="inside"
+                        ),
+                        secondary_y=False
+                    )
+                    fig_rec_bar.add_trace(
+                        grp.Scatter(
+                            x=df_f_sub["Soglia"],
+                            y=df_f_sub["Recovery Rate %"],
+                            mode="lines+markers+text",
+                            name="% Recovery Rate",
+                            line=dict(color="#f59e0b", width=3),
+                            text=[f"{int(round(v))}%" for v in df_f_sub["Recovery Rate %"]],
+                            textposition="top center",
+                            textfont=dict(color="#fbbf24", size=11, weight="bold")
+                        ),
+                        secondary_y=True
+                    )
+                    fig_rec_bar.update_layout(
+                        template="plotly_dark",
+                        barmode="stack",
+                        title=f"Recovery Storico per Fascia Drawdown — {m_nome}",
+                        height=440,
+                        margin=dict(l=15, r=15, t=40, b=20),
+                        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0)
+                    )
+                    fig_rec_bar.update_yaxes(title_text="Numero Episodi", secondary_y=False)
+                    fig_rec_bar.update_yaxes(title_text="% Recovery Rate", range=[0, 110], secondary_y=True, showgrid=False)
+                    st.plotly_chart(fig_rec_bar, use_container_width=True, key=f"ddr_bar_{m_nome}")
+
+                # Grafico B: Mappa Efficienza CAGR vs Max Drawdown dei Singoli Titoli
+                with g_right:
+                    fig_scat_m = grp.Figure()
+                    fig_scat_m.add_trace(grp.Scatter(
+                        x=df_t_sub["Max DD Storico %"].abs(),
+                        y=df_t_sub["CAGR %"],
+                        mode="markers+text",
+                        text=df_t_sub["Ticker"],
+                        textposition="top center",
+                        textfont=dict(size=9, color="#cbd5e1"),
+                        marker=dict(
+                            size=10,
+                            color=df_t_sub["Sharpe"],
+                            colorscale="Viridis",
+                            showscale=True,
+                            colorbar=dict(title="Sharpe")
+                        ),
+                        hovertemplate="<b>%{text}</b><br>Max DD: -%{x:.1f}%<br>CAGR: %{y:.1f}%<extra></extra>"
+                    ))
+                    fig_scat_m.update_layout(
+                        template="plotly_dark",
+                        title=f"Resilienza Titoli: Max Drawdown % vs CAGR % — {m_nome}",
+                        xaxis_title="Profondità Max Drawdown Assoluto (%)",
+                        yaxis_title="Rendimento Annuo Composto CAGR (%)",
+                        height=440,
+                        margin=dict(l=15, r=15, t=40, b=20)
+                    )
+                    st.plotly_chart(fig_scat_m, use_container_width=True, key=f"ddr_scat_{m_nome}")
+
+                # Tabella Dettaglio Fasce + Classifica Titoli
+                st.markdown("##### 📋 Tabella Recovery Rate % per Soglia Drawdown")
+                st.dataframe(df_f_sub.drop(columns=["Soglia_Num"]), use_container_width=True, hide_index=True)
+
+                st.markdown(f"##### 🏆 Classifica Titoli {m_nome} (Clicca su una riga per aprire il grafico su TradingView Pro)")
+                df_t_sorted = df_t_sub.sort_values(by="Sharpe", ascending=False).reset_index(drop=True)
+                ev_m_tab = st.dataframe(
+                    df_t_sorted.drop(columns=["Ticker_Full"]),
+                    use_container_width=True,
+                    hide_index=True,
+                    on_select="rerun",
+                    selection_mode="single-row",
+                    key=f"ddr_df_tk_{m_nome}"
+                )
+
+                sel_m_r = ev_m_tab.get("selection", {}).get("rows", []) if isinstance(ev_m_tab, dict) else getattr(ev_m_tab.selection, "rows", [])
+                if len(sel_m_r) > 0 and sel_m_r[0] < len(df_t_sorted):
+                    tk_jump_m = str(df_t_sorted.iloc[sel_m_r[0]]["Ticker_Full"])
+                    st.session_state["tv_test_tk"] = tk_jump_m
+                    st.session_state["menu_navigazione_moduli"] = "🧪 TradingView Pro"
+                    st.session_state["jump_to_modulo"] = "🧪 TradingView Pro"
+                    st.rerun()
