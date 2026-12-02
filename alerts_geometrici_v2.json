@@ -11,5 +11,18 @@
         "Regola": "Rottura Livello Orizzontale (47.77$)",
         "Soglia_Corpo_Pct": 80.0,
         "Stato": "ATTIVO"
+    },
+    "SNDK_1d_horizontal_1": {
+        "Ticker": "SNDK",
+        "Timeframe_Label": "Giornaliero (1D)",
+        "Timeframe": "1d",
+        "Tipo_Geometria": "horizontal",
+        "x0": "2026-11-17",
+        "x1": "2026-12-02 00:00:00",
+        "y0": 103.64689344926316,
+        "y1": 103.64689344926316,
+        "Regola": "Rottura Livello Orizzontale (103.65$)",
+        "Soglia_Corpo_Pct": 80.0,
+        "Stato": "ATTIVO"
     }
 }
