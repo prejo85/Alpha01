@@ -1437,7 +1437,7 @@ def carica_calendario_macro_3stelle():
     return df_cal.sort_values(by=["Data_Ord", "Ora (IT)"], ascending=True).reset_index(drop=True)
 
 # ==============================================================================
-# GESTIONE NAVIGAZIONE MODULI (HOME A SCHERMO INTERO + BARRA RITORNO HOME)
+# GESTIONE NAVIGAZIONE MODULI (CON CRONOLOGIA & TASTO INDIETRO INTELLIGENTE)
 # ==============================================================================
 opzioni_menu = [
     "🏠 Home Page",
@@ -1449,18 +1449,31 @@ opzioni_menu = [
     "📈 Analisi GARCH Volatilità",
     "🚦 Verdetto Quantitativo (Compra/Scarta)",
     "📊 Dashboard Drawdown & Recovery",
-
 ]
 
 if "modulo_attivo" not in st.session_state:
     st.session_state["modulo_attivo"] = "🏠 Home Page"
+if "cronologia_moduli" not in st.session_state:
+    st.session_state["cronologia_moduli"] = []
 
+# Intercetta qualsiasi salto di pagina (pulsanti, card o clic sulle righe delle tabelle)
+destinazione_nuova = None
 if "jump_to_modulo" in st.session_state and st.session_state["jump_to_modulo"]:
-    st.session_state["modulo_attivo"] = st.session_state.pop("jump_to_modulo")
+    destinazione_nuova = st.session_state.pop("jump_to_modulo")
+elif "menu_navigazione_moduli" in st.session_state and st.session_state["menu_navigazione_moduli"] != st.session_state["modulo_attivo"]:
+    destinazione_nuova = st.session_state["menu_navigazione_moduli"]
+
+if destinazione_nuova and destinazione_nuova != st.session_state["modulo_attivo"]:
+    if not st.session_state.pop("nav_is_back", False):
+        st.session_state["cronologia_moduli"].append(st.session_state["modulo_attivo"])
+        # Mantiene gli ultimi 15 passaggi
+        st.session_state["cronologia_moduli"] = st.session_state["cronologia_moduli"][-15:]
+    st.session_state["modulo_attivo"] = destinazione_nuova
+    st.session_state["menu_navigazione_moduli"] = destinazione_nuova
 
 scelta_modulo = st.session_state["modulo_attivo"]
 
-# Nasconde sempre la sidebar quando sei in Home Page (o usa navigazione pulita senza sidebar)
+# Nasconde sempre la sidebar
 st.markdown("""
 <style>
     section[data-testid="stSidebar"] { display: none !important; }
@@ -1468,10 +1481,11 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-# Configurazione del Titolo dinamico della pagina principale
 logo_b64 = _get_base64_bg("logo_fmjp.png")
 
 if scelta_modulo == "🏠 Home Page":
+    # Quando torni alla Home Page azzera lo storico indietro
+    st.session_state["cronologia_moduli"] = []
     hdr_c1, hdr_c2, hdr_c3 = st.columns([0.85, 3.3, 0.85])
     with hdr_c1:
         if logo_b64:
@@ -1492,21 +1506,48 @@ if scelta_modulo == "🏠 Home Page":
             st.session_state["autenticato"] = False
             st.rerun()
 else:
-    # Barra superiore in ogni modulo con pulsante rapido per tornare alla Home Page
-    nav_c1, nav_c2, nav_c3 = st.columns([1.15, 3.2, 0.75])
+    # Barra superiore in ogni modulo con Tasto Indietro allo studio precedente + Home Page
+    nav_c1, nav_c2, nav_c3 = st.columns([1.45, 2.9, 0.75])
     with nav_c1:
-        def _torna_home():
-            st.session_state["modulo_attivo"] = "🏠 Home Page"
-            st.session_state["jump_to_modulo"] = "🏠 Home Page"
-
         if logo_b64:
             st.markdown(
-                f"<div style='display:flex; align-items:center; gap:10px; margin-bottom:4px;'>"
-                f"<img src='data:image/png;base64,{logo_b64}' style='width: 44px; border-radius: 8px;'>"
+                f"<div style='display:flex; align-items:center; gap:10px; margin-bottom:6px;'>"
+                f"<img src='data:image/png;base64,{logo_b64}' style='width: 40px; border-radius: 8px;'>"
                 f"<span style='color:#38bdf8; font-weight:700; font-size:13px;'>QUANTANALISYS</span></div>",
                 unsafe_allow_html=True
             )
-        st.button("🏠 Torna alla Home Page", use_container_width=True, key=f"btn_back_home_{scelta_modulo}", on_click=_torna_home)
+
+        crono = st.session_state.get("cronologia_moduli", [])
+        if len(crono) > 0:
+            prev_mod = crono[-1]
+            b_nav1, b_nav2 = st.columns([1.4, 1.0])
+            with b_nav1:
+                def _torna_indietro():
+                    if st.session_state["cronologia_moduli"]:
+                        dest_back = st.session_state["cronologia_moduli"].pop()
+                        st.session_state["nav_is_back"] = True
+                        st.session_state["modulo_attivo"] = dest_back
+                        st.session_state["menu_navigazione_moduli"] = dest_back
+                        st.session_state["jump_to_modulo"] = dest_back
+
+                nome_breve_prev = prev_mod.split(" ", 1)[1] if " " in prev_mod else prev_mod
+                st.button(f"⬅️ Torna a {nome_breve_prev}", type="primary", use_container_width=True, key=f"btn_back_prev_{scelta_modulo}", on_click=_torna_indietro)
+            with b_nav2:
+                def _torna_home():
+                    st.session_state["cronologia_moduli"] = []
+                    st.session_state["modulo_attivo"] = "🏠 Home Page"
+                    st.session_state["menu_navigazione_moduli"] = "🏠 Home Page"
+                    st.session_state["jump_to_modulo"] = "🏠 Home Page"
+
+                st.button("🏠 Home", use_container_width=True, key=f"btn_back_home_{scelta_modulo}", on_click=_torna_home)
+        else:
+            def _torna_home_solo():
+                st.session_state["modulo_attivo"] = "🏠 Home Page"
+                st.session_state["menu_navigazione_moduli"] = "🏠 Home Page"
+                st.session_state["jump_to_modulo"] = "🏠 Home Page"
+
+            st.button("🏠 Torna alla Home Page", use_container_width=True, key=f"btn_back_home_{scelta_modulo}", on_click=_torna_home_solo)
+
     with nav_c2:
         st.title(f"{scelta_modulo}")
     with nav_c3:
