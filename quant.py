@@ -4649,7 +4649,7 @@ if scelta_modulo == "🎯 Radar POC & Audit AI":
                         gh_token = os.getenv("GITHUB_TOKEN")
                         gh_repo = os.getenv("GITHUB_REPO")
                         if gh_token and gh_repo:
-                            url_api = f"https://github.com{gh_repo.strip('/')}/contents/{FILE_GEO}"
+                            url_api = f""https://api.github.com/repos/{gh_repo}/contents/{FILE_GEO}"
                             hdr_gh = {"Authorization": f"token {gh_token}", "Accept": "application/vnd.github.v3+json"}
                             r_get = requests.get(url_api, headers=hdr_gh, timeout=10)
                             sha_gh = r_get.json().get("sha") if r_get.status_code == 200 else None
