@@ -3123,7 +3123,7 @@ if scelta_modulo == "🧪 TradingView Pro":
     d_end = df_tv.index.max()
     d_future = d_end + (step_tempo * 30)
 
-    # Griglia SVG standard (Scatter, NON Scattergl!) per compatibilità totale con Streamlit on_select
+    # Griglia SVG standard (Scatter) sopra le candele: intercetta al 100% i clic in Streamlit
     p_min_g, p_max_g = float(low_s.min()) * 0.88, float(high_s.max()) * 1.12
     livelli_y_liberi = np.linspace(p_min_g, p_max_g, 55)
     tutti_ts = list(df_tv.index) + [d_end + step_tempo * k for k in range(1, 31)]
@@ -3172,21 +3172,12 @@ if scelta_modulo == "🧪 TradingView Pro":
 
         for p_val, p_col, p_lbl, p_dash in [(p1, "#ef4444", "POC Storico", "solid"), (p2, "#3b82f6", "POC ATH", "dash"), (p3, "#10b981", "POC Recente", "dot")]:
             if p_val is not None:
-                fig_tv.add_trace(grp.Scatter(
-                    x=[d_start, d_end],
-                    y=[p_val, p_val],
-                    mode="lines",
-                    line=dict(color=p_col, width=1.8, dash=p_dash),
-                    name=f"{p_lbl} ({round(p_val, 2)})"
-                ), row=1, col=1)
+                fig_tv.add_shape(type="line", x0=d_start, x1=d_end, y0=p_val, y1=p_val, line=dict(color=p_col, width=1.8, dash=p_dash), row=1, col=1)
                 fig_tv.add_annotation(x=d_end, y=p_val, text=f"{p_lbl}: {round(p_val, 2)}", showarrow=False, xanchor="right", yshift=10, font=dict(color=p_col, size=10), bgcolor="rgba(15,23,42,0.8)", row=1, col=1)
     # ==========================================================================
     # TAB 19: PARTE 3B - LIVELLI HTF & ALERT GIÀ ARMATI SUL CLOUD
     # ==========================================================================
     if tv_show_htf and tv_tf in ["15m", "1h", "4h", "1d"]:
-        fig_tv.add_trace(grp.Scatter(x=[None], y=[None], mode="lines", line=dict(color="#38bdf8", width=1.3, dash="dashdot"), name="PWH / PWL (Settimana)"), row=1, col=1)
-        fig_tv.add_trace(grp.Scatter(x=[None], y=[None], mode="lines", line=dict(color="#f59e0b", width=1.5, dash="longdash"), name="PMH / PML (Mese)"), row=1, col=1)
-
         try:
             df_htf = yf.download(tickers=tv_ticker, period="6mo", interval="1d", auto_adjust=False, multi_level_index=False, progress=False)
             if df_htf is not None and len(df_htf) >= 25:
@@ -3242,6 +3233,7 @@ if scelta_modulo == "🧪 TradingView Pro":
                         fig_tv.add_trace(grp.Scatter(x=[cfg_gv["x0"], d_future], y=[float(cfg_gv["y0"]), y_f_v], mode="lines", line=dict(color="#22c55e", width=2.2), showlegend=False), row=1, col=1)
                 except Exception:
                     pass
+
     # ==========================================================================
     # TAB 19: PARTE 3C - DISEGNO NUOVE FORME IN BOZZA & SCATOLA R:R CON SIZE
     # ==========================================================================
@@ -3331,15 +3323,24 @@ if scelta_modulo == "🧪 TradingView Pro":
             fig_tv.add_hline(y=100.0, line_dash="dot", line_color="rgba(255,255,255,0.25)", row=curr_row, col=1)
             fig_tv.update_yaxes(title_text=f"RS ({tv_bench_rs})", row=curr_row, col=1)
 
+    tv_interazione = st.radio(
+        "Modalità Mouse sul Grafico:",
+        ["✏️ Clicca per Disegnare (Alert & Livelli)", "✋ Trascina per Spostare (Pan)"],
+        horizontal=True,
+        key="tv_mouse_mode"
+    )
+    drag_attivo = "select" if "Disegnare" in tv_interazione else "pan"
+
     fig_tv.update_layout(
         template="plotly_dark",
         height=720,
         margin=dict(l=20, r=20, t=15, b=15),
         xaxis_rangeslider_visible=False,
         clickmode="event+select",
-        dragmode="select",  # OBBLIGATORIO per far funzionare on_select="rerun" al clic singolo in Streamlit
+        dragmode=drag_attivo,
         hovermode="closest",
         hoverdistance=30,
+        newshape=dict(line_color="#38bdf8", line_width=2),
         legend=dict(orientation="h", yanchor="bottom", y=1.01, xanchor="right", x=1)
     )
     fig_tv.update_yaxes(type="log" if tv_log_scale else "linear", fixedrange=False, row=1, col=1)
@@ -3348,10 +3349,14 @@ if scelta_modulo == "🧪 TradingView Pro":
     ev_tv = st.plotly_chart(
         fig_tv,
         use_container_width=True,
-        config={"scrollZoom": True, "displayModeBar": True},
-        key=f"tv_lab_chart_{tv_ticker}_{tv_tf}_{len(st.session_state['tv_shapes_list'])}_{st.session_state['tv_pt_a'] is not None}",
+        config={
+            "scrollZoom": True,
+            "displayModeBar": True,
+            "modeBarButtonsToAdd": ["drawline", "drawrect", "eraseshape"]
+        },
+        key=f"tv_lab_chart_{tv_ticker}_{tv_tf}_{drag_attivo}_{len(st.session_state['tv_shapes_list'])}_{st.session_state['tv_pt_a'] is not None}",
         on_select="rerun",
-        selection_mode="points"
+        selection_mode=["points"]
     )
 
     if ev_tv is not None:
@@ -3360,7 +3365,6 @@ if scelta_modulo == "🧪 TradingView Pro":
         if len(pts_tv) > 0:
             pt_click = pts_tv[-1]
             x_clk = str(pt_click.get("x", ""))
-            # Supporta sia punti della griglia ('y') sia eventuali clic sulle candele ('close')
             y_raw = pt_click.get("y", pt_click.get("close", 0.0))
             y_clk = float(y_raw) if y_raw is not None else 0.0
 
@@ -3389,7 +3393,6 @@ if scelta_modulo == "🧪 TradingView Pro":
                             })
                             st.session_state["tv_pt_a"] = None
                             st.rerun()
-
     # ==========================================================================
     # TAB 19: PARTE 5A - SYNC GITHUB, SIZING & PULSANTI CONTROLLO
     # ==========================================================================
