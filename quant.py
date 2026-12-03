@@ -2754,7 +2754,7 @@ if scelta_modulo == "📉 Studio Drawdown & Futures":
                     )
 
 # ==============================================================================
-# TAB 19: TRADINGVIEW PRO QUANTITATIVO (PARTE 1/5 - CONTROLLI & STRUMENTI)
+# TAB 19: TRADINGVIEW PRO QUANTITATIVO (BLOCCO 1/5 - CONTROLLI & STRUMENTI)
 # ==============================================================================
 if scelta_modulo == "🧪 TradingView Pro":
 
@@ -2859,7 +2859,7 @@ if scelta_modulo == "🧪 TradingView Pro":
         st.session_state["tv_pt_a"] = None
         st.session_state["tv_last_tool"] = tv_tool
     # ==========================================================================
-    # TAB 19: PARTE 2/5 - DOWNLOAD, CONTEXT METRICS & OSCILLATORI
+    # TAB 19: BLOCCO 2/5 - DOWNLOAD, CONTEXT METRICS & OSCILLATORI
     # ==========================================================================
     df_tv = yf.download(tickers=tv_ticker, period=tv_per, interval=tv_tf, auto_adjust=False, multi_level_index=False, progress=False)
 
@@ -2874,7 +2874,6 @@ if scelta_modulo == "🧪 TradingView Pro":
     open_s = df_tv["Open"].astype(float)
     vol_s = df_tv["Volume"].astype(float)
 
-    # Calcolo ATR(14) e RVOL(20)
     tr_tv = pd.concat([
         high_s - low_s,
         (high_s - close_s.shift(1)).abs(),
@@ -2890,7 +2889,6 @@ if scelta_modulo == "🧪 TradingView Pro":
     v_sma_last_tv = float(vol_sma20_tv.to_numpy()[-1]) if len(vol_sma20_tv) >= 20 else 0.0
     rvol_now_tv = (v_last_tv / v_sma_last_tv) if (v_sma_last_tv > 0 and not np.isnan(v_sma_last_tv)) else 1.0
 
-    # Calcolo Esponente di Hurst
     log_c_tv = np.log(close_s.dropna().to_numpy())
     if len(log_c_tv) >= 50:
         sub_h = log_c_tv[-min(126, len(log_c_tv)):]
@@ -2911,7 +2909,6 @@ if scelta_modulo == "🧪 TradingView Pro":
     else:
         regime_tv_lbl = "🎲 Random Walk"
 
-    # Controllo Calendario Earnings
     earn_lbl_tv = "⚪ N/A"
     earn_delta_tv = "Asset non azionario"
     if not any(x in tv_ticker for x in ["-USD", "=F", "=X", "^"]):
@@ -2937,7 +2934,6 @@ if scelta_modulo == "🧪 TradingView Pro":
             earn_lbl_tv = "⚪ N/D"
             earn_delta_tv = "Calendario non disp."
 
-    # BARRA KPI QUANTITATIVA IN TESTA AL GRAFICO
     q_k1, q_k2, q_k3, q_k4 = st.columns(4)
     with q_k1:
         st.metric("🧭 Regime Hurst", f"H = {hurst_tv:.2f}", regime_tv_lbl)
@@ -2948,7 +2944,6 @@ if scelta_modulo == "🧪 TradingView Pro":
     with q_k4:
         st.metric("📅 Prossimi Earnings", earn_lbl_tv, earn_delta_tv)
 
-    # Indicatori Overlay
     if "EMA 20" in tv_ema_scelte:
         df_tv["EMA20"] = close_s.ewm(span=20, adjust=False).mean()
     if "EMA 50" in tv_ema_scelte:
@@ -2968,7 +2963,6 @@ if scelta_modulo == "🧪 TradingView Pro":
         tp = (high_s + low_s + close_s) / 3.0
         df_tv["VWAP"] = (tp * vol_s).cumsum() / vol_s.cumsum().replace(0, np.nan)
 
-    # Oscillatori Inferiori
     if tv_sub_osc == "RSI (14)":
         delta = close_s.diff()
         gain = delta.where(delta > 0, 0).rolling(14).mean()
@@ -3013,7 +3007,7 @@ if scelta_modulo == "🧪 TradingView Pro":
             df_tv["RS_Line"] = 100.0
             df_tv["RS_EMA20"] = 100.0
     # ==========================================================================
-    # TAB 19: PARTE 3A - STRUTTURA GRAFICO, CANDELE & INDICATORI OVERLAY
+    # TAB 19: BLOCCO 3A - GRAFICO, GRIGLIA CLICCABILE & INDICATORI OVERLAY
     # ==========================================================================
     has_vol = tv_vol and vol_s.sum() > 0
     has_osc = tv_sub_osc != "Nessuno"
@@ -3039,21 +3033,22 @@ if scelta_modulo == "🧪 TradingView Pro":
     d_end = df_tv.index.max()
     d_future = d_end + (step_tempo * 30)
 
-    p_min_g, p_max_g = float(low_s.min()) * 0.90, float(high_s.max()) * 1.10
-    livelli_y_liberi = np.linspace(p_min_g, p_max_g, 45)
-    date_griglia = list(df_tv.index[::max(1, len(df_tv) // 60)]) + [d_end + step_tempo * k for k in range(1, 29, 1)]
+    # Griglia SVG standard (Scatter) sopra le candele per catturare al 100% i clic in Streamlit
+    p_min_g, p_max_g = float(low_s.min()) * 0.88, float(high_s.max()) * 1.12
+    livelli_y_liberi = np.linspace(p_min_g, p_max_g, 55)
+    tutti_ts = list(df_tv.index) + [d_end + step_tempo * k for k in range(1, 31)]
+    date_griglia = tutti_ts[::max(1, len(tutti_ts) // 55)]
 
-    xm, ym = [], []
-    for dt_g in date_griglia:
-        for y_g in livelli_y_liberi:
-            xm.append(dt_g)
-            ym.append(float(y_g))
+    grid_x, grid_y = np.meshgrid(date_griglia, livelli_y_liberi)
+    xm = grid_x.ravel()
+    ym = grid_y.ravel()
 
     fig_tv.add_trace(grp.Scatter(
         x=xm, y=ym, mode="markers",
-        marker=dict(size=16, opacity=0.01, color="#38bdf8"),
+        marker=dict(size=16, opacity=0.015, color="#38bdf8"),
         showlegend=False,
-        hovertemplate="Data: %{x|%Y-%m-%d}<br>Prezzo: <b>%{y:.2f} $</b><extra></extra>"
+        name="TargetClick",
+        hovertemplate="Data: %{x|%Y-%m-%d %H:%M}<br>Prezzo: <b>%{y:.2f} $</b><extra></extra>"
     ), row=1, col=1)
 
     colori_ema = {"EMA20": "#38bdf8", "EMA50": "#f59e0b", "EMA100": "#a855f7", "EMA200": "#ef4444"}
@@ -3078,7 +3073,9 @@ if scelta_modulo == "🧪 TradingView Pro":
             fig_tv.add_trace(grp.Scatter(x=df_tv.index[sh_clean], y=high_s.iloc[sh_clean] * 1.004, mode="markers+text", marker=dict(color="#ef4444", size=9, symbol="triangle-down"), text=[f"{round(float(v), 2)}" for v in high_s.iloc[sh_clean]], textposition="top center", textfont=dict(color="#ef4444", size=9), name="Swing High"), row=1, col=1)
         if len(sl_clean) > 0:
             fig_tv.add_trace(grp.Scatter(x=df_tv.index[sl_clean], y=low_s.iloc[sl_clean] * 0.996, mode="markers+text", marker=dict(color="#22c55e", size=9, symbol="triangle-up"), text=[f"{round(float(v), 2)}" for v in low_s.iloc[sl_clean]], textposition="bottom center", textfont=dict(color="#22c55e", size=9), name="Swing Low"), row=1, col=1)
-
+    # ==========================================================================
+    # TAB 19: BLOCCO 3B - 3 VOLUME PROFILE (POC), LIVELLI HTF & ALERT CLOUD
+    # ==========================================================================
     if tv_show_vp and len(df_tv) > 10:
         p1, _, _, _, _ = calc_vp(df_tv, div=100)
         idx_ath = high_s.idxmax()
@@ -3089,9 +3086,7 @@ if scelta_modulo == "🧪 TradingView Pro":
             if p_val is not None:
                 fig_tv.add_shape(type="line", x0=d_start, x1=d_end, y0=p_val, y1=p_val, line=dict(color=p_col, width=1.8, dash=p_dash), row=1, col=1)
                 fig_tv.add_annotation(x=d_end, y=p_val, text=f"{p_lbl}: {round(p_val, 2)}", showarrow=False, xanchor="right", yshift=10, font=dict(color=p_col, size=10), bgcolor="rgba(15,23,42,0.8)", row=1, col=1)
-    # ==========================================================================
-    # TAB 19: PARTE 3B - LIVELLI HTF & ALERT GIÀ ARMATI SUL CLOUD
-    # ==========================================================================
+
     if tv_show_htf and tv_tf in ["15m", "1h", "4h", "1d"]:
         try:
             df_htf = yf.download(tickers=tv_ticker, period="6mo", interval="1d", auto_adjust=False, multi_level_index=False, progress=False)
@@ -3115,6 +3110,22 @@ if scelta_modulo == "🧪 TradingView Pro":
             pass
 
     FILE_GEO_TV_VIEW = "alerts_geometrici_v2.json"
+    if not st.session_state.get("tv_gh_pulled", False):
+        gh_tk_init = os.getenv("GITHUB_TOKEN")
+        gh_rp_init = os.getenv("GITHUB_REPO")
+        if gh_tk_init and gh_rp_init:
+            try:
+                u_init = f"https://github.com{gh_rp_init.strip().strip('/')}/contents/{FILE_GEO_TV_VIEW}"
+                r_init = requests.get(u_init, headers={"Authorization": f"token {gh_tk_init}", "Accept": "application/vnd.github.v3+json"}, timeout=8)
+                if r_init.status_code == 200:
+                    b64_init = r_init.json().get("content", "")
+                    if b64_init:
+                        with open(FILE_GEO_TV_VIEW, "w") as f_init:
+                            f_init.write(base64.b64decode(b64_init).decode("utf-8"))
+            except Exception:
+                pass
+        st.session_state["tv_gh_pulled"] = True
+
     db_geo_view = {}
     if os.path.exists(FILE_GEO_TV_VIEW):
         try:
@@ -3149,7 +3160,7 @@ if scelta_modulo == "🧪 TradingView Pro":
                 except Exception:
                     pass
     # ==========================================================================
-    # TAB 19: PARTE 3C - DISEGNO NUOVE FORME IN BOZZA & SCATOLA R:R CON SIZE
+    # TAB 19: BLOCCO 4A - FORME IN BOZZA & PANNELLO VOLUMI
     # ==========================================================================
     for shp in st.session_state["tv_shapes_list"]:
         if shp["ticker"] != tv_ticker:
@@ -3201,16 +3212,16 @@ if scelta_modulo == "🧪 TradingView Pro":
     if st.session_state["tv_pt_a"] is not None:
         pa = st.session_state["tv_pt_a"]
         fig_tv.add_trace(grp.Scatter(x=[pa["x"]], y=[pa["y"]], mode="markers", marker=dict(color="#facc15", size=14, symbol="cross"), showlegend=False), row=1, col=1)
-    # ==========================================================================
-    # TAB 19: PARTE 4/5 - OSCILLATORI, RENDER & GESTIONE CLIC PREZZO/TEMPO
-    # ==========================================================================
+
     curr_row = 2
     if has_vol:
         vol_colors = ["#089981" if c >= o else "#f23645" for c, o in zip(close_s, open_s)]
         fig_tv.add_trace(grp.Bar(x=df_tv.index, y=vol_s, marker_color=vol_colors, opacity=0.5, name="Volume", showlegend=False), row=curr_row, col=1)
         fig_tv.update_yaxes(title_text="Vol", row=curr_row, col=1)
         curr_row += 1
-
+    # ==========================================================================
+    # TAB 19: BLOCCO 4B - OSCILLATORI, SWITCH MOUSE & CATTURA CLIC
+    # ==========================================================================
     if has_osc:
         if tv_sub_osc == "RSI (14)":
             fig_tv.add_trace(grp.Scatter(x=df_tv.index, y=df_tv["RSI"], mode="lines", line=dict(color="#a855f7", width=1.6), name="RSI 14"), row=curr_row, col=1)
@@ -3237,18 +3248,35 @@ if scelta_modulo == "🧪 TradingView Pro":
             fig_tv.add_hline(y=100.0, line_dash="dot", line_color="rgba(255,255,255,0.25)", row=curr_row, col=1)
             fig_tv.update_yaxes(title_text=f"RS ({tv_bench_rs})", row=curr_row, col=1)
 
+    tv_interazione = st.radio(
+        "Modalità Mouse sul Grafico:",
+        ["✏️ Clicca per Disegnare (Alert & Livelli)", "✋ Trascina per Spostare (Pan)"],
+        horizontal=True,
+        key="tv_mouse_mode"
+    )
+    drag_attivo = "select" if "Disegnare" in tv_interazione else "pan"
+
     fig_tv.update_layout(
-        template="plotly_dark", height=720, margin=dict(l=20, r=20, t=15, b=15),
-        xaxis_rangeslider_visible=False, clickmode="event+select", dragmode="pan", hovermode="closest",
+        template="plotly_dark",
+        height=720,
+        margin=dict(l=20, r=20, t=15, b=15),
+        xaxis_rangeslider_visible=False,
+        clickmode="event+select",
+        dragmode=drag_attivo,
+        hovermode="closest",
+        hoverdistance=30,
         legend=dict(orientation="h", yanchor="bottom", y=1.01, xanchor="right", x=1)
     )
     fig_tv.update_yaxes(type="log" if tv_log_scale else "linear", fixedrange=False, row=1, col=1)
     fig_tv.update_xaxes(range=(d_start, d_future), fixedrange=False)
 
     ev_tv = st.plotly_chart(
-        fig_tv, use_container_width=True, config={"scrollZoom": True},
-        key=f"tv_lab_chart_{tv_ticker}_{tv_tf}_{len(st.session_state['tv_shapes_list'])}_{st.session_state['tv_pt_a'] is not None}",
-        on_select="rerun", selection_mode="points"
+        fig_tv,
+        use_container_width=True,
+        config={"scrollZoom": True, "displayModeBar": True},
+        key=f"tv_lab_chart_{tv_ticker}_{tv_tf}_{drag_attivo}_{len(st.session_state['tv_shapes_list'])}_{st.session_state['tv_pt_a'] is not None}",
+        on_select="rerun",
+        selection_mode=["points"]
     )
 
     if ev_tv is not None:
@@ -3257,9 +3285,10 @@ if scelta_modulo == "🧪 TradingView Pro":
         if len(pts_tv) > 0:
             pt_click = pts_tv[-1]
             x_clk = str(pt_click.get("x", ""))
-            y_clk = float(pt_click.get("y", 0.0))
+            y_raw = pt_click.get("y", pt_click.get("close", 0.0))
+            y_clk = float(y_raw) if y_raw is not None else 0.0
 
-            if x_clk and y_clk > 0:
+            if x_clk and y_clk != 0.0:
                 if "Orizzontale" in tv_tool:
                     st.session_state["tv_shapes_list"].append({"ticker": tv_ticker, "type": "horizontal", "x0": x_clk, "y0": y_clk})
                     st.rerun()
@@ -3285,36 +3314,57 @@ if scelta_modulo == "🧪 TradingView Pro":
                             st.session_state["tv_pt_a"] = None
                             st.rerun()
     # ==========================================================================
-    # TAB 19: PARTE 5A - SYNC GITHUB, SIZING & PULSANTI CONTROLLO
+    # TAB 19: BLOCCO 5A - SYNC GITHUB, SIZING & PULSANTI CONTROLLO
     # ==========================================================================
-    def _sync_github_prolab(percorso_file, contenuto_dict, messaggio_commit):
+    def _sync_github_prolab(percorso_file, contenuto_dict, messaggio_commit, rimuovi_chiave=None):
         gh_token = os.getenv("GITHUB_TOKEN")
         gh_repo = os.getenv("GITHUB_REPO")
         if not gh_token or not gh_repo:
             return False, "Variabili GITHUB_TOKEN o GITHUB_REPO mancanti nei Secrets/env."
 
-        url_api = f"https://github.com{gh_repo.strip('/')}/contents/{percorso_file}"
-        headers = {"Authorization": f"token {gh_token}", "Accept": "application/vnd.github.v3+json"}
+        repo_clean = gh_repo.strip().strip("/")
+        url_api = f"https://api.github.com/repos/{repo_clean}/contents/{percorso_file}"
+        headers = {
+            "Authorization": f"token {gh_token}",
+            "Accept": "application/vnd.github.v3+json"
+        }
 
         sha_esistente = None
+        db_remoto = {}
         try:
             res_get = requests.get(url_api, headers=headers, timeout=10)
             if res_get.status_code == 200:
-                sha_esistente = res_get.json().get("sha")
-        except Exception:
-            pass
+                js_get = res_get.json()
+                sha_esistente = js_get.get("sha")
+                raw_b64 = js_get.get("content", "")
+                if raw_b64:
+                    db_remoto = json.loads(base64.b64decode(raw_b64).decode("utf-8"))
+                    if not isinstance(db_remoto, dict):
+                        db_remoto = {}
+            elif res_get.status_code != 404:
+                return False, f"Errore lettura GitHub ({res_get.status_code}): {res_get.text[:120]}"
+        except Exception as ex_r:
+            return False, f"Errore connessione lettura GitHub: {ex_r}"
 
-        testo_json = json.dumps(contenuto_dict, indent=4)
+        if rimuovi_chiave is not None:
+            db_remoto.pop(rimuovi_chiave, None)
+        else:
+            db_remoto.update(contenuto_dict)
+
+        with open(percorso_file, "w") as f_loc:
+            json.dump(db_remoto, f_loc, indent=4)
+
+        testo_json = json.dumps(db_remoto, indent=4)
         contenuto_b64 = base64.b64encode(testo_json.encode("utf-8")).decode("utf-8")
         payload = {"message": messaggio_commit, "content": contenuto_b64}
         if sha_esistente:
             payload["sha"] = sha_esistente
 
         try:
-            res_put = requests.put(url_api, headers=headers, json=payload, timeout=10)
+            res_put = requests.put(url_api, headers=headers, json=payload, timeout=12)
             if res_put.status_code in (200, 201):
-                return True, "Sincronizzato su GitHub con successo!"
-            return False, f"Errore API GitHub: {res_put.status_code}"
+                return True, f"Sincronizzato su GitHub con successo ({len(db_remoto)} alert totali)!"
+            return False, f"Errore scrittura GitHub ({res_put.status_code}): {res_put.text[:150]}"
         except Exception as ex_gh:
             return False, f"Errore connessione GitHub: {ex_gh}"
 
@@ -3378,12 +3428,23 @@ if scelta_modulo == "🧪 TradingView Pro":
             st.session_state["tv_shapes_list"] = [s for s in st.session_state["tv_shapes_list"] if s["ticker"] != tv_ticker]
             st.rerun()
     # ==========================================================================
-    # TAB 19: PARTE 5B - ARMATURA ALERT DA DISEGNI (PREZZO + TEMPO)
+    # TAB 19: BLOCCO 5B-1 - ARMATURA ALERT DA DISEGNI (PREZZO + TEMPO)
     # ==========================================================================
     st.markdown("---")
     st.markdown("##### 🔔 1. Arma Alert da Disegni (Prezzo & Linee Temporali Verticali)")
 
-    forme_ticker_corrente = [s for s in st.session_state["tv_shapes_list"] if s["ticker"] == tv_ticker and s["type"] in ["horizontal", "vertical", "trendline", "rect", "rr_tool"]]
+    if "tv_last_save_msg" in st.session_state:
+        ok_prev, txt_prev = st.session_state.pop("tv_last_save_msg")
+        if ok_prev:
+            st.success(f"✅ {txt_prev}")
+        else:
+            st.error(f"❌ {txt_prev}")
+
+    forme_ticker_corrente = [
+        s for s in st.session_state["tv_shapes_list"]
+        if str(s.get("ticker", "")).upper() == tv_ticker
+        and s.get("type") in ["horizontal", "vertical", "trendline", "rect", "rr_tool", "fibo"]
+    ]
 
     gh_c1, gh_c2, gh_c3 = st.columns([1.4, 1.3, 1.3])
     with gh_c1:
@@ -3401,21 +3462,18 @@ if scelta_modulo == "🧪 TradingView Pro":
         st.markdown("<div style='padding-top:24px;'></div>", unsafe_allow_html=True)
         if st.button("💾 Arma Disegni & Salva su GitHub", type="primary", use_container_width=True, disabled=(len(forme_ticker_corrente) == 0), key="tv_lab_save_gh"):
             FILE_GEO_TV = "alerts_geometrici_v2.json"
-            try:
-                with open(FILE_GEO_TV, "r") as f_r:
-                    db_alerts_tv = json.load(f_r)
-                if not isinstance(db_alerts_tv, dict):
-                    db_alerts_tv = {}
-            except Exception:
-                db_alerts_tv = {}
-
+            nuovi_alert_batch = {}
+            uid_base = int(pd.Timestamp.now().timestamp() * 1000)
             aggiunti_tv = 0
+
             for shp in forme_ticker_corrente:
                 st_t = shp["type"]
+                uid_now = uid_base + aggiunti_tv
+
                 if st_t == "vertical":
                     data_target_str = str(shp["x0"])[:10]
-                    k_id = f"{tv_ticker}_{tv_tf}_vertical_{len(db_alerts_tv) + aggiunti_tv}"
-                    db_alerts_tv[k_id] = {
+                    k_id = f"{tv_ticker}_{tv_tf}_vertical_{uid_now}"
+                    nuovi_alert_batch[k_id] = {
                         "Ticker": tv_ticker, "Timeframe_Label": tv_tf_label, "Timeframe": tv_tf,
                         "Tipo_Geometria": "vertical", "x0": data_target_str, "x1": data_target_str,
                         "y0": float(shp["y0"]), "y1": float(shp["y0"]),
@@ -3424,8 +3482,8 @@ if scelta_modulo == "🧪 TradingView Pro":
                     }
                     aggiunti_tv += 1
                 elif st_t == "horizontal":
-                    k_id = f"{tv_ticker}_{tv_tf}_horizontal_{len(db_alerts_tv) + aggiunti_tv}"
-                    db_alerts_tv[k_id] = {
+                    k_id = f"{tv_ticker}_{tv_tf}_horizontal_{uid_now}"
+                    nuovi_alert_batch[k_id] = {
                         "Ticker": tv_ticker, "Timeframe_Label": tv_tf_label, "Timeframe": tv_tf,
                         "Tipo_Geometria": "horizontal", "x0": shp["x0"], "x1": str(d_end),
                         "y0": float(shp["y0"]), "y1": float(shp["y0"]),
@@ -3438,8 +3496,8 @@ if scelta_modulo == "🧪 TradingView Pro":
                     y_a, y_b = float(shp["y0"]), float(shp["y1"])
                     if pd.to_datetime(x_a) > pd.to_datetime(x_b):
                         x_a, x_b, y_a, y_b = x_b, x_a, y_b, y_a
-                    k_id = f"{tv_ticker}_{tv_tf}_line_{len(db_alerts_tv) + aggiunti_tv}"
-                    db_alerts_tv[k_id] = {
+                    k_id = f"{tv_ticker}_{tv_tf}_line_{uid_now}"
+                    nuovi_alert_batch[k_id] = {
                         "Ticker": tv_ticker, "Timeframe_Label": tv_tf_label, "Timeframe": tv_tf,
                         "Tipo_Geometria": "line", "x0": x_a, "x1": x_b, "y0": y_a, "y1": y_b,
                         "Regola": "Breakout Trendline Diagonale (Pro Lab)",
@@ -3450,8 +3508,8 @@ if scelta_modulo == "🧪 TradingView Pro":
                     y_top = max(float(shp["y0"]), float(shp["y1"]))
                     y_bot = min(float(shp["y0"]), float(shp["y1"]))
                     x_s = shp["x0"] if pd.to_datetime(shp["x0"]) <= pd.to_datetime(shp["x1"]) else shp["x1"]
-                    k_id = f"{tv_ticker}_{tv_tf}_rectangle_{len(db_alerts_tv) + aggiunti_tv}"
-                    db_alerts_tv[k_id] = {
+                    k_id = f"{tv_ticker}_{tv_tf}_rectangle_{uid_now}"
+                    nuovi_alert_batch[k_id] = {
                         "Ticker": tv_ticker, "Timeframe_Label": tv_tf_label, "Timeframe": tv_tf,
                         "Tipo_Geometria": "rectangle", "x0": x_s, "x1": str(d_end),
                         "y0": y_top, "y1": y_bot,
@@ -3459,10 +3517,24 @@ if scelta_modulo == "🧪 TradingView Pro":
                         "Soglia_Corpo_Pct": soglia_maru_tv, "Stato": "ATTIVO"
                     }
                     aggiunti_tv += 1
+                elif st_t == "fibo":
+                    y_low_f, y_high_f = float(shp["y0"]), float(shp["y1"])
+                    diff_f = y_high_f - y_low_f
+                    for lvl_f in [0.382, 0.5, 0.618]:
+                        y_lvl = y_high_f - (diff_f * lvl_f)
+                        k_id = f"{tv_ticker}_{tv_tf}_fibo_{uid_now}_{int(lvl_f*1000)}"
+                        nuovi_alert_batch[k_id] = {
+                            "Ticker": tv_ticker, "Timeframe_Label": tv_tf_label, "Timeframe": tv_tf,
+                            "Tipo_Geometria": "horizontal", "x0": shp["x0"], "x1": str(d_end),
+                            "y0": round(y_lvl, 4), "y1": round(y_lvl, 4),
+                            "Regola": f"Test Fibonacci {round(lvl_f*100, 1)}% ({round(y_lvl, 2)}$)",
+                            "Soglia_Corpo_Pct": soglia_maru_tv, "Stato": "ATTIVO"
+                        }
+                        aggiunti_tv += 1
                 elif st_t == "rr_tool":
                     for lbl_lvl, val_lvl in [("Entry R:R", float(shp["y0"])), ("Stop Loss R:R", float(shp["y1"]))]:
-                        k_id = f"{tv_ticker}_{tv_tf}_horizontal_{len(db_alerts_tv) + aggiunti_tv}"
-                        db_alerts_tv[k_id] = {
+                        k_id = f"{tv_ticker}_{tv_tf}_rr_{uid_now}_{lbl_lvl[:3]}"
+                        nuovi_alert_batch[k_id] = {
                             "Ticker": tv_ticker, "Timeframe_Label": tv_tf_label, "Timeframe": tv_tf,
                             "Tipo_Geometria": "horizontal", "x0": str(d_end), "x1": str(d_end),
                             "y0": val_lvl, "y1": val_lvl,
@@ -3471,18 +3543,12 @@ if scelta_modulo == "🧪 TradingView Pro":
                         }
                         aggiunti_tv += 1
 
-            with open(FILE_GEO_TV, "w") as f_w:
-                json.dump(db_alerts_tv, f_w, indent=4)
-
-            st.session_state["tv_shapes_list"] = [s for s in st.session_state["tv_shapes_list"] if s["ticker"] != tv_ticker]
-            ok_gh_tv, msg_gh_tv = _sync_github_prolab(FILE_GEO_TV, db_alerts_tv, f"Nuovi alert {tv_ticker} da Pro Lab")
-            if ok_gh_tv:
-                st.success(f"✅ {aggiunti_tv} alert armati e sincronizzati su GitHub!")
-            else:
-                st.warning(f"⚠️ Salvati in locale ({aggiunti_tv} alert), ma sync GitHub non riuscito: {msg_gh_tv}")
+            st.session_state["tv_shapes_list"] = [s for s in st.session_state["tv_shapes_list"] if str(s.get("ticker", "")).upper() != tv_ticker]
+            ok_gh_tv, msg_gh_tv = _sync_github_prolab(FILE_GEO_TV, nuovi_alert_batch, f"Nuovi alert {tv_ticker} da Pro Lab")
+            st.session_state["tv_last_save_msg"] = (ok_gh_tv, f"{aggiunti_tv} alert elaborati — {msg_gh_tv}")
             st.rerun()
     # ==========================================================================
-    # TAB 19: PARTE 5C - ALERT SU INDICATORI & REGISTRO GESTIONE CLOUD
+    # TAB 19: BLOCCO 5B-2 - ALERT SU INDICATORI & REGISTRO GESTIONE CLOUD
     # ==========================================================================
     st.markdown("##### 🧠 2. Arma Alert su Indicatori & Regimi (Senza Disegnare Linee)")
     ind_a1, ind_a2 = st.columns([2.2, 1.3])
@@ -3501,32 +3567,21 @@ if scelta_modulo == "🧪 TradingView Pro":
         st.markdown("<div style='padding-top:28px;'></div>", unsafe_allow_html=True)
         if st.button("⚡ Arma Alert Indicatore su GitHub", use_container_width=True, key="tv_btn_ind_alert"):
             FILE_GEO_TV = "alerts_geometrici_v2.json"
-            try:
-                with open(FILE_GEO_TV, "r") as f_r:
-                    db_alerts_tv = json.load(f_r)
-                if not isinstance(db_alerts_tv, dict):
-                    db_alerts_tv = {}
-            except Exception:
-                db_alerts_tv = {}
-
-            k_ind = f"{tv_ticker}_{tv_tf}_indicator_{len(db_alerts_tv)}"
-            db_alerts_tv[k_ind] = {
-                "Ticker": tv_ticker, "Timeframe_Label": tv_tf_label, "Timeframe": tv_tf,
-                "Tipo_Geometria": "indicator", "x0": str(d_end)[:10], "x1": str(d_end)[:10],
-                "y0": p_now_tv, "y1": p_now_tv,
-                "Regola": cond_ind_scelta,
-                "Soglia_Corpo_Pct": 0.0, "Stato": "ATTIVO"
+            uid_ind = int(pd.Timestamp.now().timestamp() * 1000)
+            k_ind = f"{tv_ticker}_{tv_tf}_indicator_{uid_ind}"
+            nuovo_ind = {
+                k_ind: {
+                    "Ticker": tv_ticker, "Timeframe_Label": tv_tf_label, "Timeframe": tv_tf,
+                    "Tipo_Geometria": "indicator", "x0": str(d_end)[:10], "x1": str(d_end)[:10],
+                    "y0": p_now_tv, "y1": p_now_tv,
+                    "Regola": cond_ind_scelta,
+                    "Soglia_Corpo_Pct": 0.0, "Stato": "ATTIVO"
+                }
             }
-            with open(FILE_GEO_TV, "w") as f_w:
-                json.dump(db_alerts_tv, f_w, indent=4)
-            ok_gh_i, msg_gh_i = _sync_github_prolab(FILE_GEO_TV, db_alerts_tv, f"Alert indicatore {tv_ticker}")
-            if ok_gh_i:
-                st.success("✅ Alert indicatore armato e sincronizzato su GitHub!")
-            else:
-                st.warning(f"⚠️ Salvato in locale, ma sync GitHub non riuscito: {msg_gh_i}")
+            ok_gh_i, msg_gh_i = _sync_github_prolab(FILE_GEO_TV, nuovo_ind, f"Alert indicatore {tv_ticker}")
+            st.session_state["tv_last_save_msg"] = (ok_gh_i, msg_gh_i)
             st.rerun()
 
-    # Registro Gestione Alert già armati sul Cloud
     if db_geo_view:
         righe_alert_tv = []
         chiavi_alert_tv = []
@@ -3561,12 +3616,9 @@ if scelta_modulo == "🧪 TradingView Pro":
                 if st.button("❌ Disarma & Elimina Alert Selezionato", use_container_width=True, key="tv_lab_btn_del"):
                     if id_del_tv in db_geo_view:
                         tk_rem = db_geo_view[id_del_tv]["Ticker"]
-                        del db_geo_view[id_del_tv]
-                        with open("alerts_geometrici_v2.json", "w") as f_del:
-                            json.dump(db_geo_view, f_del, indent=4)
-                        _sync_github_prolab("alerts_geometrici_v2.json", db_geo_view, f"Eliminato alert {tk_rem} da Pro Lab")
+                        ok_del, msg_del = _sync_github_prolab("alerts_geometrici_v2.json", {}, f"Eliminato alert {tk_rem} da Pro Lab", rimuovi_chiave=id_del_tv)
+                        st.session_state["tv_last_save_msg"] = (ok_del, f"Alert eliminato — {msg_del}")
                         st.rerun()
-
 
 # ==========================================
 # TAB 02: ANALISI GARCH Volatilità (PARTE 1/3)
