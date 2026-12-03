@@ -5953,172 +5953,114 @@ if scelta_modulo == "📊 Dashboard Drawdown & Recovery":
                     st.session_state["jump_to_modulo"] = "🧪 TradingView Pro"
                     st.rerun()
 # ==============================================================================
-# TAB: SCANNER 5-FATTORI — PARTE 1/3 (GUIDA OPERATIVA & CONTROLLI)
+# TAB 09: SCANNER 5-FATTORI — BLOCCO 2/8 (GUIDA OPERATIVA)
 # ==============================================================================
-if scelta_modulo == "🧭 Scanner 5-Fattori":
+if scelta_modulo == "🧭 Tab 09: Scanner 5-Fattori":
 
-    st.subheader("🧭 Scanner 5-Fattori — Verdetto Quantitativo di Ingresso Multi-Paniere")
+    st.subheader("🧭 Tab 09: Scanner 5-Fattori — Verdetto Quantitativo & Studio Completo")
 
     with st.expander("📖 Guida Operativa Completa: I 5 Studi, Parametri & Gestione della Posizione", expanded=True):
         st.markdown("""
         ### 🎯 Obiettivo del Modulo
-        Questo scanner analizza interi panieri (Azioni USA, Borsa Italiana, Europa, Criptovalute, Futures e Settori) sintetizzando i **5 pilastri quantitativi** in uno **Score da 0 a 100** per dirti oggettivamente se **entrare a mercato**, **attendere** o **scartare** il titolo.
+        Analizza interi panieri (**Azioni USA, Borsa Italiana, Europa, Criptovalute, Futures e Settori**) sintetizzando i **5 pilastri quantitativi** in uno **Score da 0 a 100** per dirti se **entrare a mercato**, **attendere** o **scartare** il titolo. Cliccando su **qualsiasi riga della tabella** (buona o scartata), si apre in basso lo **studio grafico completo di tutti e 5 i pilastri**.
 
         ---
 
         ### 🧠 Come Funzionano i 5 Pilastri (20 Punti Ciascuno)
-        1. **⚡ 1. Volatilità & Stress (Max 20 pt):**
-           * Misura la volatilità annualizzata a 30 giorni e il Drawdown dall'All-Time High (`DD ATH`).
-           * *Regola:* Premia i titoli che non hanno subito crolli strutturali irreversibili (`DD ≥ -50%`) e la cui volatilità è contenuta (`< 45%`) o in calo rispetto alla settimana precedente (panico in esaurimento).
-        2. **📏 2. Distanza % dalla SMA 200 (Max 20 pt):**
-           * Calcola lo scostamento percentuale del prezzo rispetto alla Media Mobile a 200 giorni.
-           * *Regola:* In modalità **Forza/ATH** premia i titoli sostenuti sopra la media (`0%` a `+35%`, evitando gli eccessi di euforia oltre `+35%`); in modalità **Ritracciamenti** premia gli eccessi di ipervenduto statistico (`-5%` a `-35%` sotto la SMA 200).
-        3. **🔬 3. Microstruttura — Hurst & Stabilità (Max 20 pt):**
-           * Calcola l'**Esponente di Hurst (`H`)** sugli ultimi 6 mesi (126 sedute) per distinguere stabilità e nervosismo:
-           * `H > 0.55` (**Trend Stabile** — `20 pt`): Il movimento ha inerzia direzionale; ideale per ingressi in breakout.
-           * `H < 0.45` (**Mean-Reverting** — `16 pt`): Il prezzo tende a rimbalzare dagli eccessi; ideale per ingressi sui ritracciamenti.
-           * `0.45 ≤ H ≤ 0.55` (**Nervoso/Casuale** — `6 pt`): Alta probabilità di falsi segnali.
-        4. **🔺 4. Triangolo PAC 36 Mesi (Max 20 pt):**
-           * Simula un Piano di Accumulo mensile negli ultimi 3 anni calcolando il rendimento annuo composto (**IRR %**).
-           * *Regola:* Certifica che il motore di crescita di fondo dell'asset sia positivo (`IRR ≥ 10%` → `20 pt`; `IRR > 0%` → `12 pt`) anche senza un timing di ingresso perfetto.
-        5. **🏔️ 5. Nuovi Massimi (ATH) & Forza Relativa (Max 20 pt):**
-           * Conta quante volte il titolo ha segnato un **nuovo massimo storico negli ultimi 12 mesi** e misura la **Forza Relativa a 3 mesi (`RS 3M`)** contro il benchmark (`SPY`, `FTSEMIB.MI` o `BTC-USD`).
-           * *Regola:* Supera il blocco psicologico del *"costa troppo"*, premiando i veri leader che battono il mercato.
+        1. **⚡ 1. Volatilità & Stress (Max 20 pt):** Misura la volatilità annualizzata a 30g e il Drawdown dall'ATH (`DD ATH`). Premia i titoli senza crolli irreversibili (`DD ≥ -50%`) e con volatilità contenuta (`< 45%`) o in calo.
+        2. **📏 2. Distanza % dalla SMA 200 (Max 20 pt):** Calcola lo scostamento percentuale dalla Media Mobile a 200 giorni (premia i trend ordinati `0% / +35%` o gli eccessi di ipervenduto `-5% / -35%` in base all'approccio scelto).
+        3. **🔬 3. Microstruttura — Hurst & Stabilità (Max 20 pt):** Calcola l'**Esponente di Hurst (`H`)** su 126 sedute: `H > 0.55` (**Trend Stabile**, `20 pt`), `H < 0.45` (**Mean-Reverting**, `16 pt`), `0.45–0.55` (**Nervoso**, `6 pt`).
+        4. **🔺 4. Triangolo PAC 36 Mesi (Max 20 pt):** Simula un PAC mensile negli ultimi 3 anni calcolando l'**IRR %** (`≥ 10%` → `20 pt`; `> 0%` → `12 pt`).
+        5. **🏔️ 5. Nuovi Massimi (ATH) & Forza Relativa (Max 20 pt):** Conta i nuovi massimi nell'ultimo anno e la Forza Relativa a 3 mesi (`RS 3M`) contro il benchmark (`SPY`, `FTSEMIB.MI` o `BTC-USD`).
 
         ---
 
-        ### 🚦 Come Leggere il Verdetto & Gestire il Trade
-        * **🟢 ENTRA A MERCATO (Score ≥ 75/100):** Allineamento positivo su almeno 4–5 pilastri. Puoi impostare l'ordine con i livelli calcolati.
-        * **🟡 ATTENDI CONFERMA (Score 55–74/100):** Buona struttura di fondo, ma manca ancora un fattore (es. volatilità ancora alta o pochi nuovi massimi). Metti in watchlist e verifica il grafico su **TradingView Pro**.
-        * **🔴 NON ENTRARE (Score < 55/100):** Asset debole, rumoroso o in trend ribassista strutturale.
-        * **🛡️ Risk Management & Livelli Automatici:**
-          * **Stop Loss (`1.5x ATR 14`):** Posizionato fuori dal rumore giornaliero dell'asset.
-          * **Take Profit (`3.0x ATR 14`):** Rapporto Rischio/Rendimento fisso **1:2**.
-          * **Taglia (Pz):** Calcolata automaticamente in base al tuo **Capitale** e al **Rischio %** affinché uno Stop Loss non superi mai la perdita massima prefissata.
+        ### 🚦 Verdetto & Gestione del Trade
+        * **🟢 ENTRA A MERCATO (Score ≥ 75/100):** Allineamento positivo su almeno 4–5 pilastri.
+        * **🟡 ATTENDI CONFERMA (Score 55–74/100):** Struttura buona ma manca ancora una conferma.
+        * **🔴 NON ENTRARE (Score < 55/100):** Asset debole, rumoroso o in trend ribassista.
+        * **🛡️ Livelli Automatici:** **Stop Loss** a `1.5x ATR`, **Take Profit** a `3.0x ATR` (**R:R 1:2**) e **Taglia (Pz)** calcolata sul tuo rischio %.
         """)
-
-    # --- SELEZIONE UNIVERSALE PANIERE ---
-    s5_c1, s5_c2, s5_c3 = st.columns(3)
-    with s5_c1:
-        s5_macro = st.selectbox("1️⃣ Macro Mercato:", list(GERARCHIA_MERCATI.keys()), key="s5_macro_sel")
-    with s5_c2:
-        s5_borse = list(GERARCHIA_MERCATI[s5_macro].keys())
-        s5_borsa = st.selectbox("2️⃣ Borsa / Indice / Crypto:", s5_borse, key=f"s5_borsa_{s5_macro}")
-    with s5_c3:
-        s5_caps = GERARCHIA_MERCATI[s5_macro][s5_borsa]
-        s5_cap = st.selectbox("3️⃣ Categoria / Cap:", s5_caps, key=f"s5_cap_{s5_macro}_{s5_borsa}")
-
-    s5_tickers_str, s5_fonte = scarica_paniere_universale(s5_macro, s5_borsa, s5_cap)
-    st.caption(f"📌 **{s5_macro} — {s5_borsa} ({s5_cap})** | {s5_fonte}")
-
-    # --- PARAMETRI OPERATIVI & RISK MANAGEMENT ---
-    p5_c1, p5_c2, p5_c3, p5_c4 = st.columns(4)
-    with p5_c1:
-        s5_approccio = st.selectbox(
-            "Approccio Operativo:",
-            ["🔄 Bilanciato (Trend + Dip)", "🚀 Solo Forza & Nuovi Massimi (ATH)", "📉 Solo Ritracciamenti (Sotto SMA200)"],
-            index=0,
-            key="s5_approccio_sel"
-        )
-    with p5_c2:
-        s5_max_tk = st.slider("Max Titoli da Scansionare:", min_value=10, max_value=250, value=40, step=10, key="s5_max_tk_sl")
-    with p5_c3:
-        s5_capitale = st.number_input("Capitale Operativo ($/€):", min_value=500, value=10000, step=500, key="s5_cap_in")
-    with p5_c4:
-        s5_rischio_pct = st.slider("Rischio per Trade (%):", min_value=0.5, max_value=3.0, value=1.0, step=0.25, key="s5_risk_sl")
-
-    s5_custom_tk = st.text_input(
-        "Ticker specifici opzionali (lascia vuoto per scansionare il paniere selezionato):",
-        value="",
-        placeholder="Es: NVDA, AAPL, ENEL.MI, BTC-USD, ETH-USD, SOL-USD",
-        key="s5_custom_tk_in"
-    ).strip().upper()
     # ==========================================================================
-    # TAB: SCANNER 5-FATTORI — PARTE 2A (FUNZIONI HELPER & DOWNLOAD BENCHMARK)
+    # TAB 09: SCANNER 5-FATTORI — BLOCCO 3/8 (CONTROLLI & FUNZIONI HELPER)
     # ==========================================================================
-    def _irr_pac_veloce(prezzi_mensili, rata=500.0):
+    t09_c1, t09_c2, t09_c3 = st.columns(3)
+    with t09_c1:
+        t09_macro = st.selectbox("1️⃣ Macro Mercato:", list(GERARCHIA_MERCATI.keys()), key="t09_macro_sel")
+    with t09_c2:
+        t09_borse = list(GERARCHIA_MERCATI[t09_macro].keys())
+        t09_borsa = st.selectbox("2️⃣ Borsa / Indice / Crypto:", t09_borse, key=f"t09_borsa_{t09_macro}")
+    with t09_c3:
+        t09_caps = GERARCHIA_MERCATI[t09_macro][t09_borsa]
+        t09_cap = st.selectbox("3️⃣ Categoria / Cap:", t09_caps, key=f"t09_cap_{t09_macro}_{t09_borsa}")
+
+    t09_tickers_str, t09_fonte = scarica_paniere_universale(t09_macro, t09_borsa, t09_cap)
+    st.caption(f"📌 **{t09_macro} — {t09_borsa} ({t09_cap})** | {t09_fonte}")
+
+    p09_c1, p09_c2, p09_c3, p09_c4 = st.columns(4)
+    with p09_c1:
+        t09_approccio = st.selectbox("Approccio Operativo:", ["🔄 Bilanciato (Trend + Dip)", "🚀 Solo Forza & Nuovi Massimi (ATH)", "📉 Solo Ritracciamenti (Sotto SMA200)"], index=0, key="t09_approccio_sel")
+    with p09_c2:
+        t09_max_tk = st.slider("Max Titoli da Scansionare:", min_value=10, max_value=250, value=40, step=10, key="t09_max_tk_sl")
+    with p09_c3:
+        t09_capitale = st.number_input("Capitale Operativo ($/€):", min_value=500, value=10000, step=500, key="t09_cap_in")
+    with p09_c4:
+        t09_rischio_pct = st.slider("Rischio per Trade (%):", min_value=0.5, max_value=3.0, value=1.0, step=0.25, key="t09_risk_sl")
+
+    t09_custom_tk = st.text_input("Ticker specifici opzionali (vuoto = tutto il paniere):", value="", placeholder="Es: NVDA, AAPL, ENEL.MI, BTC-USD, ETH-USD", key="t09_custom_tk_in").strip().upper()
+
+    def _irr_pac_t09(prezzi_mensili, rata=500.0):
         if len(prezzi_mensili) < 6 or prezzi_mensili[-1] <= 0:
             return 0.0
-        quote_tot = float(np.sum(rata / prezzi_mensili))
-        val_fin = quote_tot * float(prezzi_mensili[-1])
-        flussi = [-rata] * len(prezzi_mensili) + [val_fin]
-        basso, alto = -0.08, 0.25
-        medio = 0.0
+        flussi = [-rata] * len(prezzi_mensili) + [float(np.sum(rata / prezzi_mensili)) * float(prezzi_mensili[-1])]
+        basso, alto, medio = -0.08, 0.25, 0.0
         for _ in range(50):
             medio = (basso + alto) / 2.0
             npv = sum(cf / ((1.0 + medio) ** t) for t, cf in enumerate(flussi))
             if abs(npv) < 1e-4:
                 break
-            if npv > 0:
-                basso = medio
-            else:
-                alto = medio
+            basso, alto = (medio, alto) if npv > 0 else (basso, medio)
         return float(np.clip(((1.0 + medio) ** 12 - 1.0) * 100.0, -99.0, 250.0))
 
-    def _hurst_veloce_5f(log_p):
-        n_t = len(log_p)
-        if n_t < 40:
+    def _hurst_veloce_t09(log_p):
+        if len(log_p) < 40:
             return 0.50
-        lags = range(10, min(35, n_t // 2))
+        lags = range(10, min(35, len(log_p) // 2))
         tau = [max(1e-8, float(np.std(log_p[lg:] - log_p[:-lg]))) for lg in lags]
-        if len(tau) < 5:
-            return 0.50
-        poly = np.polyfit(np.log(list(lags)), np.log(tau), 1)
-        return float(np.clip(poly[0] * 2.0, 0.05, 0.95))
-
-    if st.button("🧭 Avvia Scansione 5-Fattori & Genera Verdetto", type="primary", use_container_width=True, key="s5_btn_run"):
-        lista_target_5f = (
-            [t.strip().upper() for t in s5_custom_tk.split(",") if t.strip()]
-            if s5_custom_tk
-            else [t.strip().upper() for t in s5_tickers_str.split(",") if t.strip()][:s5_max_tk]
-        )
-
-        if not lista_target_5f:
+        return float(np.clip(np.polyfit(np.log(list(lags)), np.log(tau), 1)[0] * 2.0, 0.05, 0.95)) if len(tau) >= 5 else 0.50
+    # ==========================================================================
+    # TAB 09: SCANNER 5-FATTORI — BLOCCO 4/8 (DOWNLOAD & STUDI 1, 2, 3)
+    # ==========================================================================
+    if st.button("🧭 Avvia Scansione Tab 09 (5-Fattori) & Genera Verdetto", type="primary", use_container_width=True, key="t09_btn_run"):
+        lista_target_t09 = [t.strip().upper() for t in t09_custom_tk.split(",") if t.strip()] if t09_custom_tk else [t.strip().upper() for t in t09_tickers_str.split(",") if t.strip()][:t09_max_tk]
+        if not lista_target_t09:
             st.error("❌ Nessun ticker valido da analizzare.")
             st.stop()
 
-        bench_5f = "BTC-USD" if "Crypto" in s5_macro else ("FTSEMIB.MI" if "Italia" in s5_macro else "SPY")
-        rischio_usd_5f = float(s5_capitale) * (float(s5_rischio_pct) / 100.0)
-        risultati_5f = []
+        bench_t09 = "BTC-USD" if "Crypto" in t09_macro else ("FTSEMIB.MI" if "Italia" in t09_macro else "SPY")
+        rischio_usd_t09 = float(t09_capitale) * (float(t09_rischio_pct) / 100.0)
+        risultati_t09 = []
 
-        with st.spinner(f"Download e calcolo dei 5 studi quantitativi su {len(lista_target_5f)} asset (Benchmark: {bench_5f})..."):
-            df_bm_5f = yf.download(tickers=bench_5f, period="3y", interval="1d", auto_adjust=True, multi_level_index=False, progress=False)
-            bm_close_5f = pd.Series(dtype=float)
-            if df_bm_5f is not None and not df_bm_5f.empty:
-                df_bm_5f.columns = [str(c).strip() for c in df_bm_5f.columns]
-                bm_close_5f = df_bm_5f["Close"].astype(float).dropna()
+        with st.spinner(f"Download e calcolo dei 5 studi quantitativi su {len(lista_target_t09)} asset (Benchmark: {bench_t09})..."):
+            df_bm_t09 = yf.download(tickers=bench_t09, period="3y", interval="1d", auto_adjust=True, multi_level_index=False, progress=False)
+            bm_close_t09 = df_bm_t09["Close"].astype(float).dropna() if (df_bm_t09 is not None and not df_bm_t09.empty) else pd.Series(dtype=float)
 
-            barra_5f = st.progress(0.0)
-            tot_bl = len(lista_target_5f)
-            # ==================================================================
-            # TAB: SCANNER 5-FATTORI — PARTE 2B (STUDI 1, 2 E 3)
-            # ==================================================================
-            for i in range(0, tot_bl, 25):
-                blocco = lista_target_5f[i:i + 25]
-                barra_5f.progress(min(1.0, (i + len(blocco)) / tot_bl))
+            barra_t09 = st.progress(0.0)
+            for i in range(0, len(lista_target_t09), 25):
+                blocco = lista_target_t09[i:i + 25]
+                barra_t09.progress(min(1.0, (i + len(blocco)) / len(lista_target_t09)))
                 try:
-                    df_batch_5f = yf.download(
-                        tickers=blocco, period="5y", interval="1d",
-                        group_by="ticker", auto_adjust=False, threads=False, progress=False
-                    )
+                    df_batch_t09 = yf.download(tickers=blocco, period="5y", interval="1d", group_by="ticker", auto_adjust=False, threads=False, progress=False)
                 except Exception:
                     continue
 
                 for tk in blocco:
                     try:
-                        if isinstance(df_batch_5f.columns, pd.MultiIndex):
-                            if tk not in df_batch_5f.columns.get_level_values(0):
-                                continue
-                            df_t = df_batch_5f[tk].dropna(subset=["Close", "High", "Low"])
-                        else:
-                            df_t = df_batch_5f.dropna(subset=["Close", "High", "Low"])
-
+                        df_t = df_batch_t09[tk].dropna(subset=["Close", "High", "Low"]) if isinstance(df_batch_t09.columns, pd.MultiIndex) else df_batch_t09.dropna(subset=["Close", "High", "Low"])
                         if len(df_t) < 210:
                             continue
 
-                        c_s = df_t["Close"].astype(float)
-                        h_s = df_t["High"].astype(float)
-                        l_s = df_t["Low"].astype(float)
+                        c_s, h_s, l_s = df_t["Close"].astype(float), df_t["High"].astype(float), df_t["Low"].astype(float)
                         p_now = float(c_s.iloc[-1])
                         dec = 4 if ("-USD" in tk or "=X" in tk) else 2
 
@@ -6126,221 +6068,224 @@ if scelta_modulo == "🧭 Scanner 5-Fattori":
                         log_r = np.log(c_s / c_s.shift(1)).dropna()
                         vol_30d = log_r.rolling(30).std() * np.sqrt(252) * 100.0
                         vol_now = float(vol_30d.iloc[-1])
-                        vol_in_calo = float(vol_30d.diff(7).iloc[-1]) < 0
                         ath_5y = float(h_s.max())
                         dd_ath = ((p_now - ath_5y) / ath_5y) * 100.0 if ath_5y > 0 else 0.0
-
-                        pt_vol = 0
-                        if dd_ath >= -50.0:
-                            pt_vol += 10
-                        if vol_in_calo or vol_now < 45.0:
-                            pt_vol += 10
+                        pt_vol = (10 if dd_ath >= -50.0 else 0) + (10 if (float(vol_30d.diff(7).iloc[-1]) < 0 or vol_now < 45.0) else 0)
 
                         # 2. STUDIO SMA 200 (Max 20 pt)
                         sma200 = float(c_s.rolling(200).mean().iloc[-1])
                         dist_sma200 = ((p_now - sma200) / sma200) * 100.0 if sma200 > 0 else 0.0
-
-                        pt_sma = 0
-                        if "Ritracciamenti" in s5_approccio:
-                            if -35.0 <= dist_sma200 <= -5.0:
-                                pt_sma = 20
-                            elif dist_sma200 < 0:
-                                pt_sma = 10
-                        elif "Massimi" in s5_approccio:
-                            if 0.0 <= dist_sma200 <= 35.0:
-                                pt_sma = 20
-                            elif dist_sma200 > 35.0:
-                                pt_sma = 10
+                        if "Ritracciamenti" in t09_approccio:
+                            pt_sma = 20 if -35.0 <= dist_sma200 <= -5.0 else (10 if dist_sma200 < 0 else 0)
+                        elif "Massimi" in t09_approccio:
+                            pt_sma = 20 if 0.0 <= dist_sma200 <= 35.0 else (10 if dist_sma200 > 35.0 else 0)
                         else:
-                            if (0.0 <= dist_sma200 <= 30.0) or (-25.0 <= dist_sma200 <= -5.0):
-                                pt_sma = 20
-                            elif dist_sma200 > -35.0:
-                                pt_sma = 10
+                            pt_sma = 20 if ((0.0 <= dist_sma200 <= 30.0) or (-25.0 <= dist_sma200 <= -5.0)) else (10 if dist_sma200 > -35.0 else 0)
 
-                        # 3. STUDIO MICROSTRUTTURA — HURST & NERVOSISMO (Max 20 pt)
-                        hurst_v = _hurst_veloce_5f(np.log(c_s.tail(126).values))
-                        pt_micro = 0
-                        if hurst_v > 0.55:
-                            pt_micro = 20
-                            lbl_micro = f"🚀 Trend Stabile (H={hurst_v:.2f})"
-                        elif hurst_v < 0.45:
-                            pt_micro = 16
-                            lbl_micro = f"🔄 Mean-Reverting (H={hurst_v:.2f})"
-                        else:
-                            pt_micro = 6
-                            lbl_micro = f"🎲 Nervoso/Casuale (H={hurst_v:.2f})"
+                        # 3. STUDIO MICROSTRUTTURA — HURST (Max 20 pt)
+                        hurst_v = _hurst_veloce_t09(np.log(c_s.tail(126).values))
+                        pt_micro = 20 if hurst_v > 0.55 else (16 if hurst_v < 0.45 else 6)
+                        lbl_micro = f"🚀 Trend Stabile (H={hurst_v:.2f})" if hurst_v > 0.55 else (f"🔄 Mean-Reverting (H={hurst_v:.2f})" if hurst_v < 0.45 else f"🎲 Nervoso (H={hurst_v:.2f})")
                         # ======================================================
-                        # TAB: SCANNER 5-FATTORI — PARTE 2C (STUDI 4, 5 & ATR)
+                        # TAB 09: SCANNER 5-FATTORI — BLOCCO 5/8 (STUDI 4, 5 & ATR)
                         # ======================================================
                         # 4. STUDIO TRIANGOLO PAC 36 MESI (Max 20 pt)
-                        c_monthly = c_s.resample("ME").last().dropna().tail(36).values
-                        irr_pac_3y = _irr_pac_veloce(c_monthly, rata=500.0)
+                        irr_pac_3y = _irr_pac_t09(c_s.resample("ME").last().dropna().tail(36).values, rata=500.0)
                         pt_pac = 20 if irr_pac_3y >= 10.0 else (12 if irr_pac_3y > 0.0 else 0)
 
                         # 5. STUDIO NUOVI MASSIMI (ATH) & FORZA RELATIVA 3M (Max 20 pt)
                         c_1y = c_s.tail(252)
-                        is_ath_1y = (c_1y >= c_1y.cummax()) & (c_1y > c_1y.shift(1).fillna(0))
-                        nuovi_max_1y = int(is_ath_1y.sum())
-
+                        nuovi_max_1y = int(((c_1y >= c_1y.cummax()) & (c_1y > c_1y.shift(1).fillna(0))).sum())
                         rs_3m = 0.0
-                        if not bm_close_5f.empty and tk != bench_5f:
-                            bm_al = bm_close_5f.reindex(c_s.index).ffill().bfill()
+                        if not bm_close_t09.empty and tk != bench_t09:
+                            bm_al = bm_close_t09.reindex(c_s.index).ffill().bfill()
                             if len(bm_al) >= 64 and float(bm_al.iloc[-64]) > 0:
-                                ret_tk_3m = (c_s.iloc[-1] / c_s.iloc[-64] - 1.0) * 100.0
-                                ret_bm_3m = (bm_al.iloc[-1] / bm_al.iloc[-64] - 1.0) * 100.0
-                                rs_3m = round(float(ret_tk_3m - ret_bm_3m), 2)
+                                rs_3m = round(float(((c_s.iloc[-1] / c_s.iloc[-64] - 1.0) - (bm_al.iloc[-1] / bm_al.iloc[-64] - 1.0)) * 100.0), 2)
 
-                        pt_ath = 0
-                        if nuovi_max_1y >= 15:
-                            pt_ath += 12
-                        elif nuovi_max_1y >= 5:
-                            pt_ath += 6
-                        if rs_3m > 0:
-                            pt_ath += 8
-
-                        # SCORE TOTALE & LIVELLI OPERATIVI ATR
+                        pt_ath = (12 if nuovi_max_1y >= 15 else (6 if nuovi_max_1y >= 5 else 0)) + (8 if rs_3m > 0 else 0)
                         score_tot = pt_vol + pt_sma + pt_micro + pt_pac + pt_ath
 
-                        if "Massimi" in s5_approccio and nuovi_max_1y < 5:
-                            score_tot = min(score_tot, 55)
-                        elif "Ritracciamenti" in s5_approccio and dist_sma200 > 0:
+                        if ("Massimi" in t09_approccio and nuovi_max_1y < 5) or ("Ritracciamenti" in t09_approccio and dist_sma200 > 0):
                             score_tot = min(score_tot, 55)
 
                         tr = pd.concat([h_s - l_s, (h_s - c_s.shift(1)).abs(), (l_s - c_s.shift(1)).abs()], axis=1).max(axis=1)
                         atr_14 = float(tr.rolling(14).mean().bfill().iloc[-1])
                         sl_p = max(0.0001, p_now - 1.5 * atr_14)
                         tp_p = p_now + 3.0 * atr_14
-                        pezzi = rischio_usd_5f / max(0.0001, p_now - sl_p)
+                        pezzi = rischio_usd_t09 / max(0.0001, p_now - sl_p)
+                        verdetto = "🟢 ENTRA A MERCATO" if score_tot >= 75 else ("🟡 ATTENDI CONFERMA" if score_tot >= 55 else "🔴 NON ENTRARE")
 
-                        if score_tot >= 75:
-                            verdetto = "🟢 ENTRA A MERCATO"
-                        elif score_tot >= 55:
-                            verdetto = "🟡 ATTENDI CONFERMA"
-                        else:
-                            verdetto = "🔴 NON ENTRARE"
-
-                        risultati_5f.append({
-                            "Ticker": tk,
-                            "Verdetto": verdetto,
-                            "Score (0-100)": score_tot,
-                            "Prezzo": round(p_now, dec),
-                            "Stop Loss": round(sl_p, dec),
-                            "Take Profit": round(tp_p, dec),
-                            "Taglia (Pz)": round(pezzi, 2),
+                        risultati_t09.append({
+                            "Ticker": tk, "Verdetto": verdetto, "Score (0-100)": score_tot,
+                            "Prezzo": round(p_now, dec), "Stop Loss": round(sl_p, dec),
+                            "Take Profit": round(tp_p, dec), "Taglia (Pz)": round(pezzi, 2),
                             "1. Vol 30g % / DD %": f"{vol_now:.1f}% / {dd_ath:.1f}%",
                             "2. Dist SMA200 %": round(dist_sma200, 1),
-                            "3. Microstruttura": lbl_micro,
-                            "4. IRR PAC 3Y %": round(irr_pac_3y, 1),
+                            "3. Microstruttura": lbl_micro, "4. IRR PAC 3Y %": round(irr_pac_3y, 1),
                             "5. Nuovi Max 1Y / RS 3M": f"{nuovi_max_1y} ATH | {rs_3m:+.1f}%"
                         })
                     except Exception:
                         continue
+            barra_t09.empty()
 
-            barra_5f.empty()
-
-        if risultati_5f:
-            df_5f_out = pd.DataFrame(risultati_5f).sort_values(by="Score (0-100)", ascending=False).reset_index(drop=True)
-            st.session_state["df_5fattori_cache"] = df_5f_out
-            st.session_state["s5_paniere_lbl"] = f"{s5_macro} — {s5_borsa}"
+        if risultati_t09:
+            st.session_state["df_tab09_cache"] = pd.DataFrame(risultati_t09).sort_values(by="Score (0-100)", ascending=False).reset_index(drop=True)
+            st.session_state["t09_paniere_lbl"] = f"{t09_macro} — {t09_borsa}"
         else:
             st.warning("⚠️ Nessun titolo elaborato con storico sufficiente.")
     # ==========================================================================
-    # TAB: SCANNER 5-FATTORI — PARTE 3A (FILTRI, TABELLA & EXPORT CSV)
+    # TAB 09: SCANNER 5-FATTORI — BLOCCO 6/8 (TABELLA, EXPORT & TELEGRAM)
     # ==========================================================================
-    if "df_5fattori_cache" in st.session_state and not st.session_state["df_5fattori_cache"].empty:
-        df_v5 = st.session_state["df_5fattori_cache"].copy()
+    if "df_tab09_cache" in st.session_state and not st.session_state["df_tab09_cache"].empty:
+        df_v09 = st.session_state["df_tab09_cache"].copy()
 
         f_v1, f_v2 = st.columns([1.4, 2.6])
         with f_v1:
-            solo_entra = st.checkbox(
-                "🟢 Mostra solo 'ENTRA A MERCATO' (Score ≥ 75)",
-                value=False,
-                key="s5_chk_solo_entra"
-            )
+            solo_entra_09 = st.checkbox("🟢 Mostra solo 'ENTRA A MERCATO' (Score ≥ 75)", value=False, key="t09_chk_solo_entra")
         with f_v2:
-            n_entra = int((df_v5["Score (0-100)"] >= 75).sum())
-            n_attendi = int(((df_v5["Score (0-100)"] >= 55) & (df_v5["Score (0-100)"] < 75)).sum())
-            n_scarta = len(df_v5) - n_entra - n_attendi
-            st.info(
-                f"📊 **{st.session_state.get('s5_paniere_lbl', '')}:** "
-                f"🟢 **{n_entra}** Entra | 🟡 **{n_attendi}** Attendi | 🔴 **{n_scarta}** Non Entrare"
-            )
+            n_entra_09 = int((df_v09["Score (0-100)"] >= 75).sum())
+            n_attendi_09 = int(((df_v09["Score (0-100)"] >= 55) & (df_v09["Score (0-100)"] < 75)).sum())
+            st.info(f"📊 **{st.session_state.get('t09_paniere_lbl', '')}:** 🟢 **{n_entra_09}** Entra | 🟡 **{n_attendi_09}** Attendi | 🔴 **{len(df_v09) - n_entra_09 - n_attendi_09}** Non Entrare")
 
-        if solo_entra:
-            df_v5 = df_v5[df_v5["Score (0-100)"] >= 75].reset_index(drop=True)
+        if solo_entra_09:
+            df_v09 = df_v09[df_v09["Score (0-100)"] >= 75].reset_index(drop=True)
 
-        st.caption("💡 Clicca su una riga della tabella per selezionare il titolo e aprirlo su **TradingView Pro** o inviarlo su **Telegram**.")
-        ev_5f = st.dataframe(
-            df_v5,
-            use_container_width=True,
-            hide_index=True,
-            on_select="rerun",
-            selection_mode="single-row",
-            key="tab_5fattori_interattiva"
-        )
+        st.caption("💡 Clicca su **qualsiasi riga della tabella** (buona o scartata) per aprire qui sotto lo **Studio Completo dei 5 Pilastri**.")
+        ev_09 = st.dataframe(df_v09, use_container_width=True, hide_index=True, on_select="rerun", selection_mode="single-row", key="tab09_tabella_interattiva")
+        sel_09 = ev_09.get("selection", {}).get("rows", []) if isinstance(ev_09, dict) else getattr(ev_09.selection, "rows", [])
 
-        csv_5f = df_v5.to_csv(index=False).encode("utf-8")
-        st.download_button(
-            label="📥 Esporta Classifica Scanner 5-Fattori (CSV)",
-            data=csv_5f,
-            file_name=f"scanner_5_fattori_{st.session_state.get('s5_paniere_lbl', 'mercato').replace(' ', '_')}.csv",
-            mime="text/csv",
-            use_container_width=True
-        )
-        # ======================================================================
-        # TAB: SCANNER 5-FATTORI — PARTE 3B (PONTE TRADINGVIEW & TELEGRAM)
-        # ======================================================================
-        act_5c1, act_5c2 = st.columns(2)
-
-        with act_5c1:
-            sel_5f = (
-                ev_5f.get("selection", {}).get("rows", [])
-                if isinstance(ev_5f, dict)
-                else getattr(ev_5f.selection, "rows", [])
-            )
-            if len(sel_5f) > 0 and sel_5f[0] < len(df_v5):
-                tk_jump_5f = str(df_v5.iloc[sel_5f[0]]["Ticker"])
-
-                def _apri_5f_tv(sim_5=tk_jump_5f):
-                    st.session_state["tv_test_tk"] = sim_5
+        act_09_1, act_09_2, act_09_3 = st.columns(3)
+        with act_09_1:
+            st.download_button("📥 Esporta Classifica Tab 09 (CSV)", data=df_v09.to_csv(index=False).encode("utf-8"), file_name=f"tab09_scanner_5_fattori.csv", mime="text/csv", use_container_width=True)
+        with act_09_2:
+            if len(sel_09) > 0 and sel_09[0] < len(df_v09):
+                tk_jump_09 = str(df_v09.iloc[sel_09[0]]["Ticker"])
+                def _apri_t09_tv(sim_09=tk_jump_09):
+                    st.session_state["tv_test_tk"] = sim_09
                     st.session_state["menu_navigazione_moduli"] = "🧪 TradingView Pro"
                     st.session_state["jump_to_modulo"] = "🧪 TradingView Pro"
-
-                st.button(
-                    f"🧪 Apri Subito {tk_jump_5f} su TradingView Pro",
-                    type="primary",
-                    use_container_width=True,
-                    on_click=_apri_5f_tv
-                )
+                st.button(f"🧪 Apri {tk_jump_09} su TradingView Pro", type="primary", use_container_width=True, on_click=_apri_t09_tv)
             else:
-                st.button(
-                    "🧪 Seleziona una riga per aprire su TradingView Pro",
-                    disabled=True,
-                    use_container_width=True
-                )
+                st.button("🧪 Clicca una riga per TradingView Pro", disabled=True, use_container_width=True)
+        with act_09_3:
+            df_top_entra_09 = st.session_state["df_tab09_cache"][st.session_state["df_tab09_cache"]["Score (0-100)"] >= 75].head(10)
+            if st.button("📲 Invia Segnali 'ENTRA' su Telegram", use_container_width=True, key="t09_btn_tg"):
+                if not df_top_entra_09.empty:
+                    righe_tg_09 = [f"🧭 <b>TAB 09 — SCANNER 5-FATTORI ({st.session_state.get('t09_paniere_lbl', '')})</b>\n"]
+                    for _, r_09 in df_top_entra_09.iterrows():
+                        righe_tg_09.append(f"🟢 <b>#{str(r_09['Ticker']).replace('.MI','').replace('-USD','')}</b> ({int(r_09['Score (0-100)'])}/100) | Entry: <code>{r_09['Prezzo']}</code> | SL: <code>{r_09['Stop Loss']}</code> | TP: <code>{r_09['Take Profit']}</code>")
+                    if invia_messaggio_telegram_sbloccato(T_ID, "\n".join(righe_tg_09)):
+                        st.success(f"✅ Inviati {len(df_top_entra_09)} segnali su Telegram!")
+        # ======================================================================
+        # TAB 09: SCANNER 5-FATTORI — BLOCCO 7/8 (DIAGNOSI & RADAR TITOLO)
+        # ======================================================================
+        if not df_v09.empty:
+            idx_focus_09 = sel_09[0] if (len(sel_09) > 0 and sel_09[0] < len(df_v09)) else 0
+            riga_09 = df_v09.iloc[idx_focus_09]
+            tk_det = str(riga_09["Ticker"])
+            dec_det = 4 if ("-USD" in tk_det or "=X" in tk_det) else 2
+            bench_det = "BTC-USD" if "-USD" in tk_det else ("FTSEMIB.MI" if ".MI" in tk_det else "SPY")
 
-        with act_5c2:
-            df_top_entra = st.session_state["df_5fattori_cache"]
-            df_top_entra = df_top_entra[df_top_entra["Score (0-100)"] >= 75].head(10)
+            st.markdown("---")
+            st.markdown(f"### 🔍 Studio Completo dei 5 Pilastri: **{tk_det}** ({riga_09['Verdetto']} — Score: **{riga_09['Score (0-100)']}/100**)")
 
-            if st.button("📲 Invia Segnali 'ENTRA A MERCATO' su Telegram", use_container_width=True, key="s5_btn_tg"):
-                if df_top_entra.empty:
-                    st.warning("⚠️ Nessun titolo con verdetto 'ENTRA A MERCATO' (Score ≥ 75) da inviare.")
-                else:
-                    pan_tg = st.session_state.get("s5_paniere_lbl", "Mercato")
-                    righe_tg_5f = [
-                        f"🧭 <b>SCANNER 5-FATTORI ({pan_tg})</b>",
-                        f"🟢 <i>Top {len(df_top_entra)} titoli con verdetto ENTRA A MERCATO:</i>\n"
-                    ]
-                    for _, r_5 in df_top_entra.iterrows():
-                        tk_clean = str(r_5["Ticker"]).replace(".MI", "").replace("-USD", "")
-                        righe_tg_5f.append(
-                            f"🟢 <b>#{tk_clean}</b> — Score: <b>{int(r_5['Score (0-100)'])}/100</b>\n"
-                            f"   ▪️ Entry: <code>{r_5['Prezzo']}</code> | SL: <code>{r_5['Stop Loss']}</code> | TP: <code>{r_5['Take Profit']}</code>\n"
-                            f"   ▪️ Taglia: <b>{r_5['Taglia (Pz)']} Pz</b> | {r_5['5. Nuovi Max 1Y / RS 3M']}\n"
-                        )
+            with st.spinner(f"Elaborazione dei 5 studi completi per {tk_det} (Benchmark: {bench_det})..."):
+                df_det_09 = yf.download(tickers=tk_det, period="5y", interval="1d", auto_adjust=True, multi_level_index=False, progress=False)
+                df_bm_det = yf.download(tickers=bench_det, period="3y", interval="1d", auto_adjust=True, multi_level_index=False, progress=False)
 
-                    if invia_messaggio_telegram_sbloccato(T_ID, "\n".join(righe_tg_5f)):
-                        st.success(f"✅ Inviati {len(df_top_entra)} segnali su Telegram!")
+            if df_det_09 is not None and len(df_det_09) >= 210:
+                df_det_09.columns = [str(c).strip() for c in df_det_09.columns]
+                c_d = df_det_09["Close"].astype(float).dropna()
+                h_d = df_det_09["High"].astype(float).reindex(c_d.index).ffill()
+                c_plot_d = c_d.tail(504)
+
+                log_r_d = np.log(c_d / c_d.shift(1)).dropna()
+                vol30_d = (log_r_d.rolling(30).std() * np.sqrt(252) * 100.0).reindex(c_plot_d.index)
+                dd_series_d = (((c_d - h_d.cummax()) / h_d.cummax()) * 100.0).reindex(c_plot_d.index)
+                sma200_d = c_d.rolling(200).mean()
+                dist_sma_d = (((c_d - sma200_d) / sma200_d) * 100.0).reindex(c_plot_d.index)
+
+                lp_arr = np.log(c_d.tail(630).values)
+                s_hurst_d = pd.Series([_hurst_veloce_t09(lp_arr[k_h : k_h + 126]) if len(lp_arr[k_h : k_h + 126]) >= 60 else 0.50 for k_h in range(len(c_plot_d))], index=c_plot_d.index)
+
+                c_m_36 = c_d.resample("ME").last().dropna().tail(36)
+                valore_pac_s = pd.Series(np.cumsum(500.0 / c_m_36.values) * c_m_36.values, index=c_m_36.index)
+                versato_pac_s = pd.Series(np.arange(1, len(c_m_36) + 1) * 500.0, index=c_m_36.index)
+
+                is_ath_d = ((c_d >= c_d.cummax()) & (c_d > c_d.shift(1).fillna(0))).reindex(c_plot_d.index).fillna(False)
+                rs_line_d = pd.Series(100.0, index=c_plot_d.index)
+                if df_bm_det is not None and not df_bm_det.empty and tk_det != bench_det:
+                    df_bm_det.columns = [str(c).strip() for c in df_bm_det.columns]
+                    bm_al_d = df_bm_det["Close"].astype(float).reindex(c_plot_d.index).ffill().bfill()
+                    if len(bm_al_d) > 0 and float(bm_al_d.iloc[0]) > 0:
+                        rs_raw = c_plot_d / bm_al_d.replace(0, np.nan)
+                        rs_line_d = (rs_raw / float(rs_raw.iloc[0])) * 100.0
+
+                col_spieg, col_radar = st.columns([1.45, 1.0])
+                with col_spieg:
+                    st.markdown("##### 📋 Diagnosi dei 5 Studi sul Titolo Selezionato:")
+                    st.markdown(f"""
+                    * **1️⃣ Volatilità & Stress (`{riga_09['1. Vol 30g % / DD %']}`):** Stress attuale e drawdown dai massimi.
+                    * **2️⃣ Distanza dalla SMA 200 (`{riga_09['2. Dist SMA200 %']:+.1f}%`):** Prezzo `{riga_09['Prezzo']}` vs SMA 200 `{float(sma200_d.iloc[-1]):.{dec_det}f}`.
+                    * **3️⃣ Microstruttura (`{riga_09['3. Microstruttura']}`):** Hurst `> 0.55` trend stabile, `< 0.45` mean-reversion.
+                    * **4️⃣ Sostenibilità PAC 36M (`IRR: {riga_09['4. IRR PAC 3Y %']:+.1f}%`):** Accumulo `{float(valore_pac_s.iloc[-1]):,.0f}$` su `{float(versato_pac_s.iloc[-1]):,.0f}$` versati.
+                    * **5️⃣ Nuovi Massimi & Forza Relativa (`{riga_09['5. Nuovi Max 1Y / RS 3M']}`):** ATH ultimo anno e forza vs `{bench_det}`.
+                    """)
+                    if "ENTRA" in str(riga_09["Verdetto"]):
+                        st.success(f"✅ **PERCHÉ ENTRARE:** Entry: **{riga_09['Prezzo']}** | 🛑 SL: **{riga_09['Stop Loss']}** | 🏁 TP: **{riga_09['Take Profit']}** | Taglia: **{riga_09['Taglia (Pz)']} Pz**")
+                    elif "ATTENDI" in str(riga_09["Verdetto"]):
+                        st.warning(f"⏳ **PERCHÉ ATTENDERE:** Titolo interessante ma con un pilastro debole. Livelli: Entry **{riga_09['Prezzo']}** | SL **{riga_09['Stop Loss']}** | TP **{riga_09['Take Profit']}**")
                     else:
-                        st.error("❌ Invio fallito: verifica che TELEGRAM_TOKEN sia configurato.")
+                        st.error(f"🛑 **PERCHÉ NON ENTRARE:** Score insufficiente ({riga_09['Score (0-100)']}/100) per volatilità, debolezza SMA 200 o microstruttura nervosa.")
+                # ==============================================================
+                # TAB 09: SCANNER 5-FATTORI — BLOCCO 8/8 (RADAR & 6 GRAFICI)
+                # ==============================================================
+                with col_radar:
+                    sc_1 = (10 if float(dd_series_d.iloc[-1]) >= -50 else 0) + (10 if (vol30_d.diff(7).iloc[-1] < 0 or float(vol30_d.iloc[-1]) < 45) else 0)
+                    dist_v = float(riga_09["2. Dist SMA200 %"])
+                    sc_2 = 20 if ((0 <= dist_v <= 30) or (-25 <= dist_v <= -5)) else (10 if dist_v > -35 else 0)
+                    sc_3 = 20 if float(s_hurst_d.iloc[-1]) > 0.55 else (16 if float(s_hurst_d.iloc[-1]) < 0.45 else 6)
+                    sc_4 = 20 if float(riga_09["4. IRR PAC 3Y %"]) >= 10 else (12 if float(riga_09["4. IRR PAC 3Y %"]) > 0 else 0)
+                    sc_5 = max(0, min(20, int(riga_09["Score (0-100)"]) - (sc_1 + sc_2 + sc_3 + sc_4)))
+                    cats_5 = ["1. Volatilità", "2. SMA 200", "3. Hurst", "4. PAC 36M", "5. ATH & RS"]
+                    vals_5 = [sc_1 * 5, sc_2 * 5, sc_3 * 5, sc_4 * 5, sc_5 * 5]
+
+                    fig_rad_09 = grp.Figure(data=grp.Scatterpolar(r=vals_5 + [vals_5[0]], theta=cats_5 + [cats_5[0]], fill="toself", fillcolor="rgba(56, 189, 248, 0.25)", line=dict(color="#38bdf8", width=2.2)))
+                    fig_rad_09.update_layout(template="plotly_dark", height=300, polar=dict(radialaxis=dict(visible=True, range=[0, 100])), margin=dict(l=35, r=35, t=25, b=25), showlegend=False)
+                    st.plotly_chart(fig_rad_09, use_container_width=True, key=f"radar_t09_{tk_det}")
+
+                fig_09d = make_subplots(
+                    rows=4, cols=1, shared_xaxes=True, vertical_spacing=0.05, row_heights=[0.40, 0.20, 0.20, 0.20],
+                    subplot_titles=(f"Studio 2 & 5: Prezzo {tk_det}, SMA 200, ATH (Verde) & SL/TP", "Studio 2: Distanza % dalla SMA 200", "Studio 1: Volatilità 30g (%) & Drawdown (%)", "Studio 3: Microstruttura — Hurst Rolling (126g)")
+                )
+                fig_09d.add_trace(grp.Scatter(x=c_plot_d.index, y=c_plot_d, mode="lines", line=dict(color="#38bdf8", width=2.0)), row=1, col=1)
+                fig_09d.add_trace(grp.Scatter(x=c_plot_d.index, y=sma200_d.reindex(c_plot_d.index), mode="lines", line=dict(color="#f59e0b", width=1.6)), row=1, col=1)
+                if not c_plot_d[is_ath_d].empty:
+                    fig_09d.add_trace(grp.Scatter(x=c_plot_d[is_ath_d].index, y=c_plot_d[is_ath_d], mode="markers", marker=dict(color="#22c55e", size=7)), row=1, col=1)
+                fig_09d.add_hline(y=float(riga_09["Take Profit"]), line_dash="dash", line_color="#22c55e", annotation_text=f"TP: {riga_09['Take Profit']}", row=1, col=1)
+                fig_09d.add_hline(y=float(riga_09["Stop Loss"]), line_dash="dash", line_color="#ef4444", annotation_text=f"SL: {riga_09['Stop Loss']}", row=1, col=1)
+
+                fig_09d.add_trace(grp.Scatter(x=dist_sma_d.index, y=dist_sma_d, mode="lines", line=dict(color="#a855f7", width=1.6), fill="tozeroy", fillcolor="rgba(168,85,247,0.12)"), row=2, col=1)
+                fig_09d.add_hline(y=0, line_dash="dot", line_color="rgba(255,255,255,0.35)", row=2, col=1)
+                fig_09d.add_trace(grp.Scatter(x=vol30_d.index, y=vol30_d, mode="lines", line=dict(color="#f43f5e", width=1.6)), row=3, col=1)
+                fig_09d.add_trace(grp.Scatter(x=dd_series_d.index, y=dd_series_d, mode="lines", line=dict(color="#94a3b8", width=1.2, dash="dot")), row=3, col=1)
+                fig_09d.add_trace(grp.Scatter(x=s_hurst_d.index, y=s_hurst_d, mode="lines", line=dict(color="#10b981", width=1.8)), row=4, col=1)
+                fig_09d.add_hline(y=0.55, line_dash="dash", line_color="#22c55e", row=4, col=1)
+                fig_09d.add_hline(y=0.45, line_dash="dash", line_color="#f59e0b", row=4, col=1)
+
+                fig_09d.update_layout(template="plotly_dark", height=760, margin=dict(l=20, r=20, t=30, b=20), dragmode="pan", hovermode="x unified", showlegend=False)
+                st.plotly_chart(fig_09d, use_container_width=True, key=f"chart_detail_t09_{tk_det}", config={"scrollZoom": True})
+
+                g_bot1, g_bot2 = st.columns(2)
+                with g_bot1:
+                    fig_pac_09 = grp.Figure()
+                    fig_pac_09.add_trace(grp.Scatter(x=valore_pac_s.index, y=valore_pac_s, mode="lines", name="Valore PAC ($)", line=dict(color="#22c55e", width=2.4), fill="tozeroy", fillcolor="rgba(34,197,94,0.12)"))
+                    fig_pac_09.add_trace(grp.Scatter(x=versato_pac_s.index, y=versato_pac_s, mode="lines", name="Versato ($)", line=dict(color="#94a3b8", width=1.8, dash="dash")))
+                    fig_pac_09.update_layout(template="plotly_dark", height=320, title=f"Studio 4: PAC 36 Mesi (IRR: {riga_09['4. IRR PAC 3Y %']:+.1f}%)", margin=dict(l=15, r=15, t=35, b=15), legend=dict(orientation="h", y=1.02, x=1, xanchor="right"))
+                    st.plotly_chart(fig_pac_09, use_container_width=True, key=f"pac_t09_{tk_det}")
+                with g_bot2:
+                    fig_rs_09 = grp.Figure()
+                    fig_rs_09.add_trace(grp.Scatter(x=rs_line_d.index, y=rs_line_d, mode="lines", line=dict(color="#38bdf8", width=2.2)))
+                    fig_rs_09.add_hline(y=100.0, line_dash="dot", line_color="rgba(255,255,255,0.35)")
+                    fig_rs_09.update_layout(template="plotly_dark", height=320, title=f"Studio 5: Forza Relativa vs {bench_det} (Base 100)", margin=dict(l=15, r=15, t=35, b=15), showlegend=False)
+                    st.plotly_chart(fig_rs_09, use_container_width=True, key=f"rs_t09_{tk_det}")
