@@ -3123,24 +3123,23 @@ if scelta_modulo == "🧪 TradingView Pro":
     d_end = df_tv.index.max()
     d_future = d_end + (step_tempo * 30)
 
-    # Griglia ad alta risoluzione su tutto il piano (inclusa l'area futura a destra)
-    p_min_g, p_max_g = float(low_s.min()) * 0.85, float(high_s.max()) * 1.15
-    livelli_y_liberi = np.linspace(p_min_g, p_max_g, 90)
+    # Griglia SVG standard (Scatter, NON Scattergl!) per compatibilità totale con Streamlit on_select
+    p_min_g, p_max_g = float(low_s.min()) * 0.88, float(high_s.max()) * 1.12
+    livelli_y_liberi = np.linspace(p_min_g, p_max_g, 55)
     tutti_ts = list(df_tv.index) + [d_end + step_tempo * k for k in range(1, 31)]
-    date_griglia = tutti_ts[::max(1, len(tutti_ts) // 90)]
+    date_griglia = tutti_ts[::max(1, len(tutti_ts) // 55)]
 
     grid_x, grid_y = np.meshgrid(date_griglia, livelli_y_liberi)
     xm = grid_x.ravel()
     ym = grid_y.ravel()
 
-    fig_tv.add_trace(grp.Scattergl(
+    fig_tv.add_trace(grp.Scatter(
         x=xm, y=ym, mode="markers",
-        marker=dict(size=18, opacity=0.005, color="#38bdf8"),
+        marker=dict(size=16, opacity=0.015, color="#38bdf8"),
         showlegend=False,
-        name="Griglia Clic",
+        name="TargetClick",
         hovertemplate="Data: %{x|%Y-%m-%d %H:%M}<br>Prezzo: <b>%{y:.2f} $</b><extra></extra>"
     ), row=1, col=1)
-
 
     colori_ema = {"EMA20": "#38bdf8", "EMA50": "#f59e0b", "EMA100": "#a855f7", "EMA200": "#ef4444"}
     for col_e, col_hex in colori_ema.items():
@@ -3338,9 +3337,9 @@ if scelta_modulo == "🧪 TradingView Pro":
         margin=dict(l=20, r=20, t=15, b=15),
         xaxis_rangeslider_visible=False,
         clickmode="event+select",
-        dragmode="zoom",  # 'zoom' evita che il clic singolo venga mangiato dal 'pan'
+        dragmode="select",  # OBBLIGATORIO per far funzionare on_select="rerun" al clic singolo in Streamlit
         hovermode="closest",
-        hoverdistance=35, # Aggancia sempre il punto più vicino anche cliccando nel vuoto
+        hoverdistance=30,
         legend=dict(orientation="h", yanchor="bottom", y=1.01, xanchor="right", x=1)
     )
     fig_tv.update_yaxes(type="log" if tv_log_scale else "linear", fixedrange=False, row=1, col=1)
@@ -3352,7 +3351,7 @@ if scelta_modulo == "🧪 TradingView Pro":
         config={"scrollZoom": True, "displayModeBar": True},
         key=f"tv_lab_chart_{tv_ticker}_{tv_tf}_{len(st.session_state['tv_shapes_list'])}_{st.session_state['tv_pt_a'] is not None}",
         on_select="rerun",
-        selection_mode=["points"]
+        selection_mode="points"
     )
 
     if ev_tv is not None:
