@@ -50,5 +50,18 @@
         "Regola": "Rottura Livello Orizzontale (330.74$)",
         "Soglia_Corpo_Pct": 80.0,
         "Stato": "ATTIVO"
+    },
+    "PFE_1d_horizontal_4": {
+        "Ticker": "PFE",
+        "Timeframe_Label": "Giornaliero (1D)",
+        "Timeframe": "1d",
+        "Tipo_Geometria": "horizontal",
+        "x0": "2026-11-18",
+        "x1": "2026-12-03 00:00:00",
+        "y0": 28.526727936484598,
+        "y1": 28.526727936484598,
+        "Regola": "Rottura Livello Orizzontale (28.53$)",
+        "Soglia_Corpo_Pct": 80.0,
+        "Stato": "ATTIVO"
     }
 }
