@@ -1437,7 +1437,7 @@ def carica_calendario_macro_3stelle():
     return df_cal.sort_values(by=["Data_Ord", "Ora (IT)"], ascending=True).reset_index(drop=True)
 
 # ==============================================================================
-# GESTIONE NAVIGAZIONE MODULI (CON CRONOLOGIA & TASTO INDIETRO INTELLIGENTE)
+# GESTIONE NAVIGAZIONE MODULI (HOME A SCHERMO INTERO + BARRA RITORNO HOME)
 # ==============================================================================
 opzioni_menu = [
     "🏠 Home Page",
@@ -1447,33 +1447,17 @@ opzioni_menu = [
     "🎯 Radar POC & Audit AI",
     "🚀 Breakout Swing & Higher Low",
     "📈 Analisi GARCH Volatilità",
-    "🚦 Verdetto Quantitativo (Compra/Scarta)",
-    "📊 Dashboard Drawdown & Recovery",
 ]
 
 if "modulo_attivo" not in st.session_state:
     st.session_state["modulo_attivo"] = "🏠 Home Page"
-if "cronologia_moduli" not in st.session_state:
-    st.session_state["cronologia_moduli"] = []
 
-# Intercetta qualsiasi salto di pagina (pulsanti, card o clic sulle righe delle tabelle)
-destinazione_nuova = None
 if "jump_to_modulo" in st.session_state and st.session_state["jump_to_modulo"]:
-    destinazione_nuova = st.session_state.pop("jump_to_modulo")
-elif "menu_navigazione_moduli" in st.session_state and st.session_state["menu_navigazione_moduli"] != st.session_state["modulo_attivo"]:
-    destinazione_nuova = st.session_state["menu_navigazione_moduli"]
-
-if destinazione_nuova and destinazione_nuova != st.session_state["modulo_attivo"]:
-    if not st.session_state.pop("nav_is_back", False):
-        st.session_state["cronologia_moduli"].append(st.session_state["modulo_attivo"])
-        # Mantiene gli ultimi 15 passaggi
-        st.session_state["cronologia_moduli"] = st.session_state["cronologia_moduli"][-15:]
-    st.session_state["modulo_attivo"] = destinazione_nuova
-    st.session_state["menu_navigazione_moduli"] = destinazione_nuova
+    st.session_state["modulo_attivo"] = st.session_state.pop("jump_to_modulo")
 
 scelta_modulo = st.session_state["modulo_attivo"]
 
-# Nasconde sempre la sidebar
+# Nasconde sempre la sidebar quando sei in Home Page (o usa navigazione pulita senza sidebar)
 st.markdown("""
 <style>
     section[data-testid="stSidebar"] { display: none !important; }
@@ -1481,11 +1465,10 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
+# Configurazione del Titolo dinamico della pagina principale
 logo_b64 = _get_base64_bg("logo_fmjp.png")
 
 if scelta_modulo == "🏠 Home Page":
-    # Quando torni alla Home Page azzera lo storico indietro
-    st.session_state["cronologia_moduli"] = []
     hdr_c1, hdr_c2, hdr_c3 = st.columns([0.85, 3.3, 0.85])
     with hdr_c1:
         if logo_b64:
@@ -1506,48 +1489,21 @@ if scelta_modulo == "🏠 Home Page":
             st.session_state["autenticato"] = False
             st.rerun()
 else:
-    # Barra superiore in ogni modulo con Tasto Indietro allo studio precedente + Home Page
-    nav_c1, nav_c2, nav_c3 = st.columns([1.45, 2.9, 0.75])
+    # Barra superiore in ogni modulo con pulsante rapido per tornare alla Home Page
+    nav_c1, nav_c2, nav_c3 = st.columns([1.15, 3.2, 0.75])
     with nav_c1:
+        def _torna_home():
+            st.session_state["modulo_attivo"] = "🏠 Home Page"
+            st.session_state["jump_to_modulo"] = "🏠 Home Page"
+
         if logo_b64:
             st.markdown(
-                f"<div style='display:flex; align-items:center; gap:10px; margin-bottom:6px;'>"
-                f"<img src='data:image/png;base64,{logo_b64}' style='width: 40px; border-radius: 8px;'>"
+                f"<div style='display:flex; align-items:center; gap:10px; margin-bottom:4px;'>"
+                f"<img src='data:image/png;base64,{logo_b64}' style='width: 44px; border-radius: 8px;'>"
                 f"<span style='color:#38bdf8; font-weight:700; font-size:13px;'>QUANTANALISYS</span></div>",
                 unsafe_allow_html=True
             )
-
-        crono = st.session_state.get("cronologia_moduli", [])
-        if len(crono) > 0:
-            prev_mod = crono[-1]
-            b_nav1, b_nav2 = st.columns([1.4, 1.0])
-            with b_nav1:
-                def _torna_indietro():
-                    if st.session_state["cronologia_moduli"]:
-                        dest_back = st.session_state["cronologia_moduli"].pop()
-                        st.session_state["nav_is_back"] = True
-                        st.session_state["modulo_attivo"] = dest_back
-                        st.session_state["menu_navigazione_moduli"] = dest_back
-                        st.session_state["jump_to_modulo"] = dest_back
-
-                nome_breve_prev = prev_mod.split(" ", 1)[1] if " " in prev_mod else prev_mod
-                st.button(f"⬅️ Torna a {nome_breve_prev}", type="primary", use_container_width=True, key=f"btn_back_prev_{scelta_modulo}", on_click=_torna_indietro)
-            with b_nav2:
-                def _torna_home():
-                    st.session_state["cronologia_moduli"] = []
-                    st.session_state["modulo_attivo"] = "🏠 Home Page"
-                    st.session_state["menu_navigazione_moduli"] = "🏠 Home Page"
-                    st.session_state["jump_to_modulo"] = "🏠 Home Page"
-
-                st.button("🏠 Home", use_container_width=True, key=f"btn_back_home_{scelta_modulo}", on_click=_torna_home)
-        else:
-            def _torna_home_solo():
-                st.session_state["modulo_attivo"] = "🏠 Home Page"
-                st.session_state["menu_navigazione_moduli"] = "🏠 Home Page"
-                st.session_state["jump_to_modulo"] = "🏠 Home Page"
-
-            st.button("🏠 Torna alla Home Page", use_container_width=True, key=f"btn_back_home_{scelta_modulo}", on_click=_torna_home_solo)
-
+        st.button("🏠 Torna alla Home Page", use_container_width=True, key=f"btn_back_home_{scelta_modulo}", on_click=_torna_home)
     with nav_c2:
         st.title(f"{scelta_modulo}")
     with nav_c3:
@@ -1605,16 +1561,6 @@ descrizioni_moduli = {
         "multi-frazione sui breakout confermati da candele impulsive e dal filtro **Z-Score (50)**, gestendo l'uscita parziale a **1:4 o su GEO-POC**, "
         "lo spostamento automatico dello Stop Loss a **Break-Even** e la corsa della seconda frazione fino all'**All-Time High (ATH)**."
     ),
-        "🚦 Verdetto Quantitativo (Compra/Scarta)": (
-        "**Motore Decisionale Unificato:** Fonde in un unico clic **7 studi quantitativi** (Shuffle Drift, Ergodicità, "
-        "Esponente di Hurst, Triple-POC & EMA 200, Cluster di Poisson, Monte Carlo VaR 95% e Filtro Earnings/Macro) "
-        "per stabilire con uno **Score 0–100** se comprare il titolo ora, attendere conferma o scartarlo."
-    ),
-        "📊 Dashboard Drawdown & Recovery": (
-        "**Laboratorio Comparativo Multi-Mercato:** Confronta i listini **USA (S&P 500, NASDAQ 100, NASDAQ Completo, NYSE)**, "
-        "**Italia**, **Europa** e **Crypto** su rendimento, rischio e resilienza ai ribassi. Calcola il **Recovery Rate %** "
-        "per ogni fascia di drawdown (`-10%` → `-80%`), i tempi mediani di recupero e la mappa di efficienza dei singoli titoli."
-    ),
 
 }
 
@@ -1640,23 +1586,6 @@ if scelta_modulo == "🏠 Home Page":
             carica_dati_home_live.clear()
             carica_calendario_macro_3stelle.clear()
             st.rerun()
-            
-    if not os.path.exists("alerts_geometrici_v2.json"):
-        gh_tk_h = os.getenv("GITHUB_TOKEN")
-        gh_rp_h = os.getenv("GITHUB_REPO")
-        if gh_tk_h and gh_rp_h:
-            try:
-                r_gh_h = requests.get(
-                    f"https://github.com{gh_rp_h.strip('/')}/contents/alerts_geometrici_v2.json",
-                    headers={"Authorization": f"token {gh_tk_h}", "Accept": "application/vnd.github.v3+json"},
-                    timeout=8
-                )
-                if r_gh_h.status_code == 200:
-                    raw_b64_h = r_gh_h.json().get("content", "")
-                    with open("alerts_geometrici_v2.json", "w") as f_init_h:
-                        f_init_h.write(base64.b64decode(raw_b64_h).decode("utf-8"))
-            except Exception:
-                pass
 
     db_alert_home = {}
     if os.path.exists("alerts_geometrici_v2.json"):
@@ -1906,17 +1835,6 @@ if scelta_modulo == "🏠 Home Page":
             "desc": "Modellazione econometrica GJR-GARCH / EGARCH per individuare Squeeze e picchi di panico prima del trend.",
             "key_btn": "go_garch_home"
         },
-        {
-            "titolo": "🚦 Verdetto Quantitativo (Compra/Scarta)",
-            "desc": "Unisce 7 studi statistici e volumetrici in un solo clic e ti dice se comprare il titolo, a che prezzo e con quale size.",
-            "key_btn": "go_verdetto_home"
-        },
-        {
-            "titolo": "📊 Dashboard Drawdown & Recovery",
-            "desc": "Confronta mercati USA, Italia ed Europa su rischio, CAGR e % di recupero per fasce di drawdown (-10% / -80%).",
-            "key_btn": "go_dd_rec_home"
-        },
-
     ]
 
     for riga_start in range(0, len(moduli_cards), 3):
@@ -1932,10 +1850,8 @@ if scelta_modulo == "🏠 Home Page":
                 """, unsafe_allow_html=True)
 
                 def _jump_mod(dest_mod=md["titolo"]):
-                    st.session_state["modulo_attivo"] = dest_mod
                     st.session_state["menu_navigazione_moduli"] = dest_mod
                     st.session_state["jump_to_modulo"] = dest_mod
-
 
                 st.button(f"Apri {md['titolo'].split(' ', 1)[1]}", use_container_width=True, key=md["key_btn"], on_click=_jump_mod)
         st.markdown("<div style='height: 8px;'></div>", unsafe_allow_html=True)
@@ -3123,22 +3039,21 @@ if scelta_modulo == "🧪 TradingView Pro":
     d_end = df_tv.index.max()
     d_future = d_end + (step_tempo * 30)
 
-    # Griglia SVG standard (Scatter) sopra le candele: intercetta al 100% i clic in Streamlit
-    p_min_g, p_max_g = float(low_s.min()) * 0.88, float(high_s.max()) * 1.12
-    livelli_y_liberi = np.linspace(p_min_g, p_max_g, 55)
-    tutti_ts = list(df_tv.index) + [d_end + step_tempo * k for k in range(1, 31)]
-    date_griglia = tutti_ts[::max(1, len(tutti_ts) // 55)]
+    p_min_g, p_max_g = float(low_s.min()) * 0.90, float(high_s.max()) * 1.10
+    livelli_y_liberi = np.linspace(p_min_g, p_max_g, 45)
+    date_griglia = list(df_tv.index[::max(1, len(df_tv) // 60)]) + [d_end + step_tempo * k for k in range(1, 29, 1)]
 
-    grid_x, grid_y = np.meshgrid(date_griglia, livelli_y_liberi)
-    xm = grid_x.ravel()
-    ym = grid_y.ravel()
+    xm, ym = [], []
+    for dt_g in date_griglia:
+        for y_g in livelli_y_liberi:
+            xm.append(dt_g)
+            ym.append(float(y_g))
 
     fig_tv.add_trace(grp.Scatter(
         x=xm, y=ym, mode="markers",
-        marker=dict(size=16, opacity=0.015, color="#38bdf8"),
+        marker=dict(size=16, opacity=0.01, color="#38bdf8"),
         showlegend=False,
-        name="TargetClick",
-        hovertemplate="Data: %{x|%Y-%m-%d %H:%M}<br>Prezzo: <b>%{y:.2f} $</b><extra></extra>"
+        hovertemplate="Data: %{x|%Y-%m-%d}<br>Prezzo: <b>%{y:.2f} $</b><extra></extra>"
     ), row=1, col=1)
 
     colori_ema = {"EMA20": "#38bdf8", "EMA50": "#f59e0b", "EMA100": "#a855f7", "EMA200": "#ef4444"}
@@ -3233,7 +3148,6 @@ if scelta_modulo == "🧪 TradingView Pro":
                         fig_tv.add_trace(grp.Scatter(x=[cfg_gv["x0"], d_future], y=[float(cfg_gv["y0"]), y_f_v], mode="lines", line=dict(color="#22c55e", width=2.2), showlegend=False), row=1, col=1)
                 except Exception:
                     pass
-
     # ==========================================================================
     # TAB 19: PARTE 3C - DISEGNO NUOVE FORME IN BOZZA & SCATOLA R:R CON SIZE
     # ==========================================================================
@@ -3323,40 +3237,18 @@ if scelta_modulo == "🧪 TradingView Pro":
             fig_tv.add_hline(y=100.0, line_dash="dot", line_color="rgba(255,255,255,0.25)", row=curr_row, col=1)
             fig_tv.update_yaxes(title_text=f"RS ({tv_bench_rs})", row=curr_row, col=1)
 
-    tv_interazione = st.radio(
-        "Modalità Mouse sul Grafico:",
-        ["✏️ Clicca per Disegnare (Alert & Livelli)", "✋ Trascina per Spostare (Pan)"],
-        horizontal=True,
-        key="tv_mouse_mode"
-    )
-    drag_attivo = "select" if "Disegnare" in tv_interazione else "pan"
-
     fig_tv.update_layout(
-        template="plotly_dark",
-        height=720,
-        margin=dict(l=20, r=20, t=15, b=15),
-        xaxis_rangeslider_visible=False,
-        clickmode="event+select",
-        dragmode=drag_attivo,
-        hovermode="closest",
-        hoverdistance=30,
-        newshape=dict(line_color="#38bdf8", line_width=2),
+        template="plotly_dark", height=720, margin=dict(l=20, r=20, t=15, b=15),
+        xaxis_rangeslider_visible=False, clickmode="event+select", dragmode="pan", hovermode="closest",
         legend=dict(orientation="h", yanchor="bottom", y=1.01, xanchor="right", x=1)
     )
     fig_tv.update_yaxes(type="log" if tv_log_scale else "linear", fixedrange=False, row=1, col=1)
     fig_tv.update_xaxes(range=(d_start, d_future), fixedrange=False)
 
     ev_tv = st.plotly_chart(
-        fig_tv,
-        use_container_width=True,
-        config={
-            "scrollZoom": True,
-            "displayModeBar": True,
-            "modeBarButtonsToAdd": ["drawline", "drawrect", "eraseshape"]
-        },
-        key=f"tv_lab_chart_{tv_ticker}_{tv_tf}_{drag_attivo}_{len(st.session_state['tv_shapes_list'])}_{st.session_state['tv_pt_a'] is not None}",
-        on_select="rerun",
-        selection_mode=["points"]
+        fig_tv, use_container_width=True, config={"scrollZoom": True},
+        key=f"tv_lab_chart_{tv_ticker}_{tv_tf}_{len(st.session_state['tv_shapes_list'])}_{st.session_state['tv_pt_a'] is not None}",
+        on_select="rerun", selection_mode="points"
     )
 
     if ev_tv is not None:
@@ -3365,10 +3257,9 @@ if scelta_modulo == "🧪 TradingView Pro":
         if len(pts_tv) > 0:
             pt_click = pts_tv[-1]
             x_clk = str(pt_click.get("x", ""))
-            y_raw = pt_click.get("y", pt_click.get("close", 0.0))
-            y_clk = float(y_raw) if y_raw is not None else 0.0
+            y_clk = float(pt_click.get("y", 0.0))
 
-            if x_clk and y_clk != 0.0:
+            if x_clk and y_clk > 0:
                 if "Orizzontale" in tv_tool:
                     st.session_state["tv_shapes_list"].append({"ticker": tv_ticker, "type": "horizontal", "x0": x_clk, "y0": y_clk})
                     st.rerun()
@@ -3402,7 +3293,7 @@ if scelta_modulo == "🧪 TradingView Pro":
         if not gh_token or not gh_repo:
             return False, "Variabili GITHUB_TOKEN o GITHUB_REPO mancanti nei Secrets/env."
 
-        url_api = f"https://api.github.com/repos/{gh_repo}/contents/{percorso_file}"
+        url_api = f"https://github.com{gh_repo.strip('/')}/contents/{percorso_file}"
         headers = {"Authorization": f"token {gh_token}", "Accept": "application/vnd.github.v3+json"}
 
         sha_esistente = None
@@ -3426,7 +3317,6 @@ if scelta_modulo == "🧪 TradingView Pro":
             return False, f"Errore API GitHub: {res_put.status_code}"
         except Exception as ex_gh:
             return False, f"Errore connessione GitHub: {ex_gh}"
-
 
     if "Posizione" in tv_tool:
         with st.expander("🎯 Calcolatore Esatto Posizione & Size (Entry / Stop Loss / Take Profit)", expanded=True):
@@ -4664,23 +4554,6 @@ if scelta_modulo == "🎯 Radar POC & Audit AI":
                         with open(FILE_GEO, "w") as f_w:
                             json.dump(db_alerts, f_w, indent=4)
 
-                        gh_token = os.getenv("GITHUB_TOKEN")
-                        gh_repo = os.getenv("GITHUB_REPO")
-                        if gh_token and gh_repo:
-                            try:
-                                url_api = f"https://api.github.com/repos/{gh_repo}/contents/{FILE_GEO}"
-                                hdr_gh = {"Authorization": f"token {gh_token}", "Accept": "application/vnd.github.v3+json"}
-                                r_get = requests.get(url_api, headers=hdr_gh, timeout=10)
-                                sha_gh = r_get.json().get("sha") if r_get.status_code == 200 else None
-                                b64_gh = base64.b64encode(json.dumps(db_alerts, indent=4).encode("utf-8")).decode("utf-8")
-                                pay_gh = {"message": f"Alert POC Storico {oggi_str}", "content": b64_gh}
-                                if sha_gh:
-                                    pay_gh["sha"] = sha_gh
-                                requests.put(url_api, headers=hdr_gh, json=pay_gh, timeout=10)
-                            except Exception:
-                                pass
-
-
                         msg_tg = (
                             f"🎯 <b>ALERT RADAR POC STORICO (±{tolleranza_poc}%)</b>\n"
                             f"Indice: {ticker_indice_rif} (DD Medio: {dd_medio_indice:.2f}% | Attuale: {dd_attuale_indice:.2f}%)\n\n"
@@ -4754,24 +4627,10 @@ if scelta_modulo == "🎯 Radar POC & Audit AI":
                                 del db_tmp[k_rem]
                             with open(FILE_GEO, "w") as f_w:
                                 json.dump(db_tmp, f_w, indent=4)
-
-                            gh_token = os.getenv("GITHUB_TOKEN")
-                            gh_repo = os.getenv("GITHUB_REPO")
-                            if gh_token and gh_repo:
-                                url_api = f"https://api.github.com/repos/{gh_repo}/contents/{FILE_GEO}"
-                                hdr_gh = {"Authorization": f"token {gh_token}", "Accept": "application/vnd.github.v3+json"}
-                                r_get = requests.get(url_api, headers=hdr_gh, timeout=10)
-                                sha_gh = r_get.json().get("sha") if r_get.status_code == 200 else None
-                                b64_gh = base64.b64encode(json.dumps(db_tmp, indent=4).encode("utf-8")).decode("utf-8")
-                                pay_gh = {"message": f"Rimosso alert POC {tk_conf_sel}", "content": b64_gh}
-                                if sha_gh:
-                                    pay_gh["sha"] = sha_gh
-                                requests.put(url_api, headers=hdr_gh, json=pay_gh, timeout=10)
-
                             st.toast(f"Alert POC Storico rimosso per {tk_conf_sel}", icon="🗑️")
                         except Exception:
                             pass
-                    
+
             with st.spinner(f"Caricamento storico completo, Volume Profile e Audit AI per {tk_conf_sel}..."):
                 df_det = yf.download(tickers=tk_conf_sel, period="max", interval="1d", auto_adjust=False, multi_level_index=False, progress=False)
 
@@ -5156,803 +5015,3 @@ if scelta_modulo == "🎯 Radar POC & Audit AI":
                         st.error("❌ Invio fallito: verifica che TELEGRAM_TOKEN sia configurato.")
         else:
             st.warning(f"⚠️ Nessun titolo del paniere si trova attualmente entro ±{tolleranza_poc}% dal proprio POC Storico.")
-# ==============================================================================
-# TAB 07: VERDETTO QUANTITATIVO UNIFICATO (COMPRARE O NO) - PARTE 1/3
-# ==============================================================================
-if scelta_modulo == "🚦 Verdetto Quantitativo (Compra/Scarta)":
-
-    st.subheader("🚦 Verdetto Quantitativo Unificato — Comprare o Non Comprare?")
-
-    if "verdetto_jump_tk" in st.session_state and st.session_state["verdetto_jump_tk"]:
-        st.session_state["v_tk_in"] = st.session_state.pop("verdetto_jump_tk")
-
-    vc1, vc2, vc3 = st.columns(3)
-    with vc1:
-        v_ticker = st.text_input("Inserisci Ticker da Giudicare:", value="NVDA", key="v_tk_in").strip().upper()
-    with vc2:
-        v_capitale = st.number_input("Capitale Operativo ($):", min_value=500, value=10000, step=500, key="v_cap_in")
-    with vc3:
-        v_rischio_pct = st.slider("Rischio Massimo per Trade (%):", min_value=0.5, max_value=3.0, value=1.0, step=0.25, key="v_risk_sl")
-
-    if st.button("🚦 Analizza i 7 Studi & Dammi il Verdetto Finale", type="primary", use_container_width=True, key="v_btn_run"):
-        with st.spinner(f"Esecuzione simultanea dei 7 studi quantitativi + controllo Macro & Earnings su {v_ticker}..."):
-            df_v = yf.download(tickers=v_ticker, period="5y", interval="1d", auto_adjust=False, multi_level_index=False, progress=False)
-            df_mac = yf.download(tickers=["^GSPC", "^VIX"], period="1y", interval="1d", auto_adjust=True, progress=False)
-
-        if df_v is None or df_v.empty or len(df_v) < 260:
-            st.error("❌ Dati storici insufficienti (servono almeno 260 sedute di borsa) o ticker non valido.")
-        else:
-            df_v.columns = [str(c).strip() for c in df_v.columns]
-            close_s = df_v["Close"].astype(float).dropna()
-            high_s = df_v["High"].astype(float).dropna()
-            low_s = df_v["Low"].astype(float).dropna()
-            open_s = df_v["Open"].astype(float).dropna()
-
-            p_att = float(close_s.iloc[-1])
-            p_prev = float(close_s.iloc[-2])
-            p_start = float(close_s.iloc[0])
-            log_ret = np.log(close_s / close_s.shift(1)).dropna()
-            ret_vals = log_ret.values
-            n_days = len(ret_vals)
-
-            # STUDIO 1: Shuffle & Drift (CAGR + Permutazioni)
-            cagr_ann = ((p_att / p_start) ** (252.0 / n_days) - 1.0) * 100.0
-            _, pval_drift = stats.ttest_1samp(ret_vals, 0.0)
-            rng = np.random.default_rng(seed=42)
-            mat_sh = rng.permuted(np.tile(ret_vals, (300, 1)), axis=1)
-            cum_sh = np.cumsum(mat_sh, axis=1)
-            wr_1y_sh = float(np.mean((np.exp(cum_sh[:, 252:] - cum_sh[:, :-252]) - 1.0) > 0) * 100.0)
-
-            # STUDIO 2: Ergodicità & Half-Kelly
-            mu_ann = float(np.mean(ret_vals)) * 252.0
-            var_ann = (float(np.std(ret_vals)) ** 2) * 252.0
-            g_erg = (mu_ann - 0.5 * var_ann) * 100.0
-            idx_erg = (g_erg / (mu_ann * 100.0)) if mu_ann > 0 else 0.0
-            half_kelly = max(0.0, (mu_ann / var_ann) * 0.5) if var_ann > 0 else 0.0
-
-            # STUDIO 3: Esponente di Hurst (126g)
-            lp_126 = np.log(close_s.tail(126).values)
-            lags_h = range(10, 40)
-            tau_h = [max(1e-8, float(np.std(lp_126[lg:] - lp_126[:-lg]))) for lg in lags_h]
-            hurst_val = float(np.clip(np.polyfit(np.log(list(lags_h)), np.log(tau_h), 1)[0] * 2.0, 0.05, 0.95))
-
-            # STUDIO 4: Triple-POC, EMA 200 & ATR(14)
-            ema200 = float(close_s.ewm(span=200, adjust=False).mean().iloc[-1])
-            poc_stor, _, _, _, _ = calc_vp(df_v, div=100)
-            poc_90d, _, _, _, _ = calc_vp(df_v.tail(90), div=80)
-            tr = pd.concat([high_s - low_s, (high_s - close_s.shift(1)).abs(), (low_s - close_s.shift(1)).abs()], axis=1).max(axis=1)
-            atr_val = float(tr.rolling(14).mean().bfill().iloc[-1])
-
-            # STUDIO 5: Poisson Bottom, Z-Score & RSI(14)
-            soglia_crash = float(np.mean(ret_vals)) - 2.0 * float(np.std(ret_vals))
-            is_crash = (ret_vals <= soglia_crash).astype(int)
-            lam_p = float(np.mean(is_crash)) * 20
-            k_crash_20 = int(np.sum(is_crash[-20:]))
-            pval_poisson = float(1.0 - stats.poisson.cdf(k_crash_20 - 1, mu=max(1e-6, lam_p))) if k_crash_20 > 0 else 1.0
-
-            xz = np.arange(50)
-            yz = close_s.tail(50).values
-            mz, qz = np.polyfit(xz, yz, 1)
-            z_score_val = float((yz[-1] - (mz * 50 + qz)) / max(1e-5, np.std(yz - (mz * xz + qz))))
-
-            delta_c = close_s.diff()
-            rsi_val = float((100 - (100 / (1 + delta_c.where(delta_c > 0, 0).rolling(14).mean() / (-delta_c.where(delta_c < 0, 0)).rolling(14).mean().replace(0, 1e-5)))).iloc[-1])
-
-            # STUDIO 6: Monte Carlo Bootstrap (20g) & VaR 95%
-            sim_20 = rng.choice(ret_vals, size=(20, 1200), replace=True)
-            p_end_20 = p_att * np.exp(np.sum(sim_20, axis=0))
-            prob_up_20 = float(np.mean(p_end_20 > p_att) * 100.0)
-            var95_20_pct = float(np.percentile(((p_end_20 - p_att) / p_att) * 100.0, 5))
-
-            # STUDIO 7: Macro S&P 500 + Calendario Earnings Anti-Gap
-            macro_bull = True
-            vix_now = 18.0
-            if df_mac is not None and not df_mac.empty and isinstance(df_mac.columns, pd.MultiIndex):
-                cm = df_mac["Close"].dropna()
-                if "^GSPC" in cm.columns and len(cm["^GSPC"]) >= 200:
-                    macro_bull = float(cm["^GSPC"].iloc[-1]) >= float(cm["^GSPC"].rolling(200).mean().iloc[-1])
-                if "^VIX" in cm.columns and len(cm["^VIX"]) > 0:
-                    vix_now = float(cm["^VIX"].iloc[-1])
-
-            gg_earn = 999
-            earn_str = "⚪ N/A"
-            if not any(x in v_ticker for x in ["-USD", "=F", "=X", "^"]):
-                try:
-                    ed = yf.Ticker(v_ticker).get_earnings_dates(limit=6)
-                    if ed is not None and not ed.empty:
-                        ed_i = pd.to_datetime(ed.index).tz_localize(None)
-                        fut_e = ed_i[ed_i >= pd.Timestamp.now().tz_localize(None)]
-                        if len(fut_e) > 0:
-                            gg_earn = int((fut_e.min() - pd.Timestamp.now().tz_localize(None)).days)
-                            earn_str = f"🚨 TRA {gg_earn}g" if gg_earn <= 12 else f"✅ Tra {gg_earn}g"
-                except Exception:
-                    earn_str = "⚪ N/D"
-            # ==================================================================
-            # TAB 07: VERDETTO QUANTITATIVO UNIFICATO - PARTE 2/3 (SCORING)
-            # ==================================================================
-            score = 0
-            righe_audit = []
-
-            # 1. Drift & Shuffle (max 20 pt)
-            pt1 = 20 if (cagr_ann > 0 and pval_drift < 0.05 and wr_1y_sh >= 62.0) else (12 if (cagr_ann > 0 and wr_1y_sh >= 55.0) else 0)
-            score += pt1
-            righe_audit.append({"Studio Integrato": "1. Shuffle & Drift (CAGR)", "Dato Rilevato": f"CAGR: {cagr_ann:+.1f}% | WR 1Y Shuffle: {wr_1y_sh:.0f}%", "Punti": f"{pt1}/20", "Giudizio": "✅ Motore rialzista reale" if pt1 == 20 else ("⚠️ Positivo ma rumoroso" if pt1 > 0 else "❌ Drift debole/negativo")})
-
-            # 2. Ergodicità (max 15 pt)
-            pt2 = 15 if (idx_erg >= 0.55 and g_erg > 0) else (8 if (idx_erg >= 0.30 and g_erg > 0) else 0)
-            score += pt2
-            righe_audit.append({"Studio Integrato": "2. Indice di Ergodicità", "Dato Rilevato": f"Indice: {idx_erg:.2f} | Half-Kelly: {half_kelly:.2f}x", "Punti": f"{pt2}/15", "Giudizio": "✅ Basso attrito da volatilità" if pt2 == 15 else ("⚠️ Attrito moderato" if pt2 > 0 else "❌ Alta erosione")})
-
-            # 3. Regime Hurst (max 15 pt)
-            if hurst_val > 0.55:
-                pt3, stile_op = 15, "🚀 TREND-FOLLOWING (Compra rottura massimi)"
-            elif hurst_val < 0.45:
-                pt3, stile_op = 13, "🔄 MEAN-REVERSION (Compra solo ritracciamenti/supporti)"
-            else:
-                pt3, stile_op = 5, "🎲 RANDOM WALK (Riduci taglia / Attendi direzione)"
-            score += pt3
-            righe_audit.append({"Studio Integrato": "3. Esponente di Hurst (126g)", "Dato Rilevato": f"H = {hurst_val:.2f}", "Punti": f"{pt3}/15", "Giudizio": stile_op})
-
-            # 4. Struttura Triple-POC & EMA 200 (max 20 pt)
-            sopra_ema = p_att > ema200
-            sopra_p90 = (poc_90d is not None) and (p_att >= poc_90d)
-            sopra_pst = (poc_stor is not None) and (p_att >= poc_stor)
-            pt4 = 20 if (sopra_ema and sopra_p90 and sopra_pst) else (12 if (sopra_ema and (sopra_p90 or sopra_pst)) else 0)
-            score += pt4
-            righe_audit.append({"Studio Integrato": "4. Triple-POC & EMA 200", "Dato Rilevato": f"POC 90g: {poc_90d:.2f}$ | POC Stor: {poc_stor:.2f}$ | EMA200: {ema200:.2f}$", "Punti": f"{pt4}/20", "Giudizio": "✅ Sotto i prezzi c'è accumulo" if pt4 == 20 else ("⚠️ Vicino a resistenze" if pt4 > 0 else "❌ Sotto trend e sotto i POC")})
-
-            # 5. Poisson, Z-Score & RSI (max 15 pt)
-            if pval_poisson < 0.05 and p_att > p_prev:
-                pt5, g5 = 15, "✅ Bottom di Poisson in rimbalzo"
-            elif rsi_val < 72 and z_score_val > -1.5:
-                pt5, g5 = 10, "✅ Momentum equilibrato (no eccessi)"
-            else:
-                pt5, g5 = 3, "⚠️ Ipercomprato estremo o panico aperto"
-            score += pt5
-            righe_audit.append({"Studio Integrato": "5. Poisson, Z-Score & RSI", "Dato Rilevato": f"RSI: {rsi_val:.1f} | Z: {z_score_val:+.2f} | Pois p={pval_poisson:.2f}", "Punti": f"{pt5}/15", "Giudizio": g5})
-
-            # 6. Monte Carlo & VaR 95% (max 15 pt)
-            sl_sug = p_att - (1.5 * atr_val)
-            tp_sug = p_att + (3.0 * atr_val)
-            dist_sl_pct = ((p_att - sl_sug) / p_att) * 100.0
-            pt6 = 15 if (prob_up_20 >= 53.0 and abs(var95_20_pct) <= dist_sl_pct * 2.3) else (8 if prob_up_20 >= 50.0 else 0)
-            score += pt6
-            righe_audit.append({"Studio Integrato": "6. Monte Carlo 20g (VaR 95%)", "Dato Rilevato": f"Prob. Rialzo: {prob_up_20:.0f}% | VaR 95%: {var95_20_pct:.1f}%", "Punti": f"{pt6}/15", "Giudizio": "✅ Rischio coda protetto" if pt6 == 15 else "⚠️ Rischio coda elevato"})
-
-            # 7. Filtro Macro & Anti-Gap Earnings (Bonus/Malus)
-            penalita = 0
-            if not macro_bull or vix_now > 28.0:
-                penalita -= 10
-            if gg_earn <= 12:
-                penalita -= 30
-            score = max(0, min(100, score + penalita))
-            righe_audit.append({"Studio Integrato": "7. Filtro Macro & Earnings", "Dato Rilevato": f"S&P500: {'Bull' if macro_bull else 'Bear'} | VIX: {vix_now:.1f} | Earnings: {earn_str}", "Punti": f"{penalita:+d} pt", "Giudizio": "🚨 Blocco Gap Trimestrale" if gg_earn <= 12 else ("✅ Contesto favorevole" if penalita == 0 else "⚠️ Mercato difensivo")})
-            # ==================================================================
-            # TAB 07: VERDETTO QUANTITATIVO UNIFICATO - PARTE 3/3 (OUTPUT UI)
-            # ==================================================================
-            rischio_usd = float(v_capitale) * (float(v_rischio_pct) / 100.0)
-            pezzi_cons = rischio_usd / max(0.01, p_att - sl_sug)
-            nozionale_usd = pezzi_cons * p_att
-
-            if gg_earn <= 12:
-                st.error(f"## 🔴 NON COMPRARE ORA — TRIMESTRALE TRA {gg_earn} GIORNI ({v_ticker} | Score: {score}/100)")
-            elif score >= 75:
-                st.success(f"## 🟢 SÌ, COMPRA ({v_ticker} | Score Quantitativo: {score}/100)")
-            elif score >= 55:
-                st.warning(f"## 🟡 ATTENDI CONFERMA ({v_ticker} | Score Quantitativo: {score}/100)")
-            else:
-                st.error(f"## 🔴 NO, NON COMPRARE ({v_ticker} | Score Quantitativo: {score}/100)")
-
-            st.info(f"**Strategia Consigliata dall'Algoritmo:** {stile_op}")
-
-            m1, m2, m3, m4 = st.columns(4)
-            with m1:
-                st.metric("Score Finale", f"{score} / 100", "Soglia acquisto: ≥ 75")
-            with m2:
-                st.metric("Prezzo Entry & Taglia", f"$ {p_att:.2f}", f"{pezzi_cons:.2f} Pz (${nozionale_usd:,.0f})")
-            with m3:
-                st.metric("Stop Loss (1.5x ATR)", f"$ {sl_sug:.2f}", f"-{dist_sl_pct:.2f}% (Rischio: ${rischio_usd:.0f})")
-            with m4:
-                st.metric("Take Profit (3.0x ATR)", f"$ {tp_sug:.2f}", f"+{((tp_sug - p_att)/p_att)*100:.2f}% (R:R 1:2)")
-
-            col_rad, col_tab = st.columns([1.0, 1.45])
-            with col_rad:
-                cats = ["Shuffle Drift", "Ergodicità", "Hurst", "Triple-POC", "Poisson/RSI", "Monte Carlo"]
-                vals_r = [round(pt1/20*100, 1), round(pt2/15*100, 1), round(pt3/15*100, 1), round(pt4/20*100, 1), round(pt5/15*100, 1), round(pt6/15*100, 1)]
-                fig_r = grp.Figure(data=grp.Scatterpolar(
-                    r=vals_r + [vals_r[0]],
-                    theta=cats + [cats[0]],
-                    fill="toself",
-                    fillcolor="rgba(34, 197, 94, 0.25)" if score >= 75 else "rgba(56, 189, 248, 0.25)",
-                    line=dict(color="#22c55e" if score >= 75 else "#38bdf8", width=2.5)
-                ))
-                fig_r.update_layout(template="plotly_dark", height=360, polar=dict(radialaxis=dict(visible=True, range=[0, 100])), margin=dict(l=35, r=35, t=20, b=20), showlegend=False)
-                st.plotly_chart(fig_r, use_container_width=True, key="v_radar_chart")
-
-            with col_tab:
-                st.dataframe(pd.DataFrame(righe_audit), use_container_width=True, hide_index=True, height=360)
-
-            def _apri_v_tv(s_tk=v_ticker):
-                st.session_state["tv_test_tk"] = s_tk
-                st.session_state["menu_navigazione_moduli"] = "🧪 TradingView Pro"
-                st.session_state["jump_to_modulo"] = "🧪 TradingView Pro"
-
-            st.button(f"🧪 Apri Grafico Operativo di {v_ticker} su TradingView Pro", use_container_width=True, on_click=_apri_v_tv)
-    # ==========================================================================
-    # TAB 07: VERDETTO QUANTITATIVO UNIFICATO - PARTE 4A (UI & MACRO SCANNER)
-    # ==========================================================================
-    st.markdown("---")
-    st.markdown("### 📡 Scanner Multi-Asset: Trova i Migliori Titoli del Paniere (Score 0–100)")
-    st.caption("Esegue i 7 studi quantitativi su tutto il listino selezionato per isolare solo i titoli con **Verdetto COMPRA (Score ≥ 75)**.")
-
-    sc_v1, sc_v2, sc_v3 = st.columns(3)
-    with sc_v1:
-        v_macro_sc = st.selectbox("1️⃣ Macro Mercato:", list(GERARCHIA_MERCATI.keys()), key="v_sc_macro")
-    with sc_v2:
-        v_borse_sc = list(GERARCHIA_MERCATI[v_macro_sc].keys())
-        v_borsa_sc = st.selectbox("2️⃣ Borsa / Indice:", v_borse_sc, key=f"v_sc_borsa_{v_macro_sc}")
-    with sc_v3:
-        v_caps_sc = GERARCHIA_MERCATI[v_macro_sc][v_borsa_sc]
-        v_cap_sc = st.selectbox("3️⃣ Categoria / Cap:", v_caps_sc, key=f"v_sc_cap_{v_macro_sc}_{v_borsa_sc}")
-
-    sc_f1, sc_f2 = st.columns([1.3, 1.7])
-    with sc_f1:
-        v_max_titoli = st.slider("Max Titoli da Scansionare:", min_value=10, max_value=250, value=40, step=10, key="v_sc_max_tk")
-    with sc_f2:
-        st.markdown("<div style='padding-top:28px;'></div>", unsafe_allow_html=True)
-        v_solo_compra = st.checkbox("🟢 Mostra solo Verdetto COMPRA (Score ≥ 75)", value=False, key="v_sc_solo_buy")
-
-    tickers_sc_str, fonte_sc_lbl = scarica_paniere_universale(v_macro_sc, v_borsa_sc, v_cap_sc)
-    st.caption(f"📌 **{v_macro_sc} — {v_borsa_sc}** | {fonte_sc_lbl}")
-
-    if st.button("🚀 Avvia Scansione Verdetto su Tutto il Paniere", type="primary", use_container_width=True, key="v_btn_scan_all"):
-        lista_tk_sc = [t.strip().upper() for t in tickers_sc_str.split(",") if t.strip()][:v_max_titoli]
-
-        if not lista_tk_sc:
-            st.error("❌ Nessun ticker trovato nel paniere selezionato.")
-        else:
-            barra_v = st.progress(0.0, text="Inizializzazione motore macro e scansione...")
-            risultati_v_sc = []
-            rng_v = np.random.default_rng(seed=42)
-            rischio_usd_sc = float(v_capitale) * (float(v_rischio_pct) / 100.0)
-
-            macro_bull_sc = True
-            vix_sc = 18.0
-            try:
-                df_mac_sc = yf.download(tickers=["^GSPC", "^VIX"], period="1y", interval="1d", auto_adjust=True, progress=False)
-                if df_mac_sc is not None and not df_mac_sc.empty and isinstance(df_mac_sc.columns, pd.MultiIndex):
-                    cm_sc = df_mac_sc["Close"].dropna()
-                    if "^GSPC" in cm_sc.columns and len(cm_sc["^GSPC"]) >= 200:
-                        macro_bull_sc = float(cm_sc["^GSPC"].iloc[-1]) >= float(cm_sc["^GSPC"].rolling(200).mean().iloc[-1])
-                    if "^VIX" in cm_sc.columns and len(cm_sc["^VIX"]) > 0:
-                        vix_sc = float(cm_sc["^VIX"].iloc[-1])
-            except Exception:
-                pass
-            # ==================================================================
-            # TAB 07: VERDETTO QUANTITATIVO UNIFICATO - PARTE 4B (LOOP 7 STUDI)
-            # ==================================================================
-            for idx_i, tk_s in enumerate(lista_tk_sc):
-                barra_v.progress((idx_i + 1) / len(lista_tk_sc), text=f"Audit 7 Studi su {tk_s} ({idx_i + 1}/{len(lista_tk_sc)})...")
-                try:
-                    df_item = yf.download(tickers=tk_s, period="5y", interval="1d", auto_adjust=False, multi_level_index=False, progress=False, timeout=8)
-                    if df_item is None or df_item.empty or len(df_item) < 260:
-                        continue
-
-                    df_item.columns = [str(c).strip() for c in df_item.columns]
-                    c_i = df_item["Close"].astype(float).dropna()
-                    h_i = df_item["High"].astype(float).dropna()
-                    l_i = df_item["Low"].astype(float).dropna()
-
-                    p_now = float(c_i.iloc[-1])
-                    p_prev = float(c_i.iloc[-2])
-                    p_ini = float(c_i.iloc[0])
-                    lr_i = np.log(c_i / c_i.shift(1)).dropna().values
-                    nd_i = len(lr_i)
-
-                    # 1. Shuffle & Drift
-                    cagr_i = ((p_now / p_ini) ** (252.0 / nd_i) - 1.0) * 100.0
-                    _, pvd_i = stats.ttest_1samp(lr_i, 0.0)
-                    mat_i = rng_v.permuted(np.tile(lr_i, (150, 1)), axis=1)
-                    cum_i = np.cumsum(mat_i, axis=1)
-                    wr1y_i = float(np.mean((np.exp(cum_i[:, 252:] - cum_i[:, :-252]) - 1.0) > 0) * 100.0)
-                    pt1_i = 20 if (cagr_i > 0 and pvd_i < 0.05 and wr1y_i >= 62.0) else (12 if (cagr_i > 0 and wr1y_i >= 55.0) else 0)
-
-                    # 2. Ergodicità
-                    mu_i = float(np.mean(lr_i)) * 252.0
-                    var_i = (float(np.std(lr_i)) ** 2) * 252.0
-                    g_i = (mu_i - 0.5 * var_i) * 100.0
-                    erg_i = (g_i / (mu_i * 100.0)) if mu_i > 0 else 0.0
-                    pt2_i = 15 if (erg_i >= 0.55 and g_i > 0) else (8 if (erg_i >= 0.30 and g_i > 0) else 0)
-
-                    # 3. Hurst (126g)
-                    lp_i = np.log(c_i.tail(126).values)
-                    lgs_i = range(10, 40)
-                    tau_i = [max(1e-8, float(np.std(lp_i[lg:] - lp_i[:-lg]))) for lg in lgs_i]
-                    h_i_val = float(np.clip(np.polyfit(np.log(list(lgs_i)), np.log(tau_i), 1)[0] * 2.0, 0.05, 0.95))
-                    if h_i_val > 0.55:
-                        pt3_i, reg_i_lbl = 15, "🚀 Trend-Following"
-                    elif h_i_val < 0.45:
-                        pt3_i, reg_i_lbl = 13, "🔄 Mean-Reversion"
-                    else:
-                        pt3_i, reg_i_lbl = 5, "🎲 Random Walk"
-
-                    # 4. Triple-POC & EMA 200
-                    ema200_i = float(c_i.ewm(span=200, adjust=False).mean().iloc[-1])
-                    poc_st_i, _, _, _, _ = calc_vp(df_item, div=80)
-                    poc_90_i, _, _, _, _ = calc_vp(df_item.tail(90), div=60)
-                    s_ema = p_now > ema200_i
-                    s_p90 = (poc_90_i is not None) and (p_now >= poc_90_i)
-                    s_pst = (poc_st_i is not None) and (p_now >= poc_st_i)
-                    pt4_i = 20 if (s_ema and s_p90 and s_pst) else (12 if (s_ema and (s_p90 or s_pst)) else 0)
-
-                    # 5. Poisson, Z-Score & RSI
-                    sog_c_i = float(np.mean(lr_i)) - 2.0 * float(np.std(lr_i))
-                    isc_i = (lr_i <= sog_c_i).astype(int)
-                    lam_i = float(np.mean(isc_i)) * 20
-                    kc_i = int(np.sum(isc_i[-20:]))
-                    pvp_i = float(1.0 - stats.poisson.cdf(kc_i - 1, mu=max(1e-6, lam_i))) if kc_i > 0 else 1.0
-
-                    xz_i = np.arange(50)
-                    yz_i = c_i.tail(50).values
-                    mz_i, qz_i = np.polyfit(xz_i, yz_i, 1)
-                    z_i_val = float((yz_i[-1] - (mz_i * 50 + qz_i)) / max(1e-5, np.std(yz_i - (mz_i * xz_i + qz_i))))
-
-                    dc_i = c_i.diff()
-                    rsi_i = float((100 - (100 / (1 + dc_i.where(dc_i > 0, 0).rolling(14).mean() / (-dc_i.where(dc_i < 0, 0)).rolling(14).mean().replace(0, 1e-5)))).iloc[-1])
-                    pt5_i = 15 if (pvp_i < 0.05 and p_now > p_prev) else (10 if (rsi_i < 72 and z_i_val > -1.5) else 3)
-
-                    # 6. Monte Carlo 20g & ATR SL/TP
-                    tr_i = pd.concat([h_i - l_i, (h_i - c_i.shift(1)).abs(), (l_i - c_i.shift(1)).abs()], axis=1).max(axis=1)
-                    atr_i = float(tr_i.rolling(14).mean().bfill().iloc[-1])
-                    sl_i = p_now - (1.5 * atr_i)
-                    tp_i = p_now + (3.0 * atr_i)
-                    dist_sl_i = ((p_now - sl_i) / p_now) * 100.0
-
-                    sim_i = rng_v.choice(lr_i, size=(20, 600), replace=True)
-                    pend_i = p_now * np.exp(np.sum(sim_i, axis=0))
-                    pup_i = float(np.mean(pend_i > p_now) * 100.0)
-                    var95_i = float(np.percentile(((pend_i - p_now) / p_now) * 100.0, 5))
-                    pt6_i = 15 if (pup_i >= 53.0 and abs(var95_i) <= dist_sl_i * 2.3) else (8 if pup_i >= 50.0 else 0)
-
-                    # 7. Macro Penalty
-                    pen_i = -10 if (not macro_bull_sc or vix_sc > 28.0) else 0
-                    tot_sc_i = max(0, min(100, pt1_i + pt2_i + pt3_i + pt4_i + pt5_i + pt6_i + pen_i))
-
-                    verdetto_i = "🟢 COMPRA" if tot_sc_i >= 75 else ("🟡 ATTENDI" if tot_sc_i >= 55 else "🔴 SCARTA")
-                    pz_i = rischio_usd_sc / max(0.01, p_now - sl_i)
-                    dec_i = 4 if "-USD" in tk_s or "=X" in tk_s else 2
-
-                    risultati_v_sc.append({
-                        "Ticker": tk_s,
-                        "Verdetto": verdetto_i,
-                        "Score": int(tot_sc_i),
-                        "Regime (Hurst)": reg_i_lbl,
-                        "Prezzo ($)": round(p_now, dec_i),
-                        "Stop Loss ($)": round(sl_i, dec_i),
-                        "Take Profit ($)": round(tp_i, dec_i),
-                        "Taglia (Pz)": round(pz_i, 2),
-                        "CAGR (%)": round(cagr_i, 1),
-                        "Ergodicità": round(erg_i, 2),
-                        "Hurst": round(h_i_val, 2),
-                        "Prob. MC 20g": f"{pup_i:.0f}%"
-                    })
-                except Exception:
-                    continue
-
-            barra_v.empty()
-            if risultati_v_sc:
-                st.session_state["v_scan_cache_df"] = pd.DataFrame(risultati_v_sc).sort_values(by="Score", ascending=False).reset_index(drop=True)
-                st.session_state["v_scan_cache_nome"] = f"{v_borsa_sc} ({v_cap_sc})"
-            else:
-                st.warning("⚠️ Nessun titolo elaborato con successo.")
-    # ==========================================================================
-    # TAB 07: VERDETTO QUANTITATIVO UNIFICATO - PARTE 4C (CLASSIFICA & TELEGRAM)
-    # ==========================================================================
-    if "v_scan_cache_df" in st.session_state and not st.session_state["v_scan_cache_df"].empty:
-        df_v_view = st.session_state["v_scan_cache_df"].copy()
-        nome_pan_v = st.session_state.get("v_scan_cache_nome", "")
-
-        if v_solo_compra:
-            df_v_view = df_v_view[df_v_view["Score"] >= 75].reset_index(drop=True)
-
-        st.success(f"📊 **Classifica Verdetto Quantitativo — {nome_pan_v}:** `{len(df_v_view)}` titoli visualizzati. Clicca su una riga per aprire il grafico su **TradingView Pro**.")
-
-        if not df_v_view.empty:
-            ev_v_sc = st.dataframe(
-                df_v_view,
-                use_container_width=True,
-                hide_index=True,
-                on_select="rerun",
-                selection_mode="single-row",
-                key="v_df_scan_interattivo"
-            )
-
-            sel_v_rows = ev_v_sc.get("selection", {}).get("rows", []) if isinstance(ev_v_sc, dict) else getattr(ev_v_sc.selection, "rows", [])
-            if len(sel_v_rows) > 0 and sel_v_rows[0] < len(df_v_view):
-                tk_jump_v = str(df_v_view.iloc[sel_v_rows[0]]["Ticker"])
-                st.session_state["tv_test_tk"] = tk_jump_v
-                st.session_state["menu_navigazione_moduli"] = "🧪 TradingView Pro"
-                st.session_state["jump_to_modulo"] = "🧪 TradingView Pro"
-                st.rerun()
-
-            b_v1, b_v2 = st.columns(2)
-            with b_v1:
-                csv_v_out = df_v_view.to_csv(index=False).encode("utf-8")
-                st.download_button(
-                    label="📥 Esporta Classifica Verdetto (CSV)",
-                    data=csv_v_out,
-                    file_name=f"verdetto_quantitativo_{nome_pan_v.replace(' ', '_')}.csv",
-                    mime="text/csv",
-                    use_container_width=True
-                )
-            with b_v2:
-                df_top_tg = st.session_state["v_scan_cache_df"]
-                df_top_tg = df_top_tg[df_top_tg["Score"] >= 75].head(8)
-                if st.button("📲 Invia Top Verdetti COMPRA su Telegram", use_container_width=True, key="v_btn_tg_scan"):
-                    if df_top_tg.empty:
-                        st.warning("⚠️ Nessun titolo con Score ≥ 75 da inviare su Telegram.")
-                    else:
-                        righe_tg_v = [f"🚦 <b>VERDETTO QUANTITATIVO ({nome_pan_v})</b>\n"]
-                        for _, r_tvg in df_top_tg.iterrows():
-                            tk_c_v = str(r_tvg["Ticker"]).replace(".MI", "").replace("-USD", "")
-                            righe_tg_v.append(
-                                f"🟢 <b>#{tk_c_v}</b> — Score: <b>{int(r_tvg['Score'])}/100</b> ({r_tvg['Regime (Hurst)']})\n"
-                                f"   ▪️ Entry: <code>{r_tvg['Prezzo ($)']}$</code> | SL: <code>{r_tvg['Stop Loss ($)']}$</code> | TP: <code>{r_tvg['Take Profit ($)']}$</code>\n"
-                                f"   ▪️ Taglia: <b>{r_tvg['Taglia (Pz)']} Pz</b> | CAGR: {r_tvg['CAGR (%)']}% | Prob. MC: {r_tvg['Prob. MC 20g']}\n"
-                            )
-                        if invia_messaggio_telegram_sbloccato(T_ID, "\n".join(righe_tg_v)):
-                            st.success(f"✅ Inviati {len(df_top_tg)} segnali COMPRA su Telegram!")
-                        else:
-                            st.error("❌ Invio fallito: verifica TELEGRAM_TOKEN.")
-        else:
-            st.info("Nessun titolo ha raggiunto il Verdetto COMPRA (Score ≥ 75). Deseleziona la spunta per vedere tutti i titoli scansionati.")
-# ==============================================================================
-# TAB 08: DASHBOARD DRAWDOWN, RECOVERY RATE % & COMPARAZIONE MERCATI (PARTE 1/3)
-# ==============================================================================
-if scelta_modulo == "📊 Dashboard Drawdown & Recovery":
-
-    st.subheader("📊 Dashboard Drawdown, Recovery Rate % & Comparazione Mercati")
-
-    with st.expander("📖 Guida Operativa: Come Leggere il Recovery Rate % e Confrontare i Mercati", expanded=False):
-        st.markdown("""
-        * **Analisi Integrale Automatica:** Elabora **tutto lo storico disponibile (`MAX`)** su **tutti i titoli** di ciascun mercato selezionato.
-        * **Recovery Rate % per Fascia Drawdown (`-10%` → `-80%`):** Misura quante volte un titolo, dopo aver toccato almeno quella soglia di perdita dai massimi, è riuscito a segnare un **nuovo massimo storico (ATH)** (barre verdi) rispetto agli episodi mai recuperati (barre rosse).
-        * **Mappa Efficienza & Classifica Titoli:** Individua quali aziende hanno combinato il miglior rendimento composto (**CAGR %**) con il minor drawdown e la massima velocità di recupero.
-        """)
-
-    MERCATI_DISPONIBILI_DD = {
-        "🇺🇸 USA — S&P 500": ("🇺🇸 USA", "S&P 500", "Tutte (500 titoli)"),
-        "🇺🇸 USA — NASDAQ 100": ("🇺🇸 USA", "NASDAQ 100", "Large Cap (>10B)"),
-        "🇺🇸 USA — NASDAQ Completo": ("🇺🇸 USA", "NASDAQ (Tutti / Tech)", "Large Cap (>10B)"),
-        "🇺🇸 USA — NYSE": ("🇺🇸 USA", "NYSE (New York Stock Exchange)", "Large Cap (>10B)"),
-        "🇮🇹 Italia — FTSE MIB": ("🇮🇹 Italia (Borsa Italiana)", "FTSE MIB", "Large Cap (>10B)"),
-        "🇮🇹 Italia — Mid Cap": ("🇮🇹 Italia (Borsa Italiana)", "FTSE Italia Mid Cap", "Mid Cap (2B–10B)"),
-        "🇮🇹 Italia — Tutte (.MI Completo)": ("🇮🇹 Italia (Borsa Italiana)", "Tutte (.MI Completo)", "Tutte le Cap"),
-        "🇪🇺 Europa — EURO STOXX 50": ("🇪🇺 Europa", "EURO STOXX 50", "Large Cap (>10B)"),
-        "🇪🇺 Europa — DAX 40": ("🇪🇺 Europa", "DAX 40 (Germania .DE)", "Large Cap (>10B)"),
-        "🪙 Crypto — Top 30 (TOTAL 1 & 2)": ("🪙 Crypto", "TOTAL 1 & 2 (Top 30)", "Large Cap (>10B)"),
-    }
-
-    mercati_scelti = st.multiselect(
-        "🌍 Seleziona i Mercati da Comparare (calcolo automatico su tutti i titoli e storico massimo):",
-        options=list(MERCATI_DISPONIBILI_DD.keys()),
-        default=[
-            "🇺🇸 USA — S&P 500",
-            "🇺🇸 USA — NASDAQ 100",
-            "🇺🇸 USA — NASDAQ Completo",
-            "🇺🇸 USA — NYSE"
-        ],
-        max_selections=5,
-        key="ddr_mercati_multi"
-    )
-    ddr_per_val = "max"
-    ddr_per_lbl = "Storico Massimo (Completo)"
-
-    # ==========================================================================
-    # TAB 08: DASHBOARD DRAWDOWN & RECOVERY RATE % (PARTE 2/3 - CALCOLO BATCH)
-    # ==========================================================================
-    @st.cache_data(ttl=1800, show_spinner=False)
-    def _elabora_recovery_mercato(lista_tickers, periodo_yf):
-        soglie_dd = [-80, -70, -60, -50, -40, -30, -20, -10]
-        stats_soglie = {
-            s: {"totale": 0, "recuperati": 0, "non_recuperati": 0, "titoli": set(), "giorni_rec": []}
-            for s in soglie_dd
-        }
-        righe_titoli = []
-
-        for i in range(0, len(lista_tickers), 30):
-            blocco = lista_tickers[i:i + 30]
-            try:
-                raw_b = yf.download(
-                    tickers=blocco,
-                    period=periodo_yf,
-                    interval="1d",
-                    group_by="ticker",
-                    auto_adjust=True,
-                    threads=False,
-                    progress=False
-                )
-            except Exception:
-                continue
-
-            for tk in blocco:
-                try:
-                    if isinstance(raw_b.columns, pd.MultiIndex):
-                        if tk not in raw_b.columns.get_level_values(0):
-                            continue
-                        s_close = raw_b[tk]["Close"].astype(float).dropna()
-                    else:
-                        s_close = raw_b["Close"].astype(float).dropna()
-
-                    if len(s_close) < 120:
-                        continue
-
-                    vals = s_close.values
-                    rets = s_close.pct_change().dropna()
-                    anni_eff = len(rets) / 252.0
-                    cagr = (((vals[-1] / vals[0]) ** (1.0 / max(0.2, anni_eff))) - 1.0) * 100.0
-                    vol_ann = float(rets.std() * np.sqrt(252.0) * 100.0)
-                    sharpe = float((rets.mean() / rets.std()) * np.sqrt(252.0)) if rets.std() > 0 else 0.0
-
-                    running_max = float(vals[0])
-                    peak_i = 0
-                    min_dd_ciclo = 0.0
-                    max_dd_assoluto = 0.0
-                    durate_rec_tk = []
-
-                    for idx_k in range(1, len(vals)):
-                        p_c = float(vals[idx_k])
-                        if p_c >= running_max:
-                            if min_dd_ciclo <= -0.10:
-                                gg_rec = idx_k - peak_i
-                                durate_rec_tk.append(gg_rec)
-                                for s in soglie_dd:
-                                    if min_dd_ciclo <= (s / 100.0):
-                                        stats_soglie[s]["totale"] += 1
-                                        stats_soglie[s]["recuperati"] += 1
-                                        stats_soglie[s]["titoli"].add(tk)
-                                        stats_soglie[s]["giorni_rec"].append(gg_rec)
-                            running_max = p_c
-                            peak_i = idx_k
-                            min_dd_ciclo = 0.0
-                        else:
-                            dd_c = (p_c - running_max) / running_max
-                            if dd_c < min_dd_ciclo:
-                                min_dd_ciclo = dd_c
-                            if dd_c < max_dd_assoluto:
-                                max_dd_assoluto = dd_c
-
-                    dd_attuale = ((float(vals[-1]) - running_max) / running_max) * 100.0
-                    if min_dd_ciclo <= -0.10:
-                        for s in soglie_dd:
-                            if min_dd_ciclo <= (s / 100.0):
-                                stats_soglie[s]["totale"] += 1
-                                stats_soglie[s]["non_recuperati"] += 1
-                                stats_soglie[s]["titoli"].add(tk)
-
-                    righe_titoli.append({
-                        "Ticker": tk.replace("-USD", ""),
-                        "Ticker_Full": tk,
-                        "Descrizione": _ottieni_descrizione_ticker(tk),
-                        "Prezzo": round(float(vals[-1]), 2),
-                        "CAGR %": round(cagr, 2),
-                        "Volatilità %": round(vol_ann, 2),
-                        "Sharpe": round(sharpe, 2),
-                        "DD Attuale %": round(dd_attuale, 2),
-                        "Max DD Storico %": round(max_dd_assoluto * 100.0, 2),
-                        "Recupero Mediano (gg)": int(np.median(durate_rec_tk)) if durate_rec_tk else 0
-                    })
-                except Exception:
-                    continue
-
-        righe_fasce = []
-        for s in soglie_dd:
-            tot = stats_soglie[s]["totale"]
-            rec = stats_soglie[s]["recuperati"]
-            non_rec = stats_soglie[s]["non_recuperati"]
-            rate = (rec / tot * 100.0) if tot > 0 else 0.0
-            med_gg = int(np.median(stats_soglie[s]["giorni_rec"])) if stats_soglie[s]["giorni_rec"] else 0
-            righe_fasce.append({
-                "Soglia": f"{s}%",
-                "Soglia_Num": s,
-                "Episodi Totali": tot,
-                "Titoli Coinvolti": len(stats_soglie[s]["titoli"]),
-                "Recuperati": rec,
-                "NON Recuperati": non_rec,
-                "Recovery Rate %": round(rate, 1),
-                "Recupero Mediano (gg)": med_gg
-            })
-
-        return pd.DataFrame(righe_titoli), pd.DataFrame(righe_fasce)
-
-    if st.button("📊 Avvia Comparazione Multi-Mercato & Recovery Rate", type="primary", use_container_width=True, key="btn_run_ddr_multi"):
-        if not mercati_scelti:
-            st.error("❌ Seleziona almeno un mercato da analizzare.")
-        else:
-            archivio_mercati = {}
-            barra_ddr = st.progress(0.0, text="Analisi comparativa dei listini in corso...")
-            for idx_m, m_lbl in enumerate(mercati_scelti):
-                barra_ddr.progress((idx_m + 1) / len(mercati_scelti), text=f"Elaborazione {m_lbl}...")
-                mac, bor, cap = MERCATI_DISPONIBILI_DD[m_lbl]
-                tk_str, _ = scarica_paniere_universale(mac, bor, cap)
-                lista_tk = [t.strip().upper() for t in tk_str.split(",") if t.strip()]
-                df_tk_m, df_fs_m = _elabora_recovery_mercato(tuple(lista_tk), ddr_per_val)
-                archivio_mercati[m_lbl] = {"titoli": df_tk_m, "fasce": df_fs_m}
-            barra_ddr.empty()
-            st.session_state["ddr_archivio_cache"] = archivio_mercati
-            st.session_state["ddr_periodo_usato"] = ddr_per_lbl
-    # ==========================================================================
-    # TAB 08: DASHBOARD DRAWDOWN & RECOVERY RATE % (PARTE 3/3 - GRAFICI & TAB)
-    # ==========================================================================
-    if "ddr_archivio_cache" in st.session_state and st.session_state["ddr_archivio_cache"]:
-        archivio = st.session_state["ddr_archivio_cache"]
-        per_usato = st.session_state.get("ddr_periodo_usato", "")
-
-        # 1. TABELLA COMPARATIVA TRA TUTTI I MERCATI SELEZIONATI
-        st.markdown(f"##### 🌍 Tabella Comparativa Diretta tra Mercati ({per_usato})")
-        righe_comp_mkt = []
-        fig_comp_rates = grp.Figure()
-
-        for m_nome, dati_m in archivio.items():
-            df_t_m = dati_m["titoli"]
-            df_f_m = dati_m["fasce"]
-            if df_t_m.empty or df_f_m.empty:
-                continue
-
-            rec_20 = float(df_f_m[df_f_m["Soglia_Num"] == -20]["Recovery Rate %"].iloc[0])
-            rec_50 = float(df_f_m[df_f_m["Soglia_Num"] == -50]["Recovery Rate %"].iloc[0])
-            rec_70 = float(df_f_m[df_f_m["Soglia_Num"] == -70]["Recovery Rate %"].iloc[0])
-
-            righe_comp_mkt.append({
-                "Mercato / Indice": m_nome,
-                "Titoli Analizzati": len(df_t_m),
-                "CAGR Mediano %": round(float(df_t_m["CAGR %"].median()), 2),
-                "Sharpe Mediano": round(float(df_t_m["Sharpe"].median()), 2),
-                "Max DD Mediano %": round(float(df_t_m["Max DD Storico %"].median()), 2),
-                "DD Attuale Mediano %": round(float(df_t_m["DD Attuale %"].median()), 2),
-                "Recovery Rate DD ≤ -20%": f"{rec_20:.1f}%",
-                "Recovery Rate DD ≤ -50%": f"{rec_50:.1f}%",
-                "Recovery Rate DD ≤ -70%": f"{rec_70:.1f}%",
-                "Recupero Mediano (gg)": int(df_t_m["Recupero Mediano (gg)"].median())
-            })
-
-            fig_comp_rates.add_trace(grp.Scatter(
-                x=df_f_m["Soglia"],
-                y=df_f_m["Recovery Rate %"],
-                mode="lines+markers",
-                name=m_nome,
-                line=dict(width=2.6),
-                marker=dict(size=8)
-            ))
-
-        if righe_comp_mkt:
-            st.dataframe(pd.DataFrame(righe_comp_mkt), use_container_width=True, hide_index=True)
-
-            fig_comp_rates.update_layout(
-                template="plotly_dark",
-                title="Curva Comparativa Recovery Rate % per Fascia di Drawdown (-80% → -10%)",
-                xaxis_title="Soglia Drawdown dal Massimo",
-                yaxis_title="% Episodi Recuperati con Nuovo Massimo",
-                yaxis=dict(range=[0, 105]),
-                height=380,
-                margin=dict(l=20, r=20, t=40, b=20),
-                legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1)
-            )
-            st.plotly_chart(fig_comp_rates, use_container_width=True, key="ddr_chart_comp_curves")
-
-        st.markdown("---")
-
-        # 2. SCHEDE DETTAGLIATE CON TAB DEDICATO PER CIASCUN MERCATO
-        tabs_mkt = st.tabs(list(archivio.keys()))
-        for m_nome, tab_m in zip(archivio.keys(), tabs_mkt):
-            with tab_m:
-                df_t_sub = archivio[m_nome]["titoli"]
-                df_f_sub = archivio[m_nome]["fasce"]
-
-                if df_t_sub.empty:
-                    st.warning("Dati non disponibili per questo mercato.")
-                    continue
-
-                g_left, g_right = st.columns([1.15, 1.0])
-
-                # Grafico A: Barre Impilate Recuperati / Non Recuperati + % Recovery Rate
-                with g_left:
-                    fig_rec_bar = make_subplots(specs=[[{"secondary_y": True}]])
-                    fig_rec_bar.add_trace(
-                        grp.Bar(
-                            x=df_f_sub["Soglia"],
-                            y=df_f_sub["Recuperati"],
-                            name="✅ Recuperati (Nuovo ATH)",
-                            marker_color="#22c55e",
-                            text=df_f_sub["Recuperati"],
-                            textposition="inside"
-                        ),
-                        secondary_y=False
-                    )
-                    fig_rec_bar.add_trace(
-                        grp.Bar(
-                            x=df_f_sub["Soglia"],
-                            y=df_f_sub["NON Recuperati"],
-                            name="❌ NON Recuperati",
-                            marker_color="#ef4444",
-                            text=df_f_sub["NON Recuperati"],
-                            textposition="inside"
-                        ),
-                        secondary_y=False
-                    )
-                    fig_rec_bar.add_trace(
-                        grp.Scatter(
-                            x=df_f_sub["Soglia"],
-                            y=df_f_sub["Recovery Rate %"],
-                            mode="lines+markers+text",
-                            name="% Recovery Rate",
-                            line=dict(color="#f59e0b", width=3),
-                            text=[f"{int(round(v))}%" for v in df_f_sub["Recovery Rate %"]],
-                            textposition="top center",
-                            textfont=dict(color="#fbbf24", size=11, weight="bold")
-                        ),
-                        secondary_y=True
-                    )
-                    fig_rec_bar.update_layout(
-                        template="plotly_dark",
-                        barmode="stack",
-                        title=f"Recovery Storico per Fascia Drawdown — {m_nome}",
-                        height=440,
-                        margin=dict(l=15, r=15, t=40, b=20),
-                        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0)
-                    )
-                    fig_rec_bar.update_yaxes(title_text="Numero Episodi", secondary_y=False)
-                    fig_rec_bar.update_yaxes(title_text="% Recovery Rate", range=[0, 110], secondary_y=True, showgrid=False)
-                    st.plotly_chart(fig_rec_bar, use_container_width=True, key=f"ddr_bar_{m_nome}")
-
-                # Grafico B: Mappa Efficienza CAGR vs Max Drawdown dei Singoli Titoli
-                with g_right:
-                    fig_scat_m = grp.Figure()
-                    fig_scat_m.add_trace(grp.Scatter(
-                        x=df_t_sub["Max DD Storico %"].abs(),
-                        y=df_t_sub["CAGR %"],
-                        mode="markers+text",
-                        text=df_t_sub["Ticker"],
-                        textposition="top center",
-                        textfont=dict(size=9, color="#cbd5e1"),
-                        marker=dict(
-                            size=10,
-                            color=df_t_sub["Sharpe"],
-                            colorscale="Viridis",
-                            showscale=True,
-                            colorbar=dict(title="Sharpe")
-                        ),
-                        hovertemplate="<b>%{text}</b><br>Max DD: -%{x:.1f}%<br>CAGR: %{y:.1f}%<extra></extra>"
-                    ))
-                    fig_scat_m.update_layout(
-                        template="plotly_dark",
-                        title=f"Resilienza Titoli: Max Drawdown % vs CAGR % — {m_nome}",
-                        xaxis_title="Profondità Max Drawdown Assoluto (%)",
-                        yaxis_title="Rendimento Annuo Composto CAGR (%)",
-                        height=440,
-                        margin=dict(l=15, r=15, t=40, b=20)
-                    )
-                    st.plotly_chart(fig_scat_m, use_container_width=True, key=f"ddr_scat_{m_nome}")
-
-                # Tabella Dettaglio Fasce + Classifica Titoli
-                st.markdown("##### 📋 Tabella Recovery Rate % per Soglia Drawdown")
-                st.dataframe(df_f_sub.drop(columns=["Soglia_Num"]), use_container_width=True, hide_index=True)
-
-                st.markdown(f"##### 🏆 Classifica Titoli {m_nome} (Clicca su una riga per aprire il grafico su TradingView Pro)")
-                df_t_sorted = df_t_sub.sort_values(by="Sharpe", ascending=False).reset_index(drop=True)
-                ev_m_tab = st.dataframe(
-                    df_t_sorted.drop(columns=["Ticker_Full"]),
-                    use_container_width=True,
-                    hide_index=True,
-                    on_select="rerun",
-                    selection_mode="single-row",
-                    key=f"ddr_df_tk_{m_nome}"
-                )
-
-                sel_m_r = ev_m_tab.get("selection", {}).get("rows", []) if isinstance(ev_m_tab, dict) else getattr(ev_m_tab.selection, "rows", [])
-                if len(sel_m_r) > 0 and sel_m_r[0] < len(df_t_sorted):
-                    tk_jump_m = str(df_t_sorted.iloc[sel_m_r[0]]["Ticker_Full"])
-                    st.session_state["tv_test_tk"] = tk_jump_m
-                    st.session_state["menu_navigazione_moduli"] = "🧪 TradingView Pro"
-                    st.session_state["jump_to_modulo"] = "🧪 TradingView Pro"
-                    st.rerun()
