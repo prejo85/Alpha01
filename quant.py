@@ -5955,7 +5955,7 @@ if scelta_modulo == "📊 Dashboard Drawdown & Recovery":
 # ==============================================================================
 # TAB 09: SCANNER 5-FATTORI — BLOCCO 2/8 (GUIDA OPERATIVA)
 # ==============================================================================
-if scelta_modulo == "🧭 Tab 09: Scanner 5-Fattori":
+if scelta_modulo == "🧭 Scanner 5-Fattori":
 
     st.subheader("🧭 Tab 09: Scanner 5-Fattori — Verdetto Quantitativo & Studio Completo")
 
