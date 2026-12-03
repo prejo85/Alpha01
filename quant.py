@@ -3220,7 +3220,7 @@ if scelta_modulo == "🧪 TradingView Pro":
         fig_tv.update_yaxes(title_text="Vol", row=curr_row, col=1)
         curr_row += 1
     # ==========================================================================
-    # TAB 19: BLOCCO 4B - OSCILLATORI, SWITCH MOUSE & CATTURA CLIC
+    # TAB 19: BLOCCO 4B - OSCILLATORI & STRUMENTI NATIVI PLOTLY
     # ==========================================================================
     if has_osc:
         if tv_sub_osc == "RSI (14)":
@@ -3248,13 +3248,27 @@ if scelta_modulo == "🧪 TradingView Pro":
             fig_tv.add_hline(y=100.0, line_dash="dot", line_color="rgba(255,255,255,0.25)", row=curr_row, col=1)
             fig_tv.update_yaxes(title_text=f"RS ({tv_bench_rs})", row=curr_row, col=1)
 
-    tv_interazione = st.radio(
-        "Modalità Mouse sul Grafico:",
-        ["✏️ Clicca per Disegnare (Alert & Livelli)", "✋ Trascina per Spostare (Pan)"],
+    # Selettore diretto degli strumenti nativi di Plotly (trascinamento fluido con il mouse)
+    tv_plotly_mode = st.radio(
+        "Strumento Mouse Nativo Plotly:",
+        [
+            "📐 Traccia Linea Libera (Trascina)",
+            "⬜ Traccia Rettangolo / Zona (Trascina)",
+            "🎯 Clicca per Alert & Size (Punti)",
+            "✋ Sposta Grafico (Pan)"
+        ],
         horizontal=True,
-        key="tv_mouse_mode"
+        key="tv_native_plotly_mode"
     )
-    drag_attivo = "select" if "Disegnare" in tv_interazione else "pan"
+
+    if "Linea Libera" in tv_plotly_mode:
+        drag_attivo = "drawline"
+    elif "Rettangolo" in tv_plotly_mode:
+        drag_attivo = "drawrect"
+    elif "Alert & Size" in tv_plotly_mode:
+        drag_attivo = "select"
+    else:
+        drag_attivo = "pan"
 
     fig_tv.update_layout(
         template="plotly_dark",
@@ -3265,21 +3279,39 @@ if scelta_modulo == "🧪 TradingView Pro":
         dragmode=drag_attivo,
         hovermode="closest",
         hoverdistance=30,
+        newshape=dict(
+            line=dict(color="#38bdf8", width=2.2),
+            fillcolor="rgba(56, 189, 248, 0.15)"
+        ),
         legend=dict(orientation="h", yanchor="bottom", y=1.01, xanchor="right", x=1)
     )
     fig_tv.update_yaxes(type="log" if tv_log_scale else "linear", fixedrange=False, row=1, col=1)
     fig_tv.update_xaxes(range=(d_start, d_future), fixedrange=False)
 
+    st.caption("💡 In modalità **Traccia Linea Libera** o **Rettangolo** puoi disegnare direttamente trascinando il mouse e cancellare con l'icona gomma (**Erase active shape**) nella barra in alto a destra.")
+
     ev_tv = st.plotly_chart(
         fig_tv,
         use_container_width=True,
-        config={"scrollZoom": True, "displayModeBar": True},
+        config={
+            "scrollZoom": True,
+            "displayModeBar": True,
+            "edits": {
+                "shapePosition": True
+            },
+            "modeBarButtonsToAdd": [
+                "drawline",
+                "drawopenpath",
+                "drawrect",
+                "eraseshape"
+            ]
+        },
         key=f"tv_lab_chart_{tv_ticker}_{tv_tf}_{drag_attivo}_{len(st.session_state['tv_shapes_list'])}_{st.session_state['tv_pt_a'] is not None}",
         on_select="rerun",
         selection_mode=["points"]
     )
 
-    if ev_tv is not None:
+    if ev_tv is not None and drag_attivo == "select":
         sel_tv = ev_tv.get("selection", {}) if isinstance(ev_tv, dict) else getattr(ev_tv, "selection", {})
         pts_tv = sel_tv.get("points", []) if isinstance(sel_tv, dict) else getattr(sel_tv, "points", [])
         if len(pts_tv) > 0:
