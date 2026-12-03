@@ -3123,22 +3123,24 @@ if scelta_modulo == "🧪 TradingView Pro":
     d_end = df_tv.index.max()
     d_future = d_end + (step_tempo * 30)
 
-    p_min_g, p_max_g = float(low_s.min()) * 0.90, float(high_s.max()) * 1.10
-    livelli_y_liberi = np.linspace(p_min_g, p_max_g, 45)
-    date_griglia = list(df_tv.index[::max(1, len(df_tv) // 60)]) + [d_end + step_tempo * k for k in range(1, 29, 1)]
+    # Griglia ad alta risoluzione su tutto il piano (inclusa l'area futura a destra)
+    p_min_g, p_max_g = float(low_s.min()) * 0.85, float(high_s.max()) * 1.15
+    livelli_y_liberi = np.linspace(p_min_g, p_max_g, 90)
+    tutti_ts = list(df_tv.index) + [d_end + step_tempo * k for k in range(1, 31)]
+    date_griglia = tutti_ts[::max(1, len(tutti_ts) // 90)]
 
-    xm, ym = [], []
-    for dt_g in date_griglia:
-        for y_g in livelli_y_liberi:
-            xm.append(dt_g)
-            ym.append(float(y_g))
+    grid_x, grid_y = np.meshgrid(date_griglia, livelli_y_liberi)
+    xm = grid_x.ravel()
+    ym = grid_y.ravel()
 
-    fig_tv.add_trace(grp.Scatter(
+    fig_tv.add_trace(grp.Scattergl(
         x=xm, y=ym, mode="markers",
-        marker=dict(size=16, opacity=0.01, color="#38bdf8"),
+        marker=dict(size=18, opacity=0.005, color="#38bdf8"),
         showlegend=False,
-        hovertemplate="Data: %{x|%Y-%m-%d}<br>Prezzo: <b>%{y:.2f} $</b><extra></extra>"
+        name="Griglia Clic",
+        hovertemplate="Data: %{x|%Y-%m-%d %H:%M}<br>Prezzo: <b>%{y:.2f} $</b><extra></extra>"
     ), row=1, col=1)
+
 
     colori_ema = {"EMA20": "#38bdf8", "EMA50": "#f59e0b", "EMA100": "#a855f7", "EMA200": "#ef4444"}
     for col_e, col_hex in colori_ema.items():
@@ -3331,17 +3333,26 @@ if scelta_modulo == "🧪 TradingView Pro":
             fig_tv.update_yaxes(title_text=f"RS ({tv_bench_rs})", row=curr_row, col=1)
 
     fig_tv.update_layout(
-        template="plotly_dark", height=720, margin=dict(l=20, r=20, t=15, b=15),
-        xaxis_rangeslider_visible=False, clickmode="event+select", dragmode="pan", hovermode="closest",
+        template="plotly_dark",
+        height=720,
+        margin=dict(l=20, r=20, t=15, b=15),
+        xaxis_rangeslider_visible=False,
+        clickmode="event+select",
+        dragmode="zoom",  # 'zoom' evita che il clic singolo venga mangiato dal 'pan'
+        hovermode="closest",
+        hoverdistance=35, # Aggancia sempre il punto più vicino anche cliccando nel vuoto
         legend=dict(orientation="h", yanchor="bottom", y=1.01, xanchor="right", x=1)
     )
     fig_tv.update_yaxes(type="log" if tv_log_scale else "linear", fixedrange=False, row=1, col=1)
     fig_tv.update_xaxes(range=(d_start, d_future), fixedrange=False)
 
     ev_tv = st.plotly_chart(
-        fig_tv, use_container_width=True, config={"scrollZoom": True},
+        fig_tv,
+        use_container_width=True,
+        config={"scrollZoom": True, "displayModeBar": True},
         key=f"tv_lab_chart_{tv_ticker}_{tv_tf}_{len(st.session_state['tv_shapes_list'])}_{st.session_state['tv_pt_a'] is not None}",
-        on_select="rerun", selection_mode="points"
+        on_select="rerun",
+        selection_mode=["points"]
     )
 
     if ev_tv is not None:
@@ -3350,9 +3361,11 @@ if scelta_modulo == "🧪 TradingView Pro":
         if len(pts_tv) > 0:
             pt_click = pts_tv[-1]
             x_clk = str(pt_click.get("x", ""))
-            y_clk = float(pt_click.get("y", 0.0))
+            # Supporta sia punti della griglia ('y') sia eventuali clic sulle candele ('close')
+            y_raw = pt_click.get("y", pt_click.get("close", 0.0))
+            y_clk = float(y_raw) if y_raw is not None else 0.0
 
-            if x_clk and y_clk > 0:
+            if x_clk and y_clk != 0.0:
                 if "Orizzontale" in tv_tool:
                     st.session_state["tv_shapes_list"].append({"ticker": tv_ticker, "type": "horizontal", "x0": x_clk, "y0": y_clk})
                     st.rerun()
@@ -3377,6 +3390,7 @@ if scelta_modulo == "🧪 TradingView Pro":
                             })
                             st.session_state["tv_pt_a"] = None
                             st.rerun()
+
     # ==========================================================================
     # TAB 19: PARTE 5A - SYNC GITHUB, SIZING & PULSANTI CONTROLLO
     # ==========================================================================
