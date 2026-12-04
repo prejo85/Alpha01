@@ -25,19 +25,6 @@
         "Soglia_Corpo_Pct": 80.0,
         "Stato": "ATTIVO"
     },
-    "MZTI_1d_horizontal_2": {
-        "Ticker": "MZTI",
-        "Timeframe_Label": "Giornaliero (1D)",
-        "Timeframe": "1d",
-        "Tipo_Geometria": "horizontal",
-        "x0": "2026-06-26",
-        "x1": "2026-12-03 00:00:00",
-        "y0": 114.54999923706055,
-        "y1": 114.54999923706055,
-        "Regola": "Rottura Livello Orizzontale (114.55$)",
-        "Soglia_Corpo_Pct": 80.0,
-        "Stato": "ATTIVO"
-    },
     "FFIV_1d_horizontal_3": {
         "Ticker": "FFIV",
         "Timeframe_Label": "Giornaliero (1D)",
