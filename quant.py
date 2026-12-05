@@ -383,7 +383,7 @@ def scarica_paniere_universale(macro_mercato, borsa_indice, cap_scelta):
                 motivo_err = f"HTTP {res.status_code}"
 
             elif borsa_indice == "NASDAQ 100":
-                url_nq100 = "https://nasdaq.com"
+                url_nq100 = "https://api.nasdaq.com/api/screener/stocks?tableonly=true&limit=25&offset=0&download=true"
                 res = requests.get(url_nq100, headers=headers_nq, timeout=15)
                 if res.status_code == 200:
                     rows_nq = res.json().get("data", {}).get("rows", [])
@@ -396,6 +396,7 @@ def scarica_paniere_universale(macro_mercato, borsa_indice, cap_scelta):
                         if mc > 0:
                             cand_nq.append((sym, mc))
                     cand_nq.sort(key=lambda x: x[1], reverse=True)
+                    nq_syms = [s for s, _ in cand_nq[:100]]
                     if len(nq_syms) >= 50:
                         return ",".join(nq_syms), f"🌐 Live NASDAQ 100 ({len(nq_syms)} titoli)"
                 motivo_err = f"HTTP {res.status_code}"
