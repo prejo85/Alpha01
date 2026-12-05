@@ -3518,8 +3518,6 @@ if scelta_modulo == "🧪 TradingView Pro":
                 pz_man = (rischio_usd_tv / dist_man) if dist_man > 0 else 0.0
                 st.metric("Taglia Calcolata", f"{pz_man:.2f} Pz", f"Noz: ${pz_man * man_entry:,.0f} | Rischio: ${rischio_usd_tv:.0f}")
 
-            b_rr1, b_rr2 = st.columns(2)
-            with b_rr1:
             if st.button("➕ Disegna Posizione con Size sul Grafico", type="secondary", use_container_width=True):
                 if man_entry != man_sl:
                     st.session_state["tv_shapes_list"].append({
