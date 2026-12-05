@@ -1564,6 +1564,64 @@ def _sync_file_github(percorso_file, contenuto_dict, messaggio_commit):
     except Exception as ex:
         return False, str(ex)
 
+def carica_json_cloud(percorso_file):
+    """Carica un file JSON locale; se mancante, lo scarica automaticamente da GitHub."""
+    if not os.path.exists(percorso_file):
+        gh_token = os.getenv("GITHUB_TOKEN")
+        gh_repo = os.getenv("GITHUB_REPO")
+        if gh_token and gh_repo:
+            try:
+                url_api = f"https://github.com{gh_repo.strip('/')}/contents/{percorso_file}"
+                headers = {"Authorization": f"token {gh_token}", "Accept": "application/vnd.github.v3+json"}
+                res = requests.get(url_api, headers=headers, timeout=8)
+                if res.status_code == 200:
+                    raw_txt = base64.b64decode(res.json().get("content", "")).decode("utf-8")
+                    with open(percorso_file, "w", encoding="utf-8") as f_init:
+                        f_init.write(raw_txt)
+            except Exception:
+                pass
+
+    if os.path.exists(percorso_file):
+        try:
+            with open(percorso_file, "r", encoding="utf-8") as f_r:
+                dati = json.load(f_r)
+            return dati if isinstance(dati, dict) else {}
+        except Exception:
+            return {}
+    return {}
+
+
+def salva_json_cloud(percorso_file, contenuto_dict, messaggio_commit):
+    """Salva un dizionario su file JSON locale e lo sincronizza su GitHub."""
+    with open(percorso_file, "w", encoding="utf-8") as f_w:
+        json.dump(contenuto_dict, f_w, indent=4)
+    return _sync_file_github(percorso_file, contenuto_dict, messaggio_commit)
+
+
+def gestisci_alert_cloud(azione="leggi", nuovi_items=None, filtra_rimozione=None, msg_commit="Aggiornamento alert"):
+    """Punto unico di accesso per leggere, aggiungere o eliminare alert in alerts_geometrici_v2.json."""
+    file_alerts = "alerts_geometrici_v2.json"
+    db_alerts = carica_json_cloud(file_alerts)
+
+    if azione == "leggi":
+        return db_alerts, True, ""
+
+    if azione == "aggiungi" and isinstance(nuovi_items, dict):
+        db_alerts.update(nuovi_items)
+        ok_gh, msg_gh = salva_json_cloud(file_alerts, db_alerts, msg_commit)
+        return db_alerts, ok_gh, msg_gh
+
+    if azione == "elimina" and callable(filtra_rimozione):
+        chiavi_da_togliere = [k for k, v in db_alerts.items() if filtra_rimozione(k, v)]
+        if chiavi_da_togliere:
+            for k in chiavi_da_togliere:
+                del db_alerts[k]
+            ok_gh, msg_gh = salva_json_cloud(file_alerts, db_alerts, msg_commit)
+            return db_alerts, ok_gh, msg_gh
+        return db_alerts, True, "Nessun alert da rimuovere"
+
+    return db_alerts, False, "Azione non valida"
+
 
 def registra_posizione_in_portafoglio(ticker, direzione, pezzi, prezzo_ingresso, stop_loss=0.0, take_profit=0.0, strategia="FinecoX OMS"):
     """Salva o aggiorna una posizione reale in posizioni_z.json e sincronizza su GitHub."""
