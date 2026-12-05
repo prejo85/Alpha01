@@ -1496,6 +1496,10 @@ opzioni_menu = [
     "🎲 Monte Carlo & Value at Risk",
     "🤖 Meta-Labeling AI (Random Forest)",
     "🔬 Walk-Forward & Deflated Sharpe",
+    "📡 Area Segnali, Macro Breadth & Esecuzione FinecoX",
+    "🛡️ Screener Indici & VIX",
+    "📉 Drop Giornaliero Cumulato",
+    "🤖 Esecuzione OMS / EMS (Bracket API)",
 ]
 
 if "modulo_attivo" not in st.session_state:
@@ -2082,6 +2086,28 @@ if scelta_modulo == "🏠 Home Page":
                 },
             ]
         },
+        "📡 Area Segnali, Macro Breadth & Esecuzione FinecoX": {
+            "sottotitolo": "Screener Indici/VIX con backtest ETF Fineco, indicatore stress Market Breadth e ticket ordini Bracket.",
+            "badge": "3 Studi Attivi",
+            "key_cat": "cat_oms_macro",
+            "moduli": [
+                {
+                    "titolo": "🛡️ Screener Indici & VIX",
+                    "desc": "Correlazione rolling Indici/VIX, p-value, regimi di panico e segnali swing su ETF Fineco.",
+                    "key_btn": "go_vix_cat"
+                },
+                {
+                    "titolo": "📉 Drop Giornaliero Cumulato",
+                    "desc": "Misura lo stress interno (Market Breadth) contando i crolli giornalieri su S&P 500 e NASDAQ 100.",
+                    "key_btn": "go_drop_cat"
+                },
+                {
+                    "titolo": "🤖 Esecuzione OMS / EMS (Bracket API)",
+                    "desc": "Genera ticket operativi FinecoX (Entry + Stop Loss + Take Profit), calcola commissioni e esporta Basket CSV.",
+                    "key_btn": "go_oms_cat"
+                },
+            ]
+        },
 
 
     }
@@ -2261,6 +2287,26 @@ CATEGORIE_PAGINE = {
                 "titolo": "🔬 Walk-Forward & Deflated Sharpe",
                 "desc": "Valida le strategie su finestre al buio Out-of-Sample e calcola il Deflated Sharpe Ratio anti-overfitting.",
                 "key_btn": "go_wf_sub"
+            },
+        ]
+    },
+    "📡 Area Segnali, Macro Breadth & Esecuzione FinecoX": {
+        "descrizione": "Monitoraggio sistemico di volatilità e ampiezza di mercato abbinato alla generazione di ticket ordini FinecoX.",
+        "moduli": [
+            {
+                "titolo": "🛡️ Screener Indici & VIX",
+                "desc": "Correlazione rolling Indici/VIX, p-value, regimi di panico e segnali swing su ETF Fineco.",
+                "key_btn": "go_vix_sub"
+            },
+            {
+                "titolo": "📉 Drop Giornaliero Cumulato",
+                "desc": "Misura lo stress interno (Market Breadth) contando i crolli giornalieri su S&P 500 e NASDAQ 100.",
+                "key_btn": "go_drop_sub"
+            },
+            {
+                "titolo": "🤖 Esecuzione OMS / EMS (Bracket API)",
+                "desc": "Genera ticket operativi FinecoX (Entry + Stop Loss + Take Profit), calcola commissioni e esporta Basket CSV.",
+                "key_btn": "go_oms_sub"
             },
         ]
     },
@@ -8729,3 +8775,327 @@ if scelta_modulo == "🔬 Walk-Forward & Deflated Sharpe":
             applica_crosshair_tv(fig_34, hovermode="x", sync_all_x=False)
             st.plotly_chart(fig_34, use_container_width=True, key="t34_chart_wf_equity", config={"scrollZoom": True})
             st.dataframe(df_folds, use_container_width=True, hide_index=True)
+
+# ==============================================================================
+# MODULO: SCREENER INDICI & VIX (PARTE 1/2 - GUIDA & CORRELAZIONE ROLLING)
+# ==============================================================================
+if scelta_modulo == "🛡️ Screener Indici & VIX":
+
+    st.subheader("🛡️ Laboratorio Correlazione Rolling (2–8 Asset) & Screener Indici/VIX")
+
+    with st.expander("📖 Guida Dettagliata all'Utilizzo: Cosa fa, Correlazione Rolling e Segnali Fineco", expanded=False):
+        st.markdown("""
+        ### 🎯 Cosa fa questo modulo e a cosa serve?
+        1. **Analisi Correlazione Rolling (2–8 Asset):** Mostra quanto due o più mercati si muovono insieme e come questo legame cambia nel tempo, verificando la significatività statistica (**p-value < 0.05**) e le bande di confidenza al 95% (**Fisher Z**).
+        2. **Screener Serale Swing Trading & ETF Fineco:** Incrocia la correlazione a 20 giorni tra Indice e Volatilità implicita (**VIX / VXN**) con l'**RSI(14)**:
+           * **🟢 LONG (Panico Sincronizzato):** Correlazione `< -0,80` (`p < 0.05`) + `RSI(14) < 35` → eccesso di paura seguito spesso da rimbalzo (ETF `CSSPX`, `CNDX`, `EXS1`, `ETFMIB`).
+           * **🔴 SHORT / COPERTURA (Divergenza Anomala):** `RSI(14) > 65` ma correlazione risale sopra `-0,45` → istituzionali comprano protezione mentre i prezzi salgono (ETF inversi `XSPS`, `LQQS`, `DXSN`, `BERMIB`).
+        """)
+
+    st.markdown("### 🔬 1. Analisi Correlazione Rolling & Regimi (2–8 Asset)")
+    SCORCIATOIE_PANIERI = {
+        "🌐 Macro Cross-Asset (Azioni, VIX, Oro, Tech)": "^GSPC, ^VIX, GLD, ^NDX",
+        "🇺🇸 Indici USA & Volatilità": "^GSPC, ^NDX, ^DJI, ^RUT, ^VIX",
+        "🇪🇺 Indici Europa vs Wall Street": "^GSPC, ^GDAXI, FTSEMIB.MI, ^FCHI, ^STOXX50E",
+        "💻 Big Tech & Semiconduttori": "AAPL, MSFT, NVDA, GOOGL, AMZN, META, TSLA",
+        "🪙 Asset Rifugio, Valute & Crypto": "GLD, SLV, EURUSD=X, TLT, BTC-USD, ETH-USD",
+        "🛢️ Materie Prime & Energia": "CL=F, GC=F, SI=F, NG=F, HG=F"
+    }
+
+    scorciatoia_scelta = st.selectbox("⚡ Scorciatoie Panieri Rapidi:", options=list(SCORCIATOIE_PANIERI.keys()), index=0, key="vix_preset_paniere")
+    c_corr1, c_corr2, c_corr3 = st.columns(3)
+    with c_corr1:
+        raw_assets = st.text_input("Ticker da comparare (2–8):", value=SCORCIATOIE_PANIERI[scorciatoia_scelta], key=f"vix_multi_assets_{scorciatoia_scelta}")
+    with c_corr2:
+        finestra_label = st.selectbox("Finestra Rolling:", ["20 Giorni (Breve)", "1 Anno (252g)", "10 Anni (2520g)"], index=1, key="vix_roll_win")
+        win_days = {"20 Giorni (Breve)": 20, "1 Anno (252g)": 252, "10 Anni (2520g)": 2520}[finestra_label]
+    with c_corr3:
+        storico_download = st.selectbox("Storico Dati:", ["5 Anni", "10 Anni", "20 Anni", "Storico Massimo (Max)"], index=3, key="vix_dl_per")
+        mappa_dl = {"5 Anni": "5y", "10 Anni": "10y", "20 Anni": "20y", "Storico Massimo (Max)": "max"}
+
+    if st.button("▶ Esegui Analisi Correlazione Rolling", type="primary", use_container_width=True, key="btn_run_rolling_corr"):
+        lista_assets = [t.strip().upper() for t in raw_assets.split(",") if t.strip()]
+        if len(lista_assets) < 2 or len(lista_assets) > 8:
+            st.error("⚠️ Inserisci un numero di asset compreso tra 2 e 8.")
+        else:
+            with st.spinner("Download serie storiche e calcolo matrici di correlazione..."):
+                dl_data = yf.download(lista_assets, period=mappa_dl[storico_download], auto_adjust=False, progress=False)["Close"]
+                if isinstance(dl_data, pd.Series):
+                    dl_data = dl_data.to_frame(name=lista_assets[0])
+                returns_df = dl_data.dropna().pct_change().dropna()
+
+                if len(returns_df) <= win_days:
+                    st.error(f"⚠️ Dati storici comuni insufficienti ({len(returns_df)}g) per finestra {win_days}g.")
+                else:
+                    if len(lista_assets) >= 3:
+                        corr_matrix = returns_df.tail(win_days).corr()
+                        fig_mat = grp.Figure(data=grp.Heatmap(z=corr_matrix.values, x=corr_matrix.columns, y=corr_matrix.index, colorscale=[[0.0, "#ef4444"], [0.5, "#1e293b"], [1.0, "#22c55e"]], zmin=-1.0, zmax=1.0, text=np.round(corr_matrix.values, 3), texttemplate="%{text}"))
+                        fig_mat.update_layout(template="plotly_dark", height=400, margin=dict(l=20, r=20, t=20, b=20))
+                        st.plotly_chart(fig_mat, use_container_width=True, key="vix_corr_matrix_chart")
+
+                    import itertools
+                    coppie = list(itertools.combinations(lista_assets, 2))
+                    tabs_coppie = st.tabs([f"{a1} / {a2}" for a1, a2 in coppie])
+                    for (asset1, asset2), tab_c in zip(coppie, tabs_coppie):
+                        with tab_c:
+                            r_series = returns_df[asset1].rolling(window=win_days).corr(returns_df[asset2]).dropna()
+                            r_clip = np.clip(r_series, -0.99999, 0.99999)
+                            t_stat = r_clip * np.sqrt((win_days - 2) / (1 - r_clip**2))
+                            p_vals = 2 * (1 - stats.t.cdf(np.abs(t_stat), df=win_days - 2))
+                            z_val = np.arctanh(r_clip)
+                            se = 1.0 / np.sqrt(max(1, win_days - 3))
+                            ci_low, ci_high = np.tanh(z_val - 1.96 * se), np.tanh(z_val + 1.96 * se)
+
+                            fig_pair = grp.Figure()
+                            fig_pair.add_trace(grp.Scatter(x=r_series.index, y=ci_high, mode="lines", line=dict(width=0), showlegend=False))
+                            fig_pair.add_trace(grp.Scatter(x=r_series.index, y=ci_low, mode="lines", line=dict(width=0), fill="tonexty", fillcolor="rgba(148, 163, 184, 0.22)", name="CI 95% (Fisher Z)"))
+                            fig_pair.add_trace(grp.Scatter(x=r_series.index, y=r_series, mode="lines", line=dict(color="#eab308", width=2), name=f"Corr. ({finestra_label})"))
+                            fig_pair.add_hline(y=0.7, line_dash="dot", line_color="#22c55e")
+                            fig_pair.add_hline(y=-0.7, line_dash="dot", line_color="#ef4444")
+                            fig_pair.update_layout(template="plotly_dark", yaxis=dict(range=[-1.05, 1.05]), height=400, margin=dict(l=20, r=20, t=25, b=20))
+                            applica_crosshair_tv(fig_pair, hovermode="x", sync_all_x=False)
+                            st.plotly_chart(fig_pair, use_container_width=True, key=f"pair_chart_{asset1}_{asset2}")
+    # ==========================================================================
+    # MODULO: SCREENER INDICI & VIX (PARTE 2/2 - SCREENER FINECO & BACKTEST)
+    # ==========================================================================
+    st.markdown("---")
+    st.markdown("### 🎯 2. Screener Serale Swing Trading & Backtest Fineco")
+
+    vix_col1, vix_col2, vix_col3 = st.columns(3)
+    with vix_col1:
+        vix_hold_days = st.slider("Holding Period Backtest (Giorni):", min_value=2, max_value=15, value=5, step=1, key="vix_hold")
+    with vix_col2:
+        vix_fee_pct = st.number_input("Commissioni/Spread A/R (%):", min_value=0.0, max_value=2.0, value=0.20, step=0.05, key="vix_fee") / 100.0
+    with vix_col3:
+        vix_periodo = st.selectbox("Orizzonte Backtest:", ["2y", "5y", "10y"], index=1, key="vix_per")
+
+    MARKETS_VIX = {
+        "S&P 500": {"index": "^GSPC", "vol": "^VIX", "fineco_long": "CSSPX", "fineco_short": "XSPS"},
+        "Nasdaq 100": {"index": "^NDX", "vol": "^VXN", "fineco_long": "CNDX", "fineco_short": "LQQS"},
+        "DAX 40": {"index": "^GDAXI", "vol": "^VIX", "fineco_long": "EXS1", "fineco_short": "DXSN"},
+        "FTSE MIB": {"index": "FTSEMIB.MI", "vol": "^VIX", "fineco_long": "ETFMIB", "fineco_short": "BERMIB"}
+    }
+
+    if st.button("🚀 Esegui Screener Indici & Backtest Fineco", type="secondary", use_container_width=True, key="btn_run_vix"):
+        results_vix = []
+        for m_name, m_cfg in MARKETS_VIX.items():
+            try:
+                raw_dl = yf.download([m_cfg["index"], m_cfg["vol"]], period=vix_periodo, auto_adjust=False, progress=False)
+                df = raw_dl["Close"].rename(columns={m_cfg["index"]: "IDX", m_cfg["vol"]: "VOL"}).dropna()
+                if len(df) < 50:
+                    continue
+                df["corr_20"] = df["IDX"].pct_change().rolling(20).corr(df["VOL"].pct_change())
+                corr_c = np.clip(df["corr_20"], -0.9999, 0.9999)
+                t_st = corr_c * np.sqrt(18 / (1 - corr_c**2))
+                df["p_val"] = 2 * (1 - stats.t.cdf(np.abs(t_st), df=18))
+                delta = df["IDX"].diff()
+                df["rsi"] = 100 - (100 / (1 + delta.where(delta > 0, 0).rolling(14).mean() / (-delta.where(delta < 0, 0)).rolling(14).mean().replace(0, 1e-5)))
+                df = df.dropna(subset=["corr_20", "p_val", "rsi"])
+
+                df["signal"] = 0
+                df.loc[(df["corr_20"] < -0.80) & (df["rsi"] < 35) & (df["p_val"] < 0.05), "signal"] = 1
+                df.loc[(df["corr_20"] > -0.45) & (df["rsi"] > 65), "signal"] = -1
+
+                trades, in_trade_until = [], -1
+                for i in range(len(df) - vix_hold_days):
+                    if i <= in_trade_until:
+                        continue
+                    sig = df["signal"].iloc[i]
+                    if sig != 0:
+                        ep, xp = float(df["IDX"].iloc[i + 1]), float(df["IDX"].iloc[i + vix_hold_days])
+                        raw_ret = (xp - ep) / ep if sig == 1 else (ep - xp) / ep
+                        trades.append(raw_ret - vix_fee_pct)
+                        in_trade_until = i + vix_hold_days
+
+                trades = np.array(trades)
+                last = df.iloc[-1]
+                action = f"🟢 LONG ({m_cfg['fineco_long']})" if last["signal"] == 1 else (f"🔴 SHORT ({m_cfg['fineco_short']})" if last["signal"] == -1 else "⚪ NEUTRALE")
+                results_vix.append({
+                    "Mercato": m_name, "Corr 20g": round(float(last["corr_20"]), 3), "P-Value": round(float(last["p_val"]), 4),
+                    "RSI(14)": round(float(last["rsi"]), 1), "Segnale Oggi": action, "Operazioni": len(trades),
+                    "Win Rate %": round((trades > 0).mean() * 100, 1) if len(trades) > 0 else 0.0,
+                    "Rend. Netto %": round((np.prod(1 + trades) - 1) * 100, 1) if len(trades) > 0 else 0.0
+                })
+            except Exception:
+                continue
+        if results_vix:
+            st.dataframe(pd.DataFrame(results_vix), use_container_width=True, hide_index=True)
+# ==============================================================================
+# MODULO: DROP GIORNALIERO CUMULATO (MARKET BREADTH & STRESS)
+# ==============================================================================
+if scelta_modulo == "📉 Drop Giornaliero Cumulato":
+
+    st.subheader("📉 Drop Giornaliero Cumulato — Monitoraggio Stress di Mercato")
+
+    with st.expander("📖 Guida Dettagliata all'Utilizzo: Cosa fa, Parametri e Interpretazione", expanded=False):
+        st.markdown("""
+        ### 🎯 Cosa fa questo modulo e a cosa serve?
+        È un indicatore di **ampiezza di mercato (*Market Breadth*)** che conta quanti componenti di un indice (**NASDAQ 100** o **S&P 500**) subiscono un forte calo giornaliero (es. `≤ -7%`) e li somma su una finestra mobile (*rolling*, es. `5 giorni`):
+        * **🚨 Picchi del conteggio:** Segnalano capitolazione e vendite forzate diffuse (aree storiche di rimbalzo).
+        * **🟢 Conteggio basso con indice in salita:** Trend sano e ordinato.
+        * **⚠️ Divergenza di Deterioramento:** L'indice resta sui massimi ma i crolli interni aumentano (*rotazione difensiva*).
+        """)
+
+    d_col1, d_col2, d_col3, d_col4 = st.columns(4)
+    with d_col1:
+        indice_drop = st.radio("Seleziona Indice:", options=["NASDAQ 100", "S&P 500"], horizontal=True, key="drop_indice_sel")
+    with d_col2:
+        soglia_drop_pct = st.number_input("Soglia drop (%):", min_value=1.0, max_value=25.0, value=7.0, step=0.5, key="drop_soglia_in")
+    with d_col3:
+        rolling_giorni_drop = st.number_input("Rolling (giorni):", min_value=1, max_value=60, value=5, step=1, key="drop_rolling_in")
+    with d_col4:
+        periodo_drop_label = st.selectbox("Orizzonte Storico:", ["1 Anno", "2 Anni", "3 Anni", "5 Anni"], index=1, key="drop_per_sel")
+        mappa_per_drop = {"1 Anno": "1y", "2 Anni": "2y", "3 Anni": "3y", "5 Anni": "5y"}
+
+    if st.button("▶ Esegui Analisi Drop Cumulato", type="primary", use_container_width=True, key="btn_run_drop_cumulato"):
+        tk_str_drop, _ = scarica_paniere_universale("🇺🇸 USA", indice_drop, "Large Cap (>10B)")
+        lista_tk_drop = [t.strip() for t in tk_str_drop.split(",") if t.strip()][:120]
+        ticker_idx_yf = "^NDX" if indice_drop == "NASDAQ 100" else "^GSPC"
+
+        with st.spinner(f"Analisi vettoriale su {len(lista_tk_drop)} componenti di {indice_drop}..."):
+            per_dl = mappa_per_drop[periodo_drop_label]
+            dati_comp = yf.download(tickers=lista_tk_drop, period=per_dl, interval="1d", auto_adjust=False, progress=False)["Close"]
+            dati_idx = yf.download(tickers=ticker_idx_yf, period=per_dl, interval="1d", auto_adjust=False, multi_level_index=False, progress=False)["Close"]
+            if isinstance(dati_idx, pd.DataFrame):
+                dati_idx = dati_idx.squeeze()
+
+        if dati_comp.empty or dati_idx.empty:
+            st.error("❌ Impossibile scaricare i dati storici.")
+            st.stop()
+
+        ret_giornalieri = dati_comp.pct_change() * 100.0
+        conteggio_day = (ret_giornalieri <= -abs(float(soglia_drop_pct))).sum(axis=1)
+        conteggio_rolling = conteggio_day.rolling(window=int(rolling_giorni_drop)).sum()
+
+        df_drop_res = pd.DataFrame({"Indice": dati_idx, "Conteggio_Rolling": conteggio_rolling, "Conteggio_Giorno": conteggio_day}).dropna()
+        val_att_roll = int(df_drop_res["Conteggio_Rolling"].iloc[-1])
+        media_roll = round(float(df_drop_res["Conteggio_Rolling"].mean()), 1)
+
+        k1, k2, k3, k4 = st.columns(4)
+        with k1:
+            st.metric(f"Drop Cumulato ({rolling_giorni_drop}gg)", f"{val_att_roll} eventi", f"Ultima seduta: {int(df_drop_res['Conteggio_Giorno'].iloc[-1])} titoli")
+        with k2:
+            st.metric("Media Storica Rolling", f"{media_roll} eventi", "Baseline normale")
+        with k3:
+            st.metric("Picco Massimo Stress", f"{int(df_drop_res['Conteggio_Rolling'].max())} eventi", f"Il {df_drop_res['Conteggio_Rolling'].idxmax().strftime('%d/%m/%Y')}")
+        with k4:
+            stato_stress = "🚨 STRESS ELEVATO" if val_att_roll > media_roll * 2.5 else ("⚠️ TENSIONE" if val_att_roll > media_roll * 1.2 else "🟢 FASE TRANQUILLA")
+            st.metric("Regime Attuale", stato_stress, f"Soglia <= -{soglia_drop_pct}%")
+
+        fig_drop = make_subplots(specs=[[{"secondary_y": True}]])
+        fig_drop.add_trace(grp.Scatter(x=df_drop_res.index, y=df_drop_res["Indice"], mode="lines", name=f"{indice_drop} (Log)", line=dict(color="#38bdf8", width=2.2)), secondary_y=False)
+        fig_drop.add_trace(grp.Scatter(x=df_drop_res.index, y=df_drop_res["Conteggio_Rolling"], mode="lines", name=f"Drop <= -{soglia_drop_pct}% ({rolling_giorni_drop}gg)", line=dict(color="#ef4444", width=1.8), fill="tozeroy", fillcolor="rgba(239, 68, 68, 0.18)"), secondary_y=True)
+        fig_drop.update_layout(template="plotly_dark", height=520, margin=dict(l=20, r=20, t=30, b=20), dragmode="pan", legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1))
+        fig_drop.update_yaxes(title_text=f"{indice_drop} (Log)", type="log", secondary_y=False)
+        fig_drop.update_yaxes(title_text="Conteggio Crolli", secondary_y=True, showgrid=False)
+        applica_crosshair_tv(fig_drop, hovermode="x", sync_all_x=False)
+        st.plotly_chart(fig_drop, use_container_width=True, key="chart_drop_cumulato", config={"scrollZoom": True})
+
+        ultimi_ret = ret_giornalieri.iloc[-1].dropna()
+        titoli_crollati_oggi = ultimi_ret[ultimi_ret <= -abs(float(soglia_drop_pct))].sort_values()
+        if not titoli_crollati_oggi.empty:
+            st.dataframe(pd.DataFrame({"Ticker": titoli_crollati_oggi.index, "Variazione (%)": np.round(titoli_crollati_oggi.values, 2)}), use_container_width=True, hide_index=True)
+# ==============================================================================
+# MODULO: ESECUZIONE OMS / EMS (TICKET FINECOX + BASKET CSV + BROKER API)
+# ==============================================================================
+if scelta_modulo == "🤖 Esecuzione OMS / EMS (Bracket API)":
+
+    st.subheader("🤖 Order & Execution Management System (FinecoX + Broker API)")
+
+    with st.expander("📖 Guida Dettagliata all'Utilizzo: Come Generare Ticket FinecoX & Basket CSV", expanded=False):
+        st.markdown("""
+        ### 🎯 Cosa fa questo modulo e a cosa serve?
+        Trasforma i livelli calcolati dalla dashboard in **ticket operativi completi (Entry + Stop Loss + Take Profit)** calibrati sulle commissioni reali di **Fineco**:
+        1. **Calcolo Commissionale Fineco:** Calcola l'impatto esatto della tua tariffa (Standard `0,19%` min `2,95€` / max `19€`, USA/Under 30 `3,95 $/€`, Trading Attivo `6,95 €`, o ETF Zero Commissioni `0 €`) sul **Rapporto Rischio/Rendimento Netto**.
+        2. **Ticket Guidato FinecoX:** Mostra i valori esatti da inserire nella maschera *"Ordine + Aggiungi Protezione"* di FinecoX.
+        3. **Coda Ordini & Export Basket CSV:** Accumula più ordini nella sessione e li esporta in CSV.
+        """)
+
+    if "oms_order_log" not in st.session_state:
+        st.session_state["oms_order_log"] = []
+    if "oms_kill_switch" not in st.session_state:
+        st.session_state["oms_kill_switch"] = False
+    if "t40_oms_tk_in" not in st.session_state:
+        st.session_state["t40_oms_tk_in"] = "NVDA"
+    if "t40_oms_qty_in" not in st.session_state:
+        st.session_state["t40_oms_qty_in"] = 15.0
+    if "t40_oms_ent_in" not in st.session_state:
+        st.session_state["t40_oms_ent_in"] = 135.00
+    if "t40_oms_sl_in" not in st.session_state:
+        st.session_state["t40_oms_sl_in"] = 129.50
+    if "t40_oms_tp_in" not in st.session_state:
+        st.session_state["t40_oms_tp_in"] = 146.00
+
+    oms_c1, oms_c2, oms_c3 = st.columns(3)
+    with oms_c1:
+        oms_broker = st.selectbox("Piattaforma di Esecuzione:", ["🇮🇹 FinecoX / PowerDesk (Ticket Protezioni + Basket CSV)", "Alpaca Markets (REST API)", "Interactive Brokers (ib_insync)"], index=0, key="t40_oms_broker_sel")
+    with oms_c2:
+        oms_piano_fineco = st.selectbox("Profilo Commissionale Fineco:", ["Standard 0,19% (Min 2,95€ - Max 19€)", "USA / Under 30 / Fisso (3,95 $/€)", "Trading Attivo (6,95 €)", "ETF / Certificati Zero Commissioni (0 €)"], index=0, key="t40_fineco_fee_sel")
+    with oms_c3:
+        st.markdown("<div style='padding-top:24px;'></div>", unsafe_allow_html=True)
+        if st.button("🚨 KILL-SWITCH EMERGENZA", type="secondary", use_container_width=True, key="t40_oms_btn_kill"):
+            st.session_state["oms_kill_switch"] = not st.session_state["oms_kill_switch"]
+
+    if st.session_state["oms_kill_switch"]:
+        st.error("🛑 **KILL-SWITCH ATTIVO:** Generazione ordini bloccata.")
+
+    b_c1, b_c2, b_c3, b_c4, b_c5 = st.columns(5)
+    with b_c1:
+        oms_tk = st.text_input("Ticker / Simbolo:", key="t40_oms_tk_in").strip().upper()
+    with b_c2:
+        oms_side = st.selectbox("Direzione:", ["BUY (Long)", "SELL (Short - Marginazione)"], key="t40_oms_side_sel")
+    with b_c3:
+        oms_qty = st.number_input("Quantità (Pz):", min_value=0.01, step=1.0, key="t40_oms_qty_in")
+    with b_c4:
+        oms_entry = st.number_input("Prezzo Entry ($/€):", min_value=0.01, step=0.50, key="t40_oms_ent_in")
+    with b_c5:
+        oms_order_type = st.selectbox("Tipo Ordine Madre:", ["LIMIT (A Limite)", "STOP (Condizionato)", "MARKET (A Mercato)"], key="t40_oms_type_sel")
+
+    sl_c1, sl_c2, sl_c3 = st.columns(3)
+    with sl_c1:
+        oms_sl = st.number_input("🛑 Stop Loss ($/€):", min_value=0.01, step=0.50, key="t40_oms_sl_in")
+    with sl_c2:
+        oms_tp = st.number_input("🎯 Take Profit ($/€):", min_value=0.01, step=0.50, key="t40_oms_tp_in")
+    with sl_c3:
+        controvalore_oms = float(oms_entry) * float(oms_qty)
+        fee_singola = min(19.0, max(2.95, controvalore_oms * 0.0019)) if "0,19%" in oms_piano_fineco else (3.95 if "3,95" in oms_piano_fineco else (6.95 if "6,95" in oms_piano_fineco else 0.0))
+        fee_ar = fee_singola * 2.0
+        rischio_netto_tot = (abs(float(oms_entry) - float(oms_sl)) * float(oms_qty)) + fee_ar
+        profitto_netto_tot = max(0.0, (abs(float(oms_tp) - float(oms_entry)) * float(oms_qty)) - fee_ar)
+        rr_oms = profitto_netto_tot / rischio_netto_tot if rischio_netto_tot > 0 else 0.0
+        st.metric(f"Rischio Netto (incl. {fee_ar:.2f} comm.)", f"{rischio_netto_tot:,.2f}", f"R:R Netto = 1 : {rr_oms:.2f} | Noz: {controvalore_oms:,.0f}")
+
+    if st.button("🇮🇹 Genera Ticket FinecoX & Aggiungi a Coda Ordini", type="primary", use_container_width=True, disabled=st.session_state["oms_kill_switch"], key="t40_btn_oms_send"):
+        tipo_clean = str(oms_order_type).split(" ")[0]
+        sl_dist_pct = ((float(oms_sl) - float(oms_entry)) / float(oms_entry)) * 100.0
+        tp_dist_pct = ((float(oms_tp) - float(oms_entry)) / float(oms_entry)) * 100.0
+        azione_fineco = "ACQUISTO (Buy)" if "BUY" in oms_side else "VENDITA SHORT (Marginazione)"
+
+        st.markdown(f"""
+        <div style='background: rgba(15, 23, 42, 0.90); padding: 18px; border-radius: 14px; border: 1px solid rgba(56, 189, 248, 0.50); margin: 12px 0;'>
+            <h4 style='margin-top:0; color:#38bdf8;'>🇮🇹 Ticket Operativo FinecoX — Maschera "Ordine + Aggiungi Protezione"</h4>
+            <p style='margin-bottom:6px; font-size:15px;'>1️⃣ <b>Titolo & Operazione:</b> <code>{oms_tk}</code> &nbsp;|&nbsp; <b>Azione:</b> <b>{azione_fineco}</b> &nbsp;|&nbsp; <b>Quantità:</b> <code>{oms_qty:g}</code> (Controvalore: <b>{controvalore_oms:,.2f}</b>)</p>
+            <p style='margin-bottom:6px; font-size:15px;'>2️⃣ <b>Ordine Madre:</b> <code>{tipo_clean}</code> al prezzo di <b>{oms_entry:.2f}</b></p>
+            <p style='margin-bottom:6px; font-size:15px;'>3️⃣ <b>Protezione Stop Loss:</b> <span style='color:#ef4444; font-weight:bold;'>{oms_sl:.2f}</span> (<code>{sl_dist_pct:+.2f}%</code>)</p>
+            <p style='margin-bottom:0; font-size:15px;'>4️⃣ <b>Protezione Take Profit:</b> <span style='color:#22c55e; font-weight:bold;'>{oms_tp:.2f}</span> (<code>{tp_dist_pct:+.2f}%</code>) &nbsp;|&nbsp; R:R Netto: <b>1 : {rr_oms:.2f}</b></p>
+        </div>
+        """, unsafe_allow_html=True)
+
+        st.session_state["oms_order_log"].insert(0, {
+            "Timestamp": pd.Timestamp.now().strftime("%Y-%m-%d %H:%M:%S"),
+            "Ticker": oms_tk, "Direzione": oms_side, "Tipo": tipo_clean,
+            "Quantita": round(float(oms_qty), 2), "Entry": round(float(oms_entry), 2),
+            "Stop_Loss": round(float(oms_sl), 2), "Take_Profit": round(float(oms_tp), 2),
+            "Comm_AR": round(fee_ar, 2), "R_R_Netto": round(rr_oms, 2)
+        })
+
+    if st.session_state["oms_order_log"]:
+        df_oms_log = pd.DataFrame(st.session_state["oms_order_log"])
+        st.dataframe(df_oms_log, use_container_width=True, hide_index=True)
+        c_exp1, c_exp2 = st.columns(2)
+        with c_exp1:
+            st.download_button("📥 Esporta Basket CSV (Excel & FinecoX)", data=df_oms_log.to_csv(index=False, sep=";").encode("utf-8"), file_name="basket_ordini_finecox.csv", mime="text/csv", use_container_width=True)
+        with c_exp2:
+            if st.button("🗑️ Svuota Coda Ordini", use_container_width=True, key="t40_btn_clear_log"):
+                st.session_state["oms_order_log"] = []
+                st.rerun()
