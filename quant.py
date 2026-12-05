@@ -6,7 +6,6 @@ import plotly.graph_objects as grp
 from plotly.subplots import make_subplots
 import requests
 import json
-import matplotlib.pyplot as plt
 from arch import arch_model
 from scipy import stats
 from scipy.signal import argrelextrema
@@ -373,7 +372,7 @@ def scarica_paniere_universale(macro_mercato, borsa_indice, cap_scelta):
                         if mc > 0:
                             cand.append((sym, mc))
                     # Top 500 società USA per Market Cap decrescente (S&P 500)
-                    cand.sort(key=lambda x: x, reverse=True)
+                    cand.sort(key=lambda x: x[1], reverse=True)
                     top_500 = cand[:500]
                     if "Large Cap" in cap_scelta:
                         selezionati = [s for s, mc in top_500 if mc >= 10_000_000_000]
@@ -396,8 +395,7 @@ def scarica_paniere_universale(macro_mercato, borsa_indice, cap_scelta):
                         mc = _parse_market_cap(r.get("marketCap", "0"))
                         if mc > 0:
                             cand_nq.append((sym, mc))
-                    cand_nq.sort(key=lambda x: x, reverse=True)
-                    nq_syms = [s for s, _ in cand_nq[:100]]
+                    cand_nq.sort(key=lambda x: x[1], reverse=True)
                     if len(nq_syms) >= 50:
                         return ",".join(nq_syms), f"🌐 Live NASDAQ 100 ({len(nq_syms)} titoli)"
                 motivo_err = f"HTTP {res.status_code}"
@@ -480,7 +478,7 @@ def scarica_paniere_universale(macro_mercato, borsa_indice, cap_scelta):
                         sym = str(q.get("symbol", "")).strip()
                         if sym.endswith(suffisso):
                             combinati.append((sym, float(q.get("marketCap", 0) or 0)))
-                combinati.sort(key=lambda x: x, reverse=True)
+                combinati.sort(key=lambda x: x[1], reverse=True)
                 limite_eu = 50 if "50" in borsa_indice else 100
                 selezionati = list(dict.fromkeys([s for s, _ in combinati]))[:limite_eu]
                 return ",".join(selezionati), f"🌐 Live Yahoo Screener {borsa_indice} ({len(selezionati)} titoli)"
@@ -584,7 +582,6 @@ NOMI_STRUMENTI_NOTI = {
     "JPY=X": "Cambio USD / JPY",
     "GBPUSD=X": "Cambio GBP / USD",
     "DX-Y.NYB": "US Dollar Index (DXY)",    
-    "DX-Y.NYB": "US Dollar Index (DXY)",
     # 11 Settori USA (SPDR)
     "XLK": "USA — Tecnologia (Technology Select SPDR)",
     "XLF": "USA — Finanziari (Financial Select SPDR)",
@@ -2553,13 +2550,24 @@ if scelta_modulo == "📉 Studio Drawdown & Futures":
         key=f"dd_custom_{dd_macro}_{dd_borsa}"
     )
 
+    if "Italia" in dd_macro:
+        bm_scelto = "FTSEMIB.MI"
+    elif "Europa" in dd_macro:
+        bm_scelto = "^STOXX50E"
+    elif "Crypto" in dd_macro:
+        bm_scelto = "BTC-USD"
+    else:
+        bm_scelto = "SPY"
+
     if st.button("📊 Calcola Statistiche Drawdown su Tutto il Paniere", type="primary", use_container_width=True, key="btn_run_dd_study"):
         lista_dd_target = [t.strip().upper() for t in (dd_custom_tk if dd_custom_tk.strip() else dd_tickers_str).split(",") if t.strip()]
-        with st.spinner(f"Elaborazione serie storiche, stagionalità mensile e recovery su {len(lista_dd_target)} strumenti ({dd_per_lbl})..."):
-            df_t_res, df_m_res = calcola_stats_drawdown_paniere(lista_dd_target, periodo_storico=dd_per_val)
+        with st.spinner(f"Elaborazione serie storiche, stagionalità mensile e recovery su {len(lista_dd_target)} strumenti ({dd_per_lbl} | Benchmark: {bm_scelto})..."):
+            df_t_res, df_m_res = calcola_stats_drawdown_paniere(lista_dd_target, periodo_storico=dd_per_val, benchmark_ticker=bm_scelto)
             st.session_state["df_dd_study_cache"] = df_t_res
             st.session_state["df_dd_months_cache"] = df_m_res
             st.session_state["dd_study_title"] = f"{dd_borsa} ({dd_per_lbl})"
+            st.session_state["dd_study_bench"] = bm_scelto
+
     # ==========================================================================
     # TAB 03: STUDIO STATISTICO DRAWDOWN & FUTURES (PARTE 2/4)
     # ==========================================================================
@@ -3512,29 +3520,16 @@ if scelta_modulo == "🧪 TradingView Pro":
 
             b_rr1, b_rr2 = st.columns(2)
             with b_rr1:
-                if st.button("➕ Disegna Posizione con Size sul Grafico", type="secondary", use_container_width=True):
-                    if man_entry != man_sl:
-                        st.session_state["tv_shapes_list"].append({
-                            "ticker": tv_ticker, "type": "rr_tool",
-                            "x0": str(d_end), "y0": man_entry,
-                            "x1": str(d_future), "y1": man_sl,
-                            "tp_custom": man_tp,
-                            "rr": abs(man_tp - man_entry) / abs(man_entry - man_sl)
-                        })
-                        st.rerun()
-            with b_rr2:
-                def _cb_prolab_to_finecox():
-                    st.session_state["t40_oms_tk_in"] = tv_ticker
-                    st.session_state["t40_oms_side_sel"] = "BUY (Long)" if man_entry > man_sl else "SELL (Short - Marginazione)"
-                    st.session_state["t40_oms_qty_in"] = max(0.01, round(pz_man, 2))
-                    st.session_state["t40_oms_ent_in"] = max(0.01, float(man_entry))
-                    st.session_state["t40_oms_sl_in"] = max(0.01, float(man_sl))
-                    st.session_state["t40_oms_tp_in"] = max(0.01, float(man_tp))
-                    st.session_state["t40_oms_type_sel"] = "LIMIT (A Limite)"
-                    st.session_state["menu_navigazione_moduli"] = "🤖 Esecuzione OMS / EMS (Bracket API)"
-                    st.session_state["jump_to_modulo"] = "🤖 Esecuzione OMS / EMS (Bracket API)"
-
-                st.button("🇮🇹 Invia a Ticket FinecoX / OMS (Tab 40)", use_container_width=True, key="tv_pro_to_oms", on_click=_cb_prolab_to_finecox)
+            if st.button("➕ Disegna Posizione con Size sul Grafico", type="secondary", use_container_width=True):
+                if man_entry != man_sl:
+                    st.session_state["tv_shapes_list"].append({
+                        "ticker": tv_ticker, "type": "rr_tool",
+                        "x0": str(d_end), "y0": man_entry,
+                        "x1": str(d_future), "y1": man_sl,
+                        "tp_custom": man_tp,
+                        "rr": abs(man_tp - man_entry) / abs(man_entry - man_sl)
+                    })
+                    st.rerun()
 
     ctrl1, ctrl2, ctrl3 = st.columns(3)
     with ctrl1:
