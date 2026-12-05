@@ -1497,7 +1497,7 @@ if scelta_modulo == "🏠 Home Page":
     with hdr_c2:
         st.markdown("""
         <div style='padding-top: 6px;'>
-            <h1 style='margin:0; font-size: 2.1rem; color: #f8fafc;'>QUANTANALISYS PRO — Control Room</h1>
+            <h1 style='margin:0; font-size: 2.1rem; color: #f8fafc;'>ANALISI QUANTISTICA DEI MERCATI</h1>
             <p style='margin:2px 0 0 0; color: #94a3b8; font-size: 14px;'>Sala Operativa Quantitativa, Monitor Alert & Rotazione Capitali</p>
         </div>
         """, unsafe_allow_html=True)
