@@ -1484,9 +1484,11 @@ opzioni_menu = [
     "📈 Frontiera Efficiente Markowitz",
     "🏛️ Simulatore Obbligazioni & BTP",
     "⚖️ Gestione Portafoglio Live (Gross/Net & Corr)",
+    "🔬 Area Statistica, Regimi & Stagionalità",
+    "🧭 Regime Hurst & Test ADF",
+    "📅 Scanner Stagionalità & T-Test",
+    "🔀 Test di Shuffle & Drift",
 ]
-
-
 
 if "modulo_attivo" not in st.session_state:
     st.session_state["modulo_attivo"] = "🏠 Home Page"
@@ -2006,6 +2008,28 @@ if scelta_modulo == "🏠 Home Page":
                 },
             ]
         },
+        "🔬 Area Statistica, Regimi & Stagionalità": {
+            "sottotitolo": "Identificazione regimi Hurst/ADF, anomalie calendariali con T-Test e permutazioni Monte Carlo Shuffle.",
+            "badge": "3 Studi Attivi",
+            "key_cat": "cat_stat_reg",
+            "moduli": [
+                {
+                    "titolo": "🧭 Regime Hurst & Test ADF",
+                    "desc": "Misura la memoria dell'asset (Trend-Following H > 0.55 vs Mean-Reverting H < 0.45) e la stazionarietà.",
+                    "key_btn": "go_hurst_cat"
+                },
+                {
+                    "titolo": "📅 Scanner Stagionalità & T-Test",
+                    "desc": "Matrice rendimenti mensili/settimanali e Test T di Student per isolare anomalie statisticamente significative.",
+                    "key_btn": "go_seas_cat"
+                },
+                {
+                    "titolo": "🔀 Test di Shuffle & Drift",
+                    "desc": "Mescola 1.000+ volte i rendimenti storici per verificare se il trend è reale o frutto del caso.",
+                    "key_btn": "go_shuf_cat"
+                },
+            ]
+        },
 
 
     }
@@ -2128,6 +2152,27 @@ CATEGORIE_PAGINE = {
             },
         ]
     },
+    "🔬 Area Statistica, Regimi & Stagionalità": {
+        "descrizione": "Test econometrici e statistici per identificare la personalità del prezzo, la stagionalità e la solidità del drift.",
+        "moduli": [
+            {
+                "titolo": "🧭 Regime Hurst & Test ADF",
+                "desc": "Misura la memoria dell'asset (Trend-Following H > 0.55 vs Mean-Reverting H < 0.45) e la stazionarietà.",
+                "key_btn": "go_hurst_sub"
+            },
+            {
+                "titolo": "📅 Scanner Stagionalità & T-Test",
+                "desc": "Matrice rendimenti mensili/settimanali e Test T di Student per isolare anomalie statisticamente significative.",
+                "key_btn": "go_seas_sub"
+            },
+            {
+                "titolo": "🔀 Test di Shuffle & Drift",
+                "desc": "Mescola 1.000+ volte i rendimenti storici per verificare se il trend è reale o frutto del caso.",
+                "key_btn": "go_shuf_sub"
+            },
+        ]
+    },
+
 }
 
 if scelta_modulo in CATEGORIE_PAGINE:
@@ -7395,3 +7440,278 @@ if scelta_modulo == "⚖️ Gestione Portafoglio Live (Gross/Net & Corr)":
                     val_c = float(corr_live.iloc[i_c, j_c])
                     if abs(val_c) >= pf_corr_alert:
                         st.warning(f"⚠️ **Concentrazione Rischio Rilevata:** `{cols_c[i_c]}` e `{cols_c[j_c]}` hanno correlazione live pari a **{val_c:.2f}** (sopra soglia {pf_corr_alert}).")
+# ==============================================================================
+# MODULO: REGIME HURST & TEST ADF
+# ==============================================================================
+if scelta_modulo == "🧭 Regime Hurst & Test ADF":
+
+    st.subheader("🧭 Identificazione Regime di Mercato: Esponente di Hurst & Test ADF")
+
+    with st.expander("📖 Guida Dettagliata all'Utilizzo: Come Scegliere la Strategia Giusta", expanded=False):
+        st.markdown("""
+        * **🚀 $H > 0.55$ — Regime Persistente (Trend-Following):** I movimenti tendono a continuare nella stessa direzione (ideale per **Breakout Swing & Higher Low**).
+        * **🔄 $H < 0.45$ — Regime Anti-Persistente (Mean-Reverting):** Dopo uno strappo, il prezzo tende a tornare indietro verso la media (ideale per **Radar POC & Audit AI**).
+        * **🎲 $0.45 \\le H \\le 0.55$ — Moto Browniano (Random Walk):** Rumore casuale; i falsi segnali sono frequenti.
+        * **Test ADF:** Un **P-Value < 0.05** conferma che la serie oscilla attorno a un equilibrio stazionario.
+        """)
+
+    h_col1, h_col2, h_col3 = st.columns(3)
+    with h_col1:
+        if "hurst_jump_tk" in st.session_state and st.session_state["hurst_jump_tk"]:
+            st.session_state["hurst_tk_in"] = st.session_state.pop("hurst_jump_tk")
+        hurst_ticker = st.text_input("Inserisci Ticker:", value="AAPL", key="hurst_tk_in").strip().upper()
+    with h_col2:
+        hurst_periodo = st.selectbox("Storico Dati:", ["1 Anno", "2 Anni", "3 Anni", "5 Anni", "10 Anni"], index=2, key="hurst_per_sel")
+        mappa_per_hurst = {"1 Anno": "1y", "2 Anni": "2y", "3 Anni": "3y", "5 Anni": "5y", "10 Anni": "10y"}
+    with h_col3:
+        hurst_win = st.slider("Finestra Mobile Hurst (Giorni):", min_value=60, max_value=252, value=126, step=21, key="hurst_win_sl")
+
+    def _calcola_hurst_rs(serie_prezzi):
+        ts = np.asarray(serie_prezzi, dtype=float)
+        if len(ts) < 40:
+            return 0.5
+        lags = range(10, min(40, len(ts) // 3))
+        tau = [max(1e-8, float(np.std(ts[lag:] - ts[:-lag]))) for lag in lags]
+        if len(tau) < 5:
+            return 0.5
+        poly = np.polyfit(np.log(list(lags)), np.log(tau), 1)
+        return float(np.clip(poly[0] * 2.0, 0.05, 0.95))
+
+    def _calcola_adf_semplice(serie_prezzi):
+        y = np.asarray(serie_prezzi, dtype=float)
+        dy = np.diff(y)
+        y_lag = y[:-1]
+        X = np.column_stack([np.ones(len(y_lag)), y_lag])
+        beta, _, _, _ = np.linalg.lstsq(X, dy, rcond=None)
+        resid = dy - X @ beta
+        s2 = np.sum(resid**2) / max(1, len(dy) - 2)
+        cov_beta = s2 * np.linalg.inv(X.T @ X)
+        se_gamma = np.sqrt(np.diag(cov_beta))
+        t_stat = beta[1] / se_gamma[1] if se_gamma[1] > 0 else 0.0
+        p_approx = 0.01 if t_stat < -3.43 else (0.04 if t_stat < -2.86 else (0.09 if t_stat < -2.57 else (0.30 if t_stat < -1.94 else 0.75)))
+        return float(t_stat), float(p_approx)
+
+    if st.button("🧭 Analizza Regime Hurst & Test ADF", type="primary", use_container_width=True, key="btn_run_hurst"):
+        with st.spinner(f"Calcolo Esponente di Hurst rolling per {hurst_ticker}..."):
+            df_h = yf.download(tickers=hurst_ticker, period=mappa_per_hurst[hurst_periodo], interval="1d", auto_adjust=False, multi_level_index=False, progress=False)
+            if df_h is None or df_h.empty or len(df_h) <= hurst_win + 10:
+                st.error("❌ Dati storici insufficienti.")
+                st.stop()
+
+            df_h.columns = [str(c).strip() for c in df_h.columns]
+            close_h = df_h["Close"].astype(float).dropna()
+            log_prices = np.log(close_h.values)
+
+            hurst_globale = _calcola_hurst_rs(log_prices)
+            hurst_roll_vals = [np.nan] * len(close_h)
+            for i in range(hurst_win, len(close_h)):
+                hurst_roll_vals[i] = _calcola_hurst_rs(log_prices[i - hurst_win : i])
+            df_h["Hurst_Rolling"] = hurst_roll_vals
+
+            adf_stat_p, adf_pval_p = _calcola_adf_semplice(log_prices)
+            autocorr_1 = float(close_h.pct_change().dropna().autocorr(lag=1))
+            hurst_attuale = float(df_h["Hurst_Rolling"].dropna().iloc[-1])
+
+            if hurst_attuale > 0.55:
+                verdetto_regime, consiglio_tab = "🚀 TREND-FOLLOWING", "Usa Breakout Swing & Triple-POC"
+            elif hurst_attuale < 0.45:
+                verdetto_regime, consiglio_tab = "🔄 MEAN-REVERTING", "Usa Radar POC & Audit AI"
+            else:
+                verdetto_regime, consiglio_tab = "🎲 RANDOM WALK", "Attendi direzione / Riduci size"
+
+            k1, k2, k3, k4 = st.columns(4)
+            with k1:
+                st.metric(f"Hurst Attuale ({hurst_win}g)", f"{round(hurst_attuale, 3)}", f"Globale: {round(hurst_globale, 3)}")
+            with k2:
+                st.metric("Strategia Consigliata", verdetto_regime, consiglio_tab)
+            with k3:
+                st.metric("Test ADF (Prezzi Log)", f"t-stat: {round(adf_stat_p, 2)}", f"Stazionario: {'✅ SI' if adf_pval_p < 0.05 else '❌ NO (Trend)'}")
+            with k4:
+                st.metric("Autocorrelazione Lag-1", f"{round(autocorr_1, 3)}", "Positiva = Inerzia | Negativa = Rimbalzo")
+
+            fig_h = make_subplots(rows=2, cols=1, shared_xaxes=True, vertical_spacing=0.08, row_heights=[0.55, 0.45], subplot_titles=(f"Prezzo Chiusura {hurst_ticker}", f"Esponente di Hurst Rolling ({hurst_win}g)"))
+            fig_h.add_trace(grp.Scatter(x=df_h.index, y=close_h, mode="lines", name=f"Prezzo {hurst_ticker}", line=dict(color="#38bdf8", width=2)), row=1, col=1)
+            fig_h.add_trace(grp.Scatter(x=df_h.index, y=df_h["Hurst_Rolling"], mode="lines", name="Hurst (H)", line=dict(color="#f59e0b", width=2)), row=2, col=1)
+            fig_h.add_hrect(y0=0.55, y1=1.0, fillcolor="rgba(34, 197, 94, 0.10)", line_width=0, row=2, col=1)
+            fig_h.add_hrect(y0=0.0, y1=0.45, fillcolor="rgba(168, 85, 247, 0.10)", line_width=0, row=2, col=1)
+            fig_h.add_hline(y=0.55, line_dash="dash", line_color="#22c55e", annotation_text="Soglia Trend (0.55)", row=2, col=1)
+            fig_h.add_hline(y=0.45, line_dash="dash", line_color="#a855f7", annotation_text="Soglia Mean-Reversion (0.45)", row=2, col=1)
+            fig_h.update_layout(template="plotly_dark", height=600, margin=dict(l=20, r=20, t=40, b=20), dragmode="pan", showlegend=False)
+            fig_h.update_yaxes(range=[0.15, 0.85], row=2, col=1)
+            applica_crosshair_tv(fig_h, hovermode="x", sync_all_x=True)
+            st.plotly_chart(fig_h, use_container_width=True, key="chart_hurst_regime", config={"scrollZoom": True})
+
+            serie_h_valida = df_h["Hurst_Rolling"].dropna()
+            df_reg_h = pd.DataFrame({
+                "Regime Statistico": ["🚀 Trend-Following (H > 0.55)", "🎲 Random Walk (0.45 ≤ H ≤ 0.55)", "🔄 Mean-Reverting (H < 0.45)"],
+                "% Tempo nel Regime": [
+                    f"{round((serie_h_valida > 0.55).mean() * 100, 1)} %",
+                    f"{round(((serie_h_valida >= 0.45) & (serie_h_valida <= 0.55)).mean() * 100, 1)} %",
+                    f"{round((serie_h_valida < 0.45).mean() * 100, 1)} %"
+                ]
+            })
+            st.dataframe(df_reg_h, use_container_width=True, hide_index=True)
+# ==============================================================================
+# MODULO: SCANNER STAGIONALITÀ & T-TEST
+# ==============================================================================
+if scelta_modulo == "📅 Scanner Stagionalità & T-Test":
+
+    st.subheader("📅 Laboratorio Stagionalità & Anomalie di Calendario (Con T-Test)")
+
+    st_col1, st_col2, st_col3 = st.columns(3)
+    with st_col1:
+        seas_ticker = st.text_input("Inserisci Ticker (es. AAPL, ^GSPC, BTC-USD):", value="^GSPC", key="seas_tk_in").strip().upper()
+    with st_col2:
+        seas_periodo = st.selectbox("Anni di storico:", ["5 Anni", "10 Anni", "15 Anni", "20 Anni", "Storico Massimo (Max)"], index=2, key="seas_per_sel")
+        mappa_per_seas = {"5 Anni": "5y", "10 Anni": "10y", "15 Anni": "15y", "20 Anni": "20y", "Storico Massimo (Max)": "max"}
+    with st_col3:
+        seas_alpha = st.selectbox("Soglia Significatività (P-Value):", [0.05, 0.10, 0.01], index=0, key="seas_alpha_sel")
+
+    if st.button("📅 Elabora Stagionalità & Test T", type="primary", use_container_width=True, key="btn_run_seasonality"):
+        with st.spinner(f"Esecuzione T-Test stagionali per {seas_ticker}..."):
+            df_seas = yf.download(tickers=seas_ticker, period=mappa_per_seas[seas_periodo], interval="1d", auto_adjust=False, multi_level_index=False, progress=False)
+            if df_seas is None or df_seas.empty or len(df_seas) < 100:
+                st.error("❌ Dati storici insufficienti.")
+                st.stop()
+
+            df_seas.columns = [str(c).strip() for c in df_seas.columns]
+            close_s = df_seas["Close"].astype(float).dropna()
+            ret_daily = close_s.pct_change().dropna() * 100.0
+            monthly_ret = close_s.resample("ME").last().pct_change().dropna() * 100.0
+
+            if len(monthly_ret) < 12:
+                st.error("❌ Servono almeno 12 mesi completi di storico.")
+                st.stop()
+
+            df_m = pd.DataFrame({"Anno": monthly_ret.index.year, "Mese_Num": monthly_ret.index.month, "Rendimento": monthly_ret.values})
+            nomi_mesi = ["Gen", "Feb", "Mar", "Apr", "Mag", "Giu", "Lug", "Ago", "Set", "Ott", "Nov", "Dic"]
+            pivot_mesi = df_m.pivot(index="Anno", columns="Mese_Num", values="Rendimento").reindex(columns=range(1, 13))
+            pivot_mesi.columns = nomi_mesi
+
+            righe_stats_mesi = []
+            for idx_m, nome_m in enumerate(nomi_mesi, start=1):
+                serie_m = df_m[df_m["Mese_Num"] == idx_m]["Rendimento"].dropna()
+                if len(serie_m) >= 3:
+                    t_stat, p_val = stats.ttest_1samp(serie_m, 0.0)
+                    righe_stats_mesi.append({
+                        "Mese": nome_m,
+                        "Anni": len(serie_m),
+                        "Rendimento Medio (%)": round(float(serie_m.mean()), 2),
+                        "Mediana (%)": round(float(serie_m.median()), 2),
+                        "Win Rate (%)": round(float((serie_m > 0).mean() * 100.0), 1),
+                        "P-Value": round(float(p_val), 4),
+                        f"Significativo (p<{seas_alpha})": "✅ SI" if p_val < seas_alpha else "⚪ NO"
+                    })
+
+            df_stats_mesi = pd.DataFrame(righe_stats_mesi)
+            miglior_mese = df_stats_mesi.loc[df_stats_mesi["Rendimento Medio (%)"].idxmax()]
+            peggior_mese = df_stats_mesi.loc[df_stats_mesi["Rendimento Medio (%)"].idxmin()]
+            mese_wr = df_stats_mesi.loc[df_stats_mesi["Win Rate (%)"].idxmax()]
+
+            k1, k2, k3 = st.columns(3)
+            with k1:
+                st.metric("🟢 Mese Migliore", f"{miglior_mese['Mese']} ({miglior_mese['Rendimento Medio (%)']}%)", f"Win Rate: {miglior_mese['Win Rate (%)']}% | p={miglior_mese['P-Value']}")
+            with k2:
+                st.metric("🔴 Mese Peggiore", f"{peggior_mese['Mese']} ({peggior_mese['Rendimento Medio (%)']}%)", f"Win Rate: {peggior_mese['Win Rate (%)']}% | p={peggior_mese['P-Value']}")
+            with k3:
+                st.metric("🎯 Massima Costanza", f"{mese_wr['Mese']} ({mese_wr['Win Rate (%)']}%)", f"Media: {mese_wr['Rendimento Medio (%)']}%")
+
+            z_vals = pivot_mesi.values
+            text_vals = np.where(np.isnan(z_vals), "", np.round(z_vals, 1).astype(str) + "%")
+            fig_heat_s = grp.Figure(data=grp.Heatmap(z=z_vals, x=pivot_mesi.columns, y=pivot_mesi.index, colorscale=[[0.0, "#ef4444"], [0.5, "#1e293b"], [1.0, "#22c55e"]], zmid=0.0, text=text_vals, texttemplate="%{text}"))
+            fig_heat_s.update_layout(template="plotly_dark", height=max(420, len(pivot_mesi) * 26), margin=dict(l=20, r=20, t=20, b=20), yaxis=dict(autorange="reversed", dtick=1))
+            st.plotly_chart(fig_heat_s, use_container_width=True, key="chart_seas_heatmap")
+
+            fig_bar_s = make_subplots(specs=[[{"secondary_y": True}]])
+            fig_bar_s.add_trace(grp.Bar(x=df_stats_mesi["Mese"], y=df_stats_mesi["Rendimento Medio (%)"], name="Rendimento Medio (%)", marker_color=["#22c55e" if v > 0 else "#ef4444" for v in df_stats_mesi["Rendimento Medio (%)"]]), secondary_y=False)
+            fig_bar_s.add_trace(grp.Scatter(x=df_stats_mesi["Mese"], y=df_stats_mesi["Win Rate (%)"], mode="lines+markers", name="Win Rate (%)", line=dict(color="#38bdf8", width=2.5)), secondary_y=True)
+            fig_bar_s.update_layout(template="plotly_dark", height=400, margin=dict(l=20, r=20, t=20, b=20))
+            fig_bar_s.update_yaxes(title_text="Rendimento Medio (%)", secondary_y=False)
+            fig_bar_s.update_yaxes(title_text="Win Rate (%)", range=[0, 105], secondary_y=True, showgrid=False)
+            st.plotly_chart(fig_bar_s, use_container_width=True, key="chart_seas_bars")
+
+            st.dataframe(df_stats_mesi, use_container_width=True, hide_index=True)
+
+            df_dow = pd.DataFrame({"Dow": ret_daily.index.dayofweek, "Ret": ret_daily.values})
+            nomi_giorni = {0: "Lunedì", 1: "Martedì", 2: "Mercoledì", 3: "Giovedì", 4: "Venerdì", 5: "Sabato", 6: "Domenica"}
+            righe_dow = []
+            for d_idx in sorted(df_dow["Dow"].unique()):
+                s_d = df_dow[df_dow["Dow"] == d_idx]["Ret"].dropna()
+                if len(s_d) >= 10:
+                    _, p_d = stats.ttest_1samp(s_d, 0.0)
+                    righe_dow.append({"Giorno": nomi_giorni[d_idx], "Sedute": len(s_d), "Rendimento Medio (%)": round(float(s_d.mean()), 3), "Win Rate (%)": round(float((s_d > 0).mean() * 100.0), 1), "P-Value": round(float(p_d), 4)})
+            st.markdown("##### 📆 Effetto Giorno della Settimana")
+            st.dataframe(pd.DataFrame(righe_dow), use_container_width=True, hide_index=True)
+# ==============================================================================
+# MODULO: TEST DI SHUFFLE & DRIFT
+# ==============================================================================
+if scelta_modulo == "🔀 Test di Shuffle & Drift":
+
+    st.subheader("🔀 Test di Shuffle (Permutazione Monte Carlo & Analisi del Drift)")
+
+    sh_c1, sh_c2, sh_c3 = st.columns(3)
+    with sh_c1:
+        sh_ticker = st.text_input("Ticker da sottoporre a Shuffle Test:", value="NVDA", key="t24_sh_tk_in").strip().upper()
+    with sh_c2:
+        sh_periodo_lbl = st.selectbox("Orizzonte Storico:", ["3 Anni", "5 Anni", "10 Anni", "Storico Massimo (Max)"], index=2, key="t24_sh_per_sel")
+        mappa_per_sh = {"3 Anni": "3y", "5 Anni": "5y", "10 Anni": "10y", "Storico Massimo (Max)": "max"}
+    with sh_c3:
+        sh_n_perm = st.slider("Numero Permutazioni (Shuffle):", min_value=200, max_value=3000, value=1000, step=200, key="t24_sh_n_sl")
+
+    if st.button("🔀 Avvia Permutazione Monte Carlo (Shuffle Test)", type="primary", use_container_width=True, key="t24_btn_run_shuffle"):
+        with st.spinner(f"Esecuzione di {sh_n_perm} permutazioni casuali per {sh_ticker}..."):
+            df_sh = yf.download(tickers=sh_ticker, period=mappa_per_sh[sh_periodo_lbl], interval="1d", auto_adjust=True, multi_level_index=False, progress=False)
+            if df_sh is None or df_sh.empty or len(df_sh) < 260:
+                st.error("❌ Dati storici insufficienti.")
+                st.stop()
+
+            df_sh.columns = [str(c).strip() for c in df_sh.columns]
+            close_sh = df_sh["Close"].astype(float).dropna()
+            prezzo_iniziale, prezzo_finale = float(close_sh.iloc[0]), float(close_sh.iloc[-1])
+            log_ret = np.log(close_sh / close_sh.shift(1)).dropna().values
+            n_giorni = len(log_ret)
+
+            cagr_reale = ((prezzo_finale / prezzo_iniziale) ** (252.0 / n_giorni) - 1.0) * 100.0
+            curva_reale = prezzo_iniziale * np.exp(np.insert(np.cumsum(log_ret), 0, 0.0))
+            picco_reale = np.maximum.accumulate(curva_reale)
+            max_dd_reale = float(np.min((curva_reale - picco_reale) / picco_reale) * 100.0)
+            t_stat_drift, p_val_drift = stats.ttest_1samp(log_ret, 0.0)
+
+            rng = np.random.default_rng(seed=42)
+            matrice_shuffle = rng.permuted(np.tile(log_ret, (sh_n_perm, 1)), axis=1)
+            cum_shuffle = np.cumsum(matrice_shuffle, axis=1)
+            curve_shuffle = prezzo_iniziale * np.hstack([np.ones((sh_n_perm, 1)), np.exp(cum_shuffle)])
+            picchi_shuffle = np.maximum.accumulate(curve_shuffle, axis=1)
+            max_dd_per_sim = np.min((curve_shuffle - picchi_shuffle) / picchi_shuffle, axis=1) * 100.0
+
+            dd_mediano_shuffle = float(np.median(max_dd_per_sim))
+            dd_peggiore_95 = float(np.percentile(max_dd_per_sim, 5))
+            win_rate_1y_shuffle = float(np.mean((np.exp(cum_shuffle[:, 252:] - cum_shuffle[:, :-252]) - 1.0) > 0) * 100.0) if n_giorni > 252 else (100.0 if cagr_reale > 0 else 0.0)
+
+            if cagr_reale > 0 and p_val_drift < 0.05 and win_rate_1y_shuffle >= 65.0:
+                st.success(f"🟢 **TEST SUPERATO — DRIFT STRUTTURALMENTE POSITIVO ({sh_ticker}):** CAGR {cagr_reale:+.2f}% annuo (p={p_val_drift:.4f}).")
+            elif cagr_reale > 0:
+                st.warning(f"🟡 **DRIFT POSITIVO MA RUMOROSO ({sh_ticker}):** CAGR {cagr_reale:+.2f}% (p={p_val_drift:.4f}, WR 1Y: {win_rate_1y_shuffle:.1f}%).")
+            else:
+                st.error(f"🔴 **TEST FALLITO — DRIFT NEGATIVO ({sh_ticker}):** {cagr_reale:+.2f}% annuo.")
+
+            k1, k2, k3, k4 = st.columns(4)
+            with k1:
+                st.metric("CAGR Invariante (Drift)", f"{cagr_reale:+.2f} %", f"T-Stat: {t_stat_drift:.2f} | p={p_val_drift:.4f}")
+            with k2:
+                st.metric("Win Rate 1Y (Post-Shuffle)", f"{win_rate_1y_shuffle:.1f} %", "Finestre 252g in profitto")
+            with k3:
+                st.metric("Max Drawdown Reale", f"{max_dd_reale:.2f} %", f"Mediana Shuffle: {dd_mediano_shuffle:.2f}%")
+            with k4:
+                st.metric("Max DD Worst-Case (95%)", f"{dd_peggiore_95:.2f} %", "Rischio coda ordine avverso")
+
+            fig_sh = grp.Figure()
+            for idx_s in range(min(80, sh_n_perm)):
+                fig_sh.add_trace(grp.Scatter(x=close_sh.index, y=curve_shuffle[idx_s], mode="lines", line=dict(color="rgba(148, 163, 184, 0.12)", width=1), showlegend=False, hoverinfo="skip"))
+            fig_sh.add_trace(grp.Scatter(x=close_sh.index, y=np.percentile(curve_shuffle, 95, axis=0), mode="lines", line=dict(color="#22c55e", width=1.4, dash="dot"), name="95° Percentile"))
+            fig_sh.add_trace(grp.Scatter(x=close_sh.index, y=np.percentile(curve_shuffle, 5, axis=0), mode="lines", line=dict(color="#ef4444", width=1.4, dash="dot"), fill="tonexty", fillcolor="rgba(56, 189, 248, 0.08)", name="5° Percentile"))
+            fig_sh.add_trace(grp.Scatter(x=close_sh.index, y=np.percentile(curve_shuffle, 50, axis=0), mode="lines", line=dict(color="#f59e0b", width=2.2, dash="dash"), name="Mediana Shuffle"))
+            fig_sh.add_trace(grp.Scatter(x=close_sh.index, y=curva_reale, mode="lines", line=dict(color="#38bdf8", width=2.8), name=f"Storia Reale ({sh_ticker})"))
+            fig_sh.update_layout(template="plotly_dark", height=500, yaxis_type="log", yaxis_title="Capitale (Scala Log)", margin=dict(l=20, r=20, t=20, b=20), dragmode="pan", legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1))
+            applica_crosshair_tv(fig_sh, hovermode="x", sync_all_x=False)
+            st.plotly_chart(fig_sh, use_container_width=True, key="t24_chart_shuffle_paths", config={"scrollZoom": True})
