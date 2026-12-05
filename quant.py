@@ -1983,7 +1983,7 @@ if scelta_modulo == "🏠 Home Page":
                     "key_btn": "go_dd_rec_cat"
                 },
             ]
-        }        
+        },        
         "💼 Area Portafoglio, Allocation & Bond": {
             "sottotitolo": "Ottimizzazione pesi Markowitz, Risk Parity, gestione esposizione live e simulazione BTP / Obbligazioni.",
             "badge": "3 Studi Attivi",
