@@ -144,14 +144,11 @@ st.markdown("""
         line-height: 1.2 !important;
     }
 
-    /* Forza il puntatore standard (freccia) su tutti i grafici Plotly */
-    .js-plotly-plot .plotly .cursor-crosshair,
-    .js-plotly-plot .plotly .cursor-move,
-    .js-plotly-plot .plotly .cursor-pointer,
+    /* Cursore a croce (crosshair) stile TradingView su tutti i grafici */
     .js-plotly-plot .plotly .nsewdrag,
     .js-plotly-plot .plotly .drag,
-    .js-plotly-plot .plotly svg {
-        cursor: default !important;
+    .js-plotly-plot .plotly .cursor-crosshair {
+        cursor: crosshair !important;
     }
 
     @import url('https://googleapis.com');
@@ -924,32 +921,34 @@ def calc_vp(df, div=200):
         else: idx_a += 1; v_current += v_p
     return poc, prices[min(div - 1, idx_a)], prices[max(0, idx_b)], prices, vols_list
     
-def applica_crosshair_tv(fig, height=None, hovermode="x"):
+def applica_crosshair_tv(fig, height=None, hovermode="x", sync_all_x=True):
     layout_upd = dict(
         hovermode=hovermode,
         spikedistance=-1,
-        hoverdistance=100,
+        hoverdistance=-1,
     )
     if height is not None:
         layout_upd["height"] = height
     fig.update_layout(**layout_upd)
 
-    # Collega e attraversa tutti i pannelli verticalmente con una linea unica
-    fig.update_xaxes(
+    x_upd = dict(
         showspikes=True,
         spikemode="across",
         spikesnap="cursor",
         spikedash="dash",
-        spikecolor="rgba(148, 163, 184, 0.80)",
+        spikecolor="rgba(148, 163, 184, 0.85)",
         spikethickness=1,
     )
-    # Linea tratteggiata orizzontale su ciascun asse Y
+    if sync_all_x:
+        x_upd["matches"] = "x"
+
+    fig.update_xaxes(**x_upd)
     fig.update_yaxes(
         showspikes=True,
         spikemode="across+toaxis",
         spikesnap="cursor",
         spikedash="dash",
-        spikecolor="rgba(148, 163, 184, 0.80)",
+        spikecolor="rgba(148, 163, 184, 0.85)",
         spikethickness=1,
     )
     return fig
@@ -2173,9 +2172,6 @@ if scelta_modulo == "📁 Analisi Triple-POC":
 
                 st.button(f"📊 Apri Grafici 3-POC per {tk_scelto}", type="primary", use_container_width=True, on_click=_carica_e_apri_3poc)
 
-
-
-
     # ==========================================
     # --- TAB 1: TRE POC SCANNER (PARTE 2/6) ---
     # ==========================================    
@@ -2488,6 +2484,7 @@ if scelta_modulo == "📁 Analisi Triple-POC":
                         )
                         fig.update_xaxes(rangeslider_visible=False, fixedrange=False)
                         fig.update_yaxes(fixedrange=False)
+                        applica_crosshair_tv(fig, hovermode="x", sync_all_x=False)
                         st.plotly_chart(
                             fig,
                             use_container_width=True,
@@ -2812,6 +2809,7 @@ if scelta_modulo == "📉 Studio Drawdown & Futures":
                     fig_uw.add_hline(y=100.0, line_dash="dot", line_color="rgba(255,255,255,0.25)", row=3, col=1)
 
                 fig_uw.update_layout(template="plotly_dark", height=760 if has_rs_plot else 620, margin=dict(l=20, r=20, t=35, b=20), showlegend=False)
+                applica_crosshair_tv(fig_uw, hovermode="x", sync_all_x=True)                
                 st.plotly_chart(fig_uw, use_container_width=True, key=f"uw_chart_{tk_dd_focus}_{bm_usato}")
                 gg_attuali_uw = int(riga_sel["Giorni Underwater"])
                 gg_storici_rec = int(riga_sel["Recupero Storico Medio (gg)"])
@@ -3369,6 +3367,12 @@ if scelta_modulo == "🧪 TradingView Pro":
             fig_tv.add_trace(grp.Scatter(x=df_tv.index, y=df_tv["RS_EMA20"], mode="lines", line=dict(color="#f59e0b", width=1.3, dash="dash"), name="EMA 20 RS"), row=curr_row, col=1)
             fig_tv.add_hline(y=100.0, line_dash="dot", line_color="rgba(255,255,255,0.25)", row=curr_row, col=1)
             fig_tv.update_yaxes(title_text=f"RS ({tv_bench_rs})", row=curr_row, col=1)
+            
+    for r_sub in range(2, n_rows + 1):
+        fig_tv.add_trace(
+            grp.Scatter(x=df_tv.index, y=np.zeros(len(df_tv)), mode="lines", line=dict(width=0), opacity=0, showlegend=False, hoverinfo="x"),
+            row=r_sub, col=1
+        )
 
     fig_tv.update_layout(
         template="plotly_dark",
@@ -3912,7 +3916,8 @@ if scelta_modulo == "📈 Analisi GARCH Volatilità":
                             gridcolor="rgba(0, 0, 0, 0)",
                             fixedrange=False
                         )
-                    )
+                    )                    
+                    applica_crosshair_tv(fig_combined, hovermode="x", sync_all_x=True)
                     st.plotly_chart(fig_combined, use_container_width=True, key="garch_combined_chart", config={"scrollZoom": True})
 
                     st.markdown("##### 🌡️ Termometro Regime di Volatilità (Percentile Rolling 0–100%)")
@@ -4487,7 +4492,9 @@ if scelta_modulo == "🚀 Breakout Swing & Higher Low":
             fig_bt.update_xaxes(rangeslider_visible=False, fixedrange=False, row=2, col=1)
             fig_bt.update_xaxes(rangeslider_visible=False, fixedrange=False, row=3, col=1)
 
+            applica_crosshair_tv(fig_bt, hovermode="x", sync_all_x=True)
             st.plotly_chart(fig_bt, use_container_width=True, key="bt_strat_chart_combined", config={"scrollZoom": True})
+
 
             stato_mom_live = "🟢 RIALZISTA (Z-Score sopra SMA 9)" if z_last > ma9_last else "🔴 DEBOLE / RIBASSISTA (Z-Score sotto SMA 9)"
             resistenze_attive = sorted([s["y"] for s in segmenti_swing_high if not s["rotto"]])
@@ -4899,7 +4906,9 @@ if scelta_modulo == "🎯 Radar POC & Audit AI":
                 fig_conf.add_hline(y=idx_st["dd_medio"], line_dash="dash", line_color="#ef4444", annotation_text=f"DD Medio {idx_st['ticker']}: {idx_st['dd_medio']:.2f}%", row=2, col=1)
 
                 fig_conf.update_layout(template="plotly_dark", height=660, margin=dict(l=20, r=20, t=30, b=20), xaxis_rangeslider_visible=False, dragmode="pan", showlegend=False)
+                applica_crosshair_tv(fig_conf, hovermode="x", sync_all_x=True)
                 st.plotly_chart(fig_conf, use_container_width=True, key=f"conf_detail_chart_{tk_conf_sel}", config={"scrollZoom": True})
+
                 # ==============================================================
                 # TAB 05: CALCOLO AUDIT AI A 6 FILTRI (PARTE 4A)
                 # ==============================================================
@@ -6391,8 +6400,10 @@ if scelta_modulo == "🧭 Scanner Quantitativo 8-Pilastri":
                 fig_s8d.add_hline(y=0.55, line_dash="dash", line_color="#22c55e", row=4, col=1)
                 fig_s8d.add_hline(y=0.45, line_dash="dash", line_color="#f59e0b", row=4, col=1)
 
-                fig_s8d.update_layout(template="plotly_dark", height=760, margin=dict(l=20, r=20, t=30, b=20), dragmode="pan", hovermode="x unified", showlegend=False)
+                fig_s8d.update_layout(template="plotly_dark", height=760, margin=dict(l=20, r=20, t=30, b=20), dragmode="pan", showlegend=False)
+                applica_crosshair_tv(fig_s8d, hovermode="x", sync_all_x=True)
                 st.plotly_chart(fig_s8d, use_container_width=True, key=f"chart_detail_s8_{tk_det}", config={"scrollZoom": True})
+
                 # ==============================================================
                 # MODULO: SCANNER QUANTITATIVO 8-PILASTRI — BLOCCO 9/9 (GRAFICI 2)
                 # ==============================================================
