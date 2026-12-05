@@ -3340,13 +3340,41 @@ if scelta_modulo == "🧪 TradingView Pro":
             fig_tv.update_yaxes(title_text=f"RS ({tv_bench_rs})", row=curr_row, col=1)
 
     fig_tv.update_layout(
-        template="plotly_dark", height=720, margin=dict(l=20, r=20, t=15, b=15),
-        xaxis_rangeslider_visible=False, clickmode="event+select", dragmode="pan", hovermode="closest",
+        template="plotly_dark",
+        height=720,
+        margin=dict(l=20, r=20, t=15, b=15),
+        xaxis_rangeslider_visible=False,
+        clickmode="event+select",
+        dragmode="pan",
+        hovermode="x",  # Sincronizza il cursore su tutti i riquadri (Prezzo, Volumi, Z-Score)
+        spikedistance=-1,
+        hoverdistance=100,
         legend=dict(orientation="h", yanchor="bottom", y=1.01, xanchor="right", x=1)
     )
-    fig_tv.update_yaxes(type="log" if tv_log_scale else "linear", fixedrange=False, row=1, col=1)
-    fig_tv.update_xaxes(range=(d_start, d_future), fixedrange=False)
+    # Linea tratteggiata verticale su tutti i sottografici
+    fig_tv.update_xaxes(
+        range=(d_start, d_future),
+        fixedrange=False,
+        showspikes=True,
+        spikemode="across+toaxis",
+        spikesnap="cursor",
+        spikedash="dash",
+        spikecolor="rgba(148, 163, 184, 0.75)",
+        spikethickness=1
+    )
 
+    # Linea tratteggiata orizzontale su tutti gli assi Y
+    fig_tv.update_yaxes(
+        fixedrange=False,
+        showspikes=True,
+        spikemode="across+toaxis",
+        spikesnap="cursor",
+        spikedash="dash",
+        spikecolor="rgba(148, 163, 184, 0.75)",
+        spikethickness=1
+    )
+    fig_tv.update_yaxes(type="log" if tv_log_scale else "linear", row=1, col=1)
+    
     ev_tv = st.plotly_chart(
         fig_tv, use_container_width=True, config={"scrollZoom": True},
         key=f"tv_lab_chart_{tv_ticker}_{tv_tf}_{len(st.session_state['tv_shapes_list'])}_{st.session_state['tv_pt_a'] is not None}",
