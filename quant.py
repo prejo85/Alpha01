@@ -1533,6 +1533,73 @@ def invia_a_oms_finecox(ticker, entry, sl, tp, qty, side="BUY (Long)"):
     st.session_state["menu_navigazione_moduli"] = "🤖 Esecuzione OMS / EMS (Bracket API)"
     st.session_state["jump_to_modulo"] = "🤖 Esecuzione OMS / EMS (Bracket API)"
 
+def _sync_file_github(percorso_file, contenuto_dict, messaggio_commit):
+    """Sincronizza un file JSON locale con il repository GitHub."""
+    gh_token = os.getenv("GITHUB_TOKEN")
+    gh_repo = os.getenv("GITHUB_REPO")
+    if not gh_token or not gh_repo:
+        return False, "Variabili GITHUB_TOKEN o GITHUB_REPO non configurate."
+
+    url_api = f"https://api.github.com/repos/{gh_repo}/contents/{percorso_file}"
+    headers = {"Authorization": f"token {gh_token}", "Accept": "application/vnd.github.v3+json"}
+
+    sha_esistente = None
+    try:
+        r_get = requests.get(url_api, headers=headers, timeout=10)
+        if r_get.status_code == 200:
+            sha_esistente = r_get.json().get("sha")
+    except Exception:
+        pass
+
+    payload = {
+        "message": messaggio_commit,
+        "content": base64.b64encode(json.dumps(contenuto_dict, indent=4).encode("utf-8")).decode("utf-8")
+    }
+    if sha_esistente:
+        payload["sha"] = sha_esistente
+
+    try:
+        r_put = requests.put(url_api, headers=headers, json=payload, timeout=10)
+        return (r_put.status_code in (200, 201)), f"HTTP {r_put.status_code}"
+    except Exception as ex:
+        return False, str(ex)
+
+
+def registra_posizione_in_portafoglio(ticker, direzione, pezzi, prezzo_ingresso, stop_loss=0.0, take_profit=0.0, strategia="FinecoX OMS"):
+    """Salva o aggiorna una posizione reale in posizioni_z.json e sincronizza su GitHub."""
+    file_pos = "posizioni_z.json"
+    db_pos = {}
+    if os.path.exists(file_pos):
+        try:
+            with open(file_pos, "r") as f_r:
+                db_pos = json.load(f_r)
+            if not isinstance(db_pos, dict):
+                db_pos = {}
+        except Exception:
+            db_pos = {}
+
+    tk_clean = str(ticker).strip().upper()
+    dir_clean = "LONG" if "BUY" in str(direzione).upper() or "LONG" in str(direzione).upper() else "SHORT"
+    key_id = f"{tk_clean}_{dir_clean}_{pd.Timestamp.now().strftime('%Y%m%d_%H%M%S')}"
+
+    db_pos[key_id] = {
+        "Ticker_Puro": tk_clean,
+        "Direzione": dir_clean,
+        "Taglia_Pz": round(float(pezzi), 4),
+        "Prezzo_Ingresso": round(float(prezzo_ingresso), 4),
+        "Stop_Loss": round(float(stop_loss), 4),
+        "Take_Profit": round(float(take_profit), 4),
+        "Strategia": str(strategia),
+        "Data_Apertura": pd.Timestamp.now().strftime("%Y-%m-%d %H:%M")
+    }
+
+    with open(file_pos, "w") as f_w:
+        json.dump(db_pos, f_w, indent=4)
+
+    ok_gh, msg_gh = _sync_file_github(file_pos, db_pos, f"Aperta posizione {dir_clean} {tk_clean}")
+    return ok_gh, msg_gh
+
+
 # Intercetta jump_to_modulo (es. dai click sulle tabelle interattive)
 if st.session_state.get("jump_to_modulo"):
     dest_jump = st.session_state.pop("jump_to_modulo")
@@ -7568,13 +7635,85 @@ if scelta_modulo == "⚖️ Gestione Portafoglio Live (Gross/Net & Corr)":
         """)
 
     FILE_POS_LIVE = "posizioni_z.json"
+
+    # Recupera posizioni_z.json da GitHub se non presente in locale
+    if not os.path.exists(FILE_POS_LIVE):
+        gh_tk_pf = os.getenv("GITHUB_TOKEN")
+        gh_rp_pf = os.getenv("GITHUB_REPO")
+        if gh_tk_pf and gh_rp_pf:
+            try:
+                r_gh_pf = requests.get(
+                    f"https://github.com{gh_rp_pf.strip('/')}/contents/{FILE_POS_LIVE}",
+                    headers={"Authorization": f"token {gh_tk_pf}", "Accept": "application/vnd.github.v3+json"},
+                    timeout=8
+                )
+                if r_gh_pf.status_code == 200:
+                    raw_pf = base64.b64decode(r_gh_pf.json().get("content", "")).decode("utf-8")
+                    with open(FILE_POS_LIVE, "w") as f_init_pf:
+                        f_init_pf.write(raw_pf)
+            except Exception:
+                pass
+
     db_live_pf = {}
     if os.path.exists(FILE_POS_LIVE):
         try:
             with open(FILE_POS_LIVE, "r") as f_pf:
                 db_live_pf = json.load(f_pf)
+            if not isinstance(db_live_pf, dict):
+                db_live_pf = {}
         except Exception:
             db_live_pf = {}
+
+    # PANNELLO GESTIONE POSIZIONI REALI (AGGIUNGI / CHIUDI + SYNC GITHUB)
+    with st.expander("➕ Aggiungi / Chiudi Posizione Reale (Sync Cloud GitHub)", expanded=True):
+        tab_add_p, tab_del_p = st.tabs(["➕ Nuova Posizione Reale", "❌ Chiudi / Modifica Posizioni Aperte"])
+
+        with tab_add_p:
+            ap1, ap2, ap3, ap4, ap5 = st.columns([1.1, 1.0, 1.0, 1.0, 1.2])
+            with ap1:
+                add_pf_tk = st.text_input("Ticker:", value="NVDA", key="pf_add_tk").strip().upper()
+            with ap2:
+                add_pf_dir = st.selectbox("Direzione:", ["LONG", "SHORT"], key="pf_add_dir")
+            with ap3:
+                add_pf_pz = st.number_input("Quantità (Pz):", min_value=0.01, value=10.0, step=1.0, key="pf_add_pz")
+            with ap4:
+                add_pf_prz = st.number_input("Prezzo Carico:", min_value=0.0001, value=135.0, step=0.5, key="pf_add_prz")
+            with ap5:
+                add_pf_strat = st.selectbox("Strategia:", ["FinecoX Manuale", "Breakout Swing", "Triple-POC", "Scanner 8-Pilastri", "Pairs / Hedge"], key="pf_add_strat")
+
+            if st.button("💾 Salva Posizione Reale & Sincronizza su GitHub", type="primary", use_container_width=True, key="btn_save_pos_live"):
+                if add_pf_tk:
+                    ok_s, msg_s = registra_posizione_in_portafoglio(add_pf_tk, add_pf_dir, add_pf_pz, add_pf_prz, strategia=add_pf_strat)
+                    if ok_s:
+                        st.success(f"✅ Posizione **{add_pf_dir} {add_pf_tk}** ({add_pf_pz} pz @ {add_pf_prz}) salvata e sincronizzata su GitHub!")
+                    else:
+                        st.warning(f"⚠️ Salvata in locale, ma sync GitHub non riuscito ({msg_s}).")
+                    st.rerun()
+
+        with tab_del_p:
+            chiavi_valide_pf = [k for k, v in db_live_pf.items() if isinstance(v, dict) and v.get("Direzione") in ["LONG", "SHORT"]]
+            if chiavi_valide_pf:
+                del_c1, del_c2 = st.columns([2.5, 1.2])
+                with del_c1:
+                    id_pos_del = st.selectbox(
+                        "Seleziona posizione da chiudere:",
+                        options=chiavi_valide_pf,
+                        format_func=lambda k: f"{db_live_pf[k].get('Direzione')} {db_live_pf[k].get('Ticker_Puro', k)} — {db_live_pf[k].get('Taglia_Pz')} pz @ {db_live_pf[k].get('Prezzo_Ingresso')} ({db_live_pf[k].get('Strategia', 'N/D')})",
+                        label_visibility="collapsed",
+                        key="pf_sel_close_pos"
+                    )
+                with del_c2:
+                    if st.button("🗑️ Chiudi Posizione & Aggiorna Cloud", use_container_width=True, key="btn_close_pos_live"):
+                        if id_pos_del in db_live_pf:
+                            nome_chiusa = db_live_pf[id_pos_del].get("Ticker_Puro", id_pos_del)
+                            del db_live_pf[id_pos_del]
+                            with open(FILE_POS_LIVE, "w") as f_w:
+                                json.dump(db_live_pf, f_w, indent=4)
+                            _sync_file_github(FILE_POS_LIVE, db_live_pf, f"Chiusa posizione {nome_chiusa}")
+                            st.toast(f"Posizione {nome_chiusa} chiusa e rimossa dal portafoglio!", icon="✅")
+                            st.rerun()
+            else:
+                st.info("📭 Nessuna posizione reale aperta in `posizioni_z.json`. Aggiungine una nella scheda accanto.")
 
     pf_c1, pf_c2, pf_c3 = st.columns(3)
     with pf_c1:
@@ -7593,17 +7732,18 @@ if scelta_modulo == "⚖️ Gestione Portafoglio Live (Gross/Net & Corr)":
                 "Direzione": v_pf.get("Direzione"),
                 "Pezzi": float(v_pf.get("Taglia_Pz", 0.0)),
                 "Prezzo_Ingresso": float(v_pf.get("Prezzo_Ingresso", 0.0)),
-                "Strategia": "Z-Score Engine"
+                "Strategia": v_pf.get("Strategia", "Portafoglio Reale")
             })
 
     if not posizioni_attive_pf:
-        st.info("ℹ️ Nessuna posizione attiva trovata in `posizioni_z.json`. Caricato portafoglio multi-strategia di esempio per la simulazione live:")
+        st.info("ℹ️ Nessuna posizione reale attiva. Caricato portafoglio di simulazione (aggiungi sopra una posizione reale per sostituirlo):")
         posizioni_attive_pf = [
-            {"Ticker": "NVDA", "Direzione": "LONG", "Pezzi": 80.0, "Prezzo_Ingresso": 135.0, "Strategia": "Breakout Trend"},
-            {"Ticker": "MSFT", "Direzione": "LONG", "Pezzi": 25.0, "Prezzo_Ingresso": 420.0, "Strategia": "Triple-POC"},
-            {"Ticker": "TSLA", "Direzione": "SHORT", "Pezzi": 35.0, "Prezzo_Ingresso": 250.0, "Strategia": "Z-Score MeanRev"},
-            {"Ticker": "GLD", "Direzione": "LONG", "Pezzi": 40.0, "Prezzo_Ingresso": 240.0, "Strategia": "Risk Parity"}
+            {"Ticker": "NVDA", "Direzione": "LONG", "Pezzi": 80.0, "Prezzo_Ingresso": 135.0, "Strategia": "Simulazione"},
+            {"Ticker": "MSFT", "Direzione": "LONG", "Pezzi": 25.0, "Prezzo_Ingresso": 420.0, "Strategia": "Simulazione"},
+            {"Ticker": "TSLA", "Direzione": "SHORT", "Pezzi": 35.0, "Prezzo_Ingresso": 250.0, "Strategia": "Simulazione"},
+            {"Ticker": "GLD", "Direzione": "LONG", "Pezzi": 40.0, "Prezzo_Ingresso": 240.0, "Strategia": "Simulazione"}
         ]
+
     # ==========================================================================
     # MODULO: GESTIONE PORTAFOGLIO LIVE (PARTE 2/2 - ESPOSIZIONI & HEATMAP)
     # ==========================================================================
@@ -9202,11 +9342,37 @@ if scelta_modulo == "🤖 Esecuzione OMS / EMS (Bracket API)":
         rr_oms = profitto_netto_tot / rischio_netto_tot if rischio_netto_tot > 0 else 0.0
         st.metric(f"Rischio Netto (incl. {fee_ar:.2f} comm.)", f"{rischio_netto_tot:,.2f}", f"R:R Netto = 1 : {rr_oms:.2f} | Noz: {controvalore_oms:,.0f}")
 
-    if st.button("🇮🇹 Genera Ticket FinecoX & Aggiungi a Coda Ordini", type="primary", use_container_width=True, disabled=st.session_state["oms_kill_switch"], key="t40_btn_oms_send"):
-        tipo_clean = str(oms_order_type).split(" ")[0]
-        sl_dist_pct = ((float(oms_sl) - float(oms_entry)) / float(oms_entry)) * 100.0
-        tp_dist_pct = ((float(oms_tp) - float(oms_entry)) / float(oms_entry)) * 100.0
-        azione_fineco = "ACQUISTO (Buy)" if "BUY" in oms_side else "VENDITA SHORT (Marginazione)"
+    oms_btn1, oms_btn2 = st.columns(2)
+    with oms_btn1:
+        gen_ticket_clic = st.button(
+            "🇮🇹 Genera Ticket FinecoX & Aggiungi a Coda Ordini",
+            type="primary",
+            use_container_width=True,
+            disabled=st.session_state["oms_kill_switch"],
+            key="t40_btn_oms_send"
+        )
+    with oms_btn2:
+        if st.button(
+            f"⚖️ Ordine Eseguito → Invia {oms_tk} al Portafoglio Live",
+            type="secondary",
+            use_container_width=True,
+            disabled=st.session_state["oms_kill_switch"],
+            key="t40_btn_send_to_pf"
+        ):
+            ok_pf, msg_pf = registra_posizione_in_portafoglio(
+                ticker=oms_tk,
+                direzione=oms_side,
+                pezzi=oms_qty,
+                prezzo_ingresso=oms_entry,
+                stop_loss=oms_sl,
+                take_profit=oms_tp,
+                strategia="FinecoX OMS"
+            )
+            if ok_pf:
+                st.success(f"✅ **{oms_tk}** aggiunto al **Portafoglio Live** e sincronizzato su GitHub!")
+            else:
+                st.warning(f"⚠️ **{oms_tk}** aggiunto al Portafoglio Live locale (Sync GitHub: {msg_pf}).")
+
 
         st.markdown(f"""
         <div style='background: rgba(15, 23, 42, 0.90); padding: 18px; border-radius: 14px; border: 1px solid rgba(56, 189, 248, 0.50); margin: 12px 0;'>
