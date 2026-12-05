@@ -3934,18 +3934,7 @@ if scelta_modulo == "🧪 TradingView Pro":
                 dist_man = abs(man_entry - man_sl)
                 pz_man = (rischio_usd_tv / dist_man) if dist_man > 0 else 0.0
                 st.metric("Taglia Calcolata", f"{pz_man:.2f} Pz", f"Noz: ${pz_man * man_entry:,.0f} | Rischio: ${rischio_usd_tv:.0f}")
-
-            if st.button("➕ Disegna Posizione con Size sul Grafico", type="secondary", use_container_width=True):
-                if man_entry != man_sl:
-                    st.session_state["tv_shapes_list"].append({
-                        "ticker": tv_ticker, "type": "rr_tool",
-                        "x0": str(d_end), "y0": man_entry,
-                        "x1": str(d_future), "y1": man_sl,
-                        "tp_custom": man_tp,
-                        "rr": abs(man_tp - man_entry) / abs(man_entry - man_sl)
-                    })
-                    st.rerun()
-                    
+                  
             btn_rr1, btn_rr2 = st.columns(2)
             with btn_rr1:
                 if st.button("➕ Disegna Posizione con Size sul Grafico", type="secondary", use_container_width=True, key="tv_btn_draw_rr"):
