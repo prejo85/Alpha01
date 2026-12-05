@@ -1599,6 +1599,47 @@ def registra_posizione_in_portafoglio(ticker, direzione, pezzi, prezzo_ingresso,
     ok_gh, msg_gh = _sync_file_github(file_pos, db_pos, f"Aperta posizione {dir_clean} {tk_clean}")
     return ok_gh, msg_gh
 
+def registra_allocazione_batch_portafoglio(lista_ordini, sovrascrivi=False):
+    """Salva un intero paniere di posizioni in posizioni_z.json con un unico sync su GitHub."""
+    file_pos = "posizioni_z.json"
+    db_pos = {}
+    if not sovrascrivi and os.path.exists(file_pos):
+        try:
+            with open(file_pos, "r") as f_r:
+                db_pos = json.load(f_r)
+            if not isinstance(db_pos, dict):
+                db_pos = {}
+        except Exception:
+            db_pos = {}
+
+    ts_now = pd.Timestamp.now().strftime("%Y%m%d_%H%M%S")
+    data_str = pd.Timestamp.now().strftime("%Y-%m-%d %H:%M")
+    aggiunti = 0
+
+    for idx_o, item in enumerate(lista_ordini):
+        qty = float(item.get("pezzi", 0.0))
+        if qty <= 0:
+            continue
+        tk_clean = str(item.get("ticker", "")).strip().upper()
+        key_id = f"{tk_clean}_LONG_{ts_now}_{idx_o}"
+        db_pos[key_id] = {
+            "Ticker_Puro": tk_clean,
+            "Direzione": "LONG",
+            "Taglia_Pz": round(qty, 4),
+            "Prezzo_Ingresso": round(float(item.get("prezzo", 0.0)), 4),
+            "Stop_Loss": 0.0,
+            "Take_Profit": 0.0,
+            "Strategia": str(item.get("strategia", "Markowitz")),
+            "Data_Apertura": data_str
+        }
+        aggiunti += 1
+
+    with open(file_pos, "w") as f_w:
+        json.dump(db_pos, f_w, indent=4)
+
+    ok_gh, msg_gh = _sync_file_github(file_pos, db_pos, f"Allocazione portafoglio ({aggiunti} asset)")
+    return aggiunti, ok_gh, msg_gh
+
 
 # Intercetta jump_to_modulo (es. dai click sulle tabelle interattive)
 if st.session_state.get("jump_to_modulo"):
@@ -7083,6 +7124,15 @@ if scelta_modulo == "📈 Frontiera Efficiente Markowitz":
             key="mk_maxw_sl"
         ) / 100.0
 
+        # Salva l'allocazione in session_state per mantenere attivi i pulsanti di invio al Portafoglio Live
+        st.session_state["mk_last_alloc"] = {
+            "tickers": lista_mk_validi,
+            "prezzi": {tk: float(prezzi_attuali_mk[tk]) for tk in lista_mk_validi},
+            "w_sharpe": [float(w) for w in w_sharpe],
+            "w_rp": [float(w) for w in w_rp],
+            "capitale": float(mk_capitale)
+        }
+    
     st.markdown("---")
     # ==========================================================================
     # MODULO: FRONTIERA EFFICIENTE DI MARKOWITZ (PARTE 2/2 - CALCOLO & GRAFICO)
@@ -7155,46 +7205,100 @@ if scelta_modulo == "📈 Frontiera Efficiente Markowitz":
             w_minvol = opt_minvol.x
             ret_mv, vol_mv, sh_mv = portfolio_stats(w_minvol)
 
+            # 1. Equal Weight (1/N)
             w_eq = init_guess
             ret_eq, vol_eq, sh_eq = portfolio_stats(w_eq)
 
+            # 2. Risk-Parity (Inverso della Volatilità — Anti-Outlier)
+            vols_singole = np.sqrt(np.diag(cov_matrix_ann))
+            inv_vol = 1.0 / np.where(vols_singole > 1e-6, vols_singole, 1e-6)
+            w_rp = inv_vol / np.sum(inv_vol)
+            if np.max(w_rp) > mk_max_peso:
+                w_rp = np.clip(w_rp, 0, mk_max_peso)
+                w_rp /= np.sum(w_rp)
+            ret_rp, vol_rp, sh_rp = portfolio_stats(w_rp)
+
+            # Frontiera Efficiente
             max_ret_possible = float(np.max(mean_ret_ann)) * 0.98
             target_returns = np.linspace(ret_mv, max(ret_mv + 0.01, max_ret_possible), 45)
-            frontier_vols = []
-            frontier_rets = []
-
+            frontier_vols, frontier_rets = [], []
             for targ_r in target_returns:
-                cons_ef = (
-                    constraints_sum,
-                    {"type": "eq", "fun": lambda w, tr=targ_r: portfolio_stats(w)[0] - tr}
-                )
-                res_ef = minimize(
-                    lambda w: portfolio_stats(w)[1],
-                    init_guess, method="SLSQP", bounds=bounds, constraints=cons_ef
-                )
+                cons_ef = (constraints_sum, {"type": "eq", "fun": lambda w, tr=targ_r: portfolio_stats(w)[0] - tr})
+                res_ef = minimize(lambda w: portfolio_stats(w)[1], init_guess, method="SLSQP", bounds=bounds, constraints=cons_ef)
                 if res_ef.success:
                     frontier_vols.append(res_ef.fun * 100)
                     frontier_rets.append(targ_r * 100)
 
-        k1, k2, k3 = st.columns(3)
+            # Calcolo Curve Storiche & Drawdown Reali (Max Sharpe, Min Vol, Risk-Parity, Equal Weight)
+            rets_semplici = dati_mk.pct_change().dropna()
+            def _calc_dd_portafoglio(pesi):
+                r_p = rets_semplici.dot(pesi)
+                eq_p = (1.0 + r_p).cumprod()
+                dd_p = ((eq_p - eq_p.cummax()) / eq_p.cummax()) * 100.0
+                return eq_p * 100.0, dd_p, float(dd_p.min())
+
+            eq_sh_s, dd_sh_s, mdd_sh = _calc_dd_portafoglio(w_sharpe)
+            eq_mv_s, dd_mv_s, mdd_mv = _calc_dd_portafoglio(w_minvol)
+            eq_rp_s, dd_rp_s, mdd_rp = _calc_dd_portafoglio(w_rp)
+            eq_eq_s, dd_eq_s, mdd_eq = _calc_dd_portafoglio(w_eq)
+
+        k1, k2, k3, k4 = st.columns(4)
         with k1:
-            st.metric(
-                "⭐ Max Sharpe Portfolio",
-                f"Sharpe: {round(sh_sh, 2)}",
-                f"Rend: {round(ret_sh * 100, 2)}% | Vol: {round(vol_sh * 100, 2)}%"
-            )
+            st.metric("⭐ Max Sharpe Portfolio", f"Sharpe: {sh_sh:.2f} | MaxDD: {mdd_sh:.1f}%", f"Rend: {ret_sh*100:.1f}% | Vol: {vol_sh*100:.1f}%")
         with k2:
-            st.metric(
-                "🛡️ Min Volatility Portfolio",
-                f"Vol: {round(vol_mv * 100, 2)}%",
-                f"Rend: {round(ret_mv * 100, 2)}% | Sharpe: {round(sh_mv, 2)}"
-            )
+            st.metric("🛡️ Min Volatility Portfolio", f"Vol: {vol_mv*100:.1f}% | MaxDD: {mdd_mv:.1f}%", f"Rend: {ret_mv*100:.1f}% | Sharpe: {sh_mv:.2f}")
         with k3:
-            st.metric(
-                "⚪ Benchmark Equal-Weight",
-                f"Sharpe: {round(sh_eq, 2)}",
-                f"Rend: {round(ret_eq * 100, 2)}% | Vol: {round(vol_eq * 100, 2)}%"
-            )
+            st.metric("⚖️ Risk-Parity (Inverso Vol)", f"Sharpe: {sh_rp:.2f} | MaxDD: {mdd_rp:.1f}%", f"Rend: {ret_rp*100:.1f}% | Vol: {vol_rp*100:.1f}%")
+        with k4:
+            st.metric("⚪ Equal-Weight (1/N)", f"Sharpe: {sh_eq:.2f} | MaxDD: {mdd_eq:.1f}%", f"Rend: {ret_eq*100:.1f}% | Vol: {vol_eq*100:.1f}%")
+
+        fig_mk = grp.Figure()
+        fig_mk.add_trace(grp.Scatter(x=mc_vols, y=mc_rets, mode="markers", marker=dict(color=mc_sharpes, colorscale="Viridis", size=5, opacity=0.65, colorbar=dict(title="Sharpe")), name="Simulazioni Monte Carlo"))
+        if frontier_vols:
+            fig_mk.add_trace(grp.Scatter(x=frontier_vols, y=frontier_rets, mode="lines", line=dict(color="#f59e0b", width=3), name="Frontiera Efficiente"))
+        fig_mk.add_trace(grp.Scatter(x=[vol_sh * 100], y=[ret_sh * 100], mode="markers", marker=dict(color="#22c55e", size=18, symbol="star", line=dict(color="white", width=1.5)), name=f"⭐ Max Sharpe ({sh_sh:.2f})"))
+        fig_mk.add_trace(grp.Scatter(x=[vol_mv * 100], y=[ret_mv * 100], mode="markers", marker=dict(color="#38bdf8", size=15, symbol="diamond", line=dict(color="white", width=1.5)), name=f"🛡️ Min Vol ({vol_mv*100:.1f}%)"))
+        fig_mk.add_trace(grp.Scatter(x=[vol_rp * 100], y=[ret_rp * 100], mode="markers", marker=dict(color="#a855f7", size=15, symbol="triangle-up", line=dict(color="white", width=1.5)), name=f"⚖️ Risk-Parity ({sh_rp:.2f})"))
+        fig_mk.add_trace(grp.Scatter(x=[vol_eq * 100], y=[ret_eq * 100], mode="markers", marker=dict(color="#ffffff", size=13, symbol="square", line=dict(color="#0f172a", width=1.5)), name="⚪ Equal Weight"))
+
+        fig_mk.update_layout(template="plotly_dark", title="Frontiera Efficiente di Markowitz vs Risk-Parity", xaxis_title="Volatilità Annua (%)", yaxis_title="Rendimento Annuo (%)", height=520, margin=dict(l=20, r=20, t=50, b=20), dragmode="pan", legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1))
+        st.plotly_chart(fig_mk, use_container_width=True, key="chart_markowitz_ef", config={"scrollZoom": True})
+
+        # Grafico Comparativo Equity & Drawdown Storici Reali (es. crolli 2020 e 2022)
+        st.markdown("### 📉 Stress Test Storico: Equity & Drawdown Reali (Max Sharpe vs Min Vol vs Risk-Parity)")
+        fig_mk_dd = make_subplots(rows=2, cols=1, shared_xaxes=True, vertical_spacing=0.07, row_heights=[0.55, 0.45], subplot_titles=("Crescita Storica Base 100", "Curva Drawdown % nei Crolli Reali"))
+        for nome_p, eq_s, dd_s, col_p in [
+            ("⭐ Max Sharpe", eq_sh_s, dd_sh_s, "#22c55e"),
+            ("🛡️ Min Volatility", eq_mv_s, dd_mv_s, "#38bdf8"),
+            ("⚖️ Risk-Parity", eq_rp_s, dd_rp_s, "#a855f7"),
+            ("⚪ Equal Weight", eq_eq_s, dd_eq_s, "#94a3b8"),
+        ]:
+            fig_mk_dd.add_trace(grp.Scatter(x=eq_s.index, y=eq_s, mode="lines", name=nome_p, line=dict(color=col_p, width=2.0)), row=1, col=1)
+            fig_mk_dd.add_trace(grp.Scatter(x=dd_s.index, y=dd_s, mode="lines", name=f"DD {nome_p}", line=dict(color=col_p, width=1.6), showlegend=False), row=2, col=1)
+
+        fig_mk_dd.update_layout(template="plotly_dark", height=540, margin=dict(l=20, r=20, t=35, b=20), dragmode="pan", legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1))
+        fig_mk_dd.update_yaxes(title_text="Base 100", row=1, col=1)
+        fig_mk_dd.update_yaxes(title_text="Drawdown (%)", row=2, col=1)
+        applica_crosshair_tv(fig_mk_dd, hovermode="x", sync_all_x=True)
+        st.plotly_chart(fig_mk_dd, use_container_width=True, key="chart_markowitz_dd_comp", config={"scrollZoom": True})
+
+        st.markdown("### 🎯 Allocazione Ottimale del Capitale (Confronto Pesi)")
+        prezzi_attuali_mk = dati_mk.iloc[-1]
+        righe_alloc_mk = []
+        for i, tk in enumerate(lista_mk_validi):
+            p_att = float(prezzi_attuali_mk[tk])
+            cap_sh = w_sharpe[i] * mk_capitale
+            cap_rp = w_rp[i] * mk_capitale
+            righe_alloc_mk.append({
+                "Ticker": tk,
+                "Prezzo": round(p_att, 2),
+                "Peso Max Sharpe (%)": f"{w_sharpe[i]*100:.1f} %",
+                "Quote Max Sharpe": round(cap_sh / p_att, 2),
+                "Peso Min Vol (%)": f"{w_minvol[i]*100:.1f} %",
+                "Peso Risk-Parity (%)": f"{w_rp[i]*100:.1f} %",
+                "Quote Risk-Parity": round(cap_rp / p_att, 2),
+            })
+        st.dataframe(pd.DataFrame(righe_alloc_mk), use_container_width=True, hide_index=True)
 
         fig_mk = grp.Figure()
 
@@ -7271,6 +7375,54 @@ if scelta_modulo == "📈 Frontiera Efficiente Markowitz":
             })
 
         st.dataframe(pd.DataFrame(righe_alloc_mk), use_container_width=True, hide_index=True)
+    if "mk_last_alloc" in st.session_state and st.session_state["mk_last_alloc"]:
+        alloc_s = st.session_state["mk_last_alloc"]
+        st.markdown("##### ⚖️ Esporta Allocazione Ottimale nel Portafoglio Live")
+        mk_sovrascrivi = st.checkbox(
+            "🔄 Sostituisci le posizioni attuali nel Portafoglio Live (deseleziona per aggiungerle a quelle esistenti)",
+            value=False,
+            key="mk_chk_overwrite_pf"
+        )
+
+        mk_btn1, mk_btn2 = st.columns(2)
+        with mk_btn1:
+            if st.button("⭐ Invia Allocazione MAX SHARPE al Portafoglio Live", type="primary", use_container_width=True, key="mk_btn_send_sh"):
+                ordini_sh = []
+                for idx_t, tk in enumerate(alloc_s["tickers"]):
+                    peso = alloc_s["w_sharpe"][idx_t]
+                    prz = alloc_s["prezzi"][tk]
+                    if peso > 0.005 and prz > 0:
+                        ordini_sh.append({
+                            "ticker": tk,
+                            "prezzo": prz,
+                            "pezzi": (peso * alloc_s["capitale"]) / prz,
+                            "strategia": "Markowitz Max Sharpe"
+                        })
+                n_ins, ok_g, msg_g = registra_allocazione_batch_portafoglio(ordini_sh, sovrascrivi=mk_sovrascrivi)
+                if ok_g:
+                    st.success(f"✅ **{n_ins} asset (Max Sharpe)** inviati al **Portafoglio Live** e sincronizzati su GitHub!")
+                else:
+                    st.warning(f"⚠️ **{n_ins} asset (Max Sharpe)** salvati in locale (Sync GitHub: {msg_g}).")
+
+        with mk_btn2:
+            if st.button("⚖️ Invia Allocazione RISK-PARITY al Portafoglio Live", type="secondary", use_container_width=True, key="mk_btn_send_rp"):
+                ordini_rp = []
+                for idx_t, tk in enumerate(alloc_s["tickers"]):
+                    peso = alloc_s["w_rp"][idx_t]
+                    prz = alloc_s["prezzi"][tk]
+                    if peso > 0.005 and prz > 0:
+                        ordini_rp.append({
+                            "ticker": tk,
+                            "prezzo": prz,
+                            "pezzi": (peso * alloc_s["capitale"]) / prz,
+                            "strategia": "Risk-Parity"
+                        })
+                n_ins, ok_g, msg_g = registra_allocazione_batch_portafoglio(ordini_rp, sovrascrivi=mk_sovrascrivi)
+                if ok_g:
+                    st.success(f"✅ **{n_ins} asset (Risk-Parity)** inviati al **Portafoglio Live** e sincronizzati su GitHub!")
+                else:
+                    st.warning(f"⚠️ **{n_ins} asset (Risk-Parity)** salvati in locale (Sync GitHub: {msg_g}).")
+        
 # ==============================================================================
 # MODULO: SIMULATORE OBBLIGAZIONI & BTP (PARTE 1/2 - GUIDA, MOTORE & INPUT)
 # ==============================================================================
@@ -8180,24 +8332,27 @@ if scelta_modulo == "⚖️ Pairs Trading & Cointegrazione":
     preset_33 = st.selectbox("⚡ Scegli una Coppia Istituzionale Preconfigurata:", options=list(COPPIE_PRESET_33.keys()), index=0, key="t33_preset_sel")
     def_y, def_x = COPPIE_PRESET_33[preset_33]
 
-    pt_c1, pt_c2, pt_c3, pt_c4 = st.columns(4)
-    with pt_c1:
-        pt_tk_y = st.text_input("Titolo Y (Dipendente):", value=def_y if def_y else "KO", key=f"t33_tky_{preset_33}").strip().upper()
-    with pt_c2:
-        pt_tk_x = st.text_input("Titolo X (Copertura / Hedge):", value=def_x if def_x else "PEP", key=f"t33_tkx_{preset_33}").strip().upper()
-    with pt_c3:
-        pt_per_lbl = st.selectbox("Orizzonte Storico:", ["1 Anno", "2 Anni", "3 Anni", "5 Anni"], index=2, key="t33_per_sel")
-        mappa_per_33 = {"1 Anno": "1y", "2 Anni": "2y", "3 Anni": "3y", "5 Anni": "5y"}
-    with pt_c4:
-        pt_win_z = st.slider("Finestra Rolling Z-Score (Giorni):", min_value=20, max_value=90, value=40, step=5, key="t33_win_sl")
-
-    pt_r1, pt_r2, pt_r3 = st.columns(3)
+    pt_r1, pt_r2, pt_r3, pt_r4, pt_r5 = st.columns(5)
     with pt_r1:
         pt_z_entry = st.slider("Soglia Ingresso |Z-Score|:", min_value=1.5, max_value=3.0, value=2.0, step=0.1, key="t33_zent_sl")
     with pt_r2:
         pt_z_stop = st.slider("Stop Loss Emergenza |Z-Score|:", min_value=2.5, max_value=5.0, value=3.5, step=0.25, key="t33_zstp_sl")
     with pt_r3:
-        pt_capitale = st.number_input("Capitale Totale Coppia ($/€):", min_value=1000, value=10000, step=1000, key="t33_cap_in")
+        pt_capitale = st.number_input("Capitale Coppia (€/$):", min_value=1000, value=10000, step=1000, key="t33_cap_in")
+    with pt_r4:
+        pt_comm_pct = st.number_input("Commissioni + Slippage (% per lato):", min_value=0.0, max_value=1.0, value=0.10, step=0.02, key="t33_comm_in") / 100.0
+    with pt_r5:
+        pt_borrow_ann = st.number_input("Costo Prestito Short (% annuo):", min_value=0.0, max_value=15.0, value=1.50, step=0.25, key="t33_borr_in") / 100.0
+
+    def _rileva_valuta_ticker(tk_sym):
+        t = tk_sym.upper()
+        if any(t.endswith(s) for s in (".MI", ".DE", ".PA", ".MC", ".AS", ".BR", ".HE")):
+            return "EUR"
+        if t.endswith(".L"):
+            return "GBP"
+        if t.endswith(".SW"):
+            return "CHF"
+        return "USD"
 
     def _adf_coint_test(spread_arr):
         y = np.asarray(spread_arr, dtype=float)
@@ -8217,19 +8372,35 @@ if scelta_modulo == "⚖️ Pairs Trading & Cointegrazione":
         else:
             half_life = 999.0
         return float(t_st), float(p_eg), float(np.clip(half_life, 0.5, 999.0))
+
     if st.button("⚖️ Analizza Cointegrazione & Esegui Backtest Market Neutral", type="primary", use_container_width=True, key="t33_btn_run"):
         if not pt_tk_y or not pt_tk_x or pt_tk_y == pt_tk_x:
             st.error("❌ Inserisci due ticker diversi e validi.")
             st.stop()
 
-        with st.spinner(f"Test di cointegrazione Engle-Granger su {pt_tk_y} / {pt_tk_x}..."):
-            raw_33 = yf.download(tickers=[pt_tk_y, pt_tk_x], period=mappa_per_33[pt_per_lbl], interval="1d", auto_adjust=True, progress=False)
+        val_y, val_x = _rileva_valuta_ticker(pt_tk_y), _rileva_valuta_ticker(pt_tk_x)
+        fx_ticker = None
+        if val_y != val_x:
+            # Converte X nella stessa valuta di Y per evitare distorsioni di cambio nello spread e nel PnL
+            fx_ticker = f"{val_x}{val_y}=X"
+
+        tickers_dl_33 = [pt_tk_y, pt_tk_x] + ([fx_ticker] if fx_ticker else [])
+
+        with st.spinner(f"Test di cointegrazione Engle-Granger su {pt_tk_y} ({val_y}) / {pt_tk_x} ({val_x})..."):
+            raw_33 = yf.download(tickers=tickers_dl_33, period=mappa_per_33[pt_per_lbl], interval="1d", auto_adjust=True, progress=False)
             closes_33 = raw_33["Close"].dropna() if isinstance(raw_33.columns, pd.MultiIndex) else raw_33.dropna()
             if pt_tk_y not in closes_33.columns or pt_tk_x not in closes_33.columns or len(closes_33) < pt_win_z + 30:
                 st.error("❌ Dati storici insufficienti per la coppia selezionata.")
                 st.stop()
 
-            sy, sx = closes_33[pt_tk_y].astype(float), closes_33[pt_tk_x].astype(float)
+            sy = closes_33[pt_tk_y].astype(float)
+            sx_raw = closes_33[pt_tk_x].astype(float)
+            if fx_ticker and fx_ticker in closes_33.columns:
+                sx = sx_raw * closes_33[fx_ticker].astype(float)
+                st.info(f"💱 **Conversione Valutaria Automatica Attiva:** `{pt_tk_x}` ({val_x}) convertito in **{val_y}** tramite `{fx_ticker}` (tasso attuale: `{float(closes_33[fx_ticker].iloc[-1]):.4f}`).")
+            else:
+                sx = sx_raw
+
             log_y, log_x = np.log(sy.values), np.log(sx.values)
             poly_ols = np.polyfit(log_x, log_y, 1)
             hedge_beta, intercept_a = float(poly_ols[0]), float(poly_ols[1])
@@ -8246,15 +8417,17 @@ if scelta_modulo == "⚖️ Pairs Trading & Cointegrazione":
             z_spread = ((spread_series - roll_mean) / roll_std).fillna(0.0)
 
             cap_bt, pos_state = float(pt_capitale), 0
-            entry_py = entry_px = qty_y = qty_x = 0.0
+            entry_py = entry_px = qty_y = qty_x = noz_short_in = 0.0
+            idx_in = 0
             dt_in = ""
+            tot_costi_33 = 0.0
             trades_33 = []
             equity_curve_33 = [cap_bt] * pt_win_z
 
             for i in range(pt_win_z, len(closes_33)):
                 dt_curr = closes_33.index[i]
                 py, px, zv = float(sy.iloc[i]), float(sx.iloc[i]), float(z_spread.iloc[i])
-                pnl_aperto = 0.0
+                pnl_netto_aperto = 0.0
 
                 if pos_state == 0:
                     if zv <= -pt_z_entry or zv >= pt_z_entry:
@@ -8263,73 +8436,43 @@ if scelta_modulo == "⚖️ Pairs Trading & Cointegrazione":
                         alloc_y = cap_bt / (1.0 + abs(hedge_beta))
                         alloc_x = cap_bt - alloc_y
                         qty_y, qty_x = alloc_y / py, alloc_x / px
+                        noz_short_in = alloc_x if pos_state == 1 else alloc_y
+                        idx_in = i
                         dt_in = dt_curr.strftime("%Y-%m-%d")
                 else:
+                    giorni_aperto = max(1, i - idx_in)
+                    noz_tot_in = (entry_py * qty_y) + (entry_px * qty_x)
+                    noz_tot_curr = (py * qty_y) + (px * qty_x)
+                    comm_stimata = (noz_tot_in + noz_tot_curr) * pt_comm_pct
+                    costo_borrow = noz_short_in * pt_borrow_ann * (giorni_aperto / 360.0)
+
                     if pos_state == 1:
-                        pnl_aperto = (py - entry_py) * qty_y - (px - entry_px) * qty_x
+                        pnl_lordo = (py - entry_py) * qty_y - (px - entry_px) * qty_x
                     else:
-                        pnl_aperto = (entry_py - py) * qty_y + (px - entry_px) * qty_x
+                        pnl_lordo = (entry_py - py) * qty_y + (px - entry_px) * qty_x
+
+                    pnl_netto_aperto = pnl_lordo - comm_stimata - costo_borrow
 
                     chiudi_tp = (pos_state == 1 and zv >= 0.0) or (pos_state == -1 and zv <= 0.0)
                     chiudi_sl = (pos_state == 1 and zv <= -pt_z_stop) or (pos_state == -1 and zv >= pt_z_stop)
 
                     if chiudi_tp or chiudi_sl:
-                        cap_bt += pnl_aperto
+                        cap_bt += pnl_netto_aperto
+                        tot_costi_33 += (comm_stimata + costo_borrow)
                         trades_33.append({
                             "Data Ingresso": dt_in,
                             "Data Uscita": dt_curr.strftime("%Y-%m-%d"),
+                            "Giorni": giorni_aperto,
                             "Operazione": f"LONG {pt_tk_y} / SHORT {pt_tk_x}" if pos_state == 1 else f"SHORT {pt_tk_y} / LONG {pt_tk_x}",
                             "Esito": "🎯 Mean Reversion (Z=0)" if chiudi_tp else "🛑 Stop Loss Z-Score",
-                            "PnL": round(pnl_aperto, 2),
+                            "Comm. + Short": round(-(comm_stimata + costo_borrow), 2),
+                            "PnL Netto": round(pnl_netto_aperto, 2),
                             "Capitale": round(cap_bt, 2)
                         })
                         pos_state = 0
-                        pnl_aperto = 0.0
+                        pnl_netto_aperto = 0.0
 
-                equity_curve_33.append(cap_bt + pnl_aperto)
-            if p_eg < 0.05 and half_life_days <= 45:
-                st.success(f"🟢 **COPPIA COINTEGRATA E OPERABILE (p = {p_eg:.2f} | Half-Life = {half_life_days:.1f} gg):** Spread statisticamente stazionario.")
-            elif p_eg < 0.10:
-                st.warning(f"🟡 **COINTEGRAZIONE DEBOLE (p = {p_eg:.2f} | Half-Life = {half_life_days:.1f} gg):** Usa size ridotte.")
-            else:
-                st.error(f"🔴 **NON COINTEGRATA (p = {p_eg:.2f}):** I titoli divergono senza garanzia di ritorno alla media.")
-
-            z_now = float(z_spread.iloc[-1])
-            py_now, px_now = float(sy.iloc[-1]), float(sx.iloc[-1])
-            alloc_y_now = pt_capitale / (1.0 + abs(hedge_beta))
-            alloc_x_now = pt_capitale - alloc_y_now
-
-            if z_now >= pt_z_entry:
-                st.error(f"⚡ **SEGNALE LIVE (Z = {z_now:+.2f}):** **SHORT {pt_tk_y}** ({alloc_y_now/py_now:.2f} pz) + **LONG {pt_tk_x}** ({alloc_x_now/px_now:.2f} pz) — Target Z = 0.0")
-            elif z_now <= -pt_z_entry:
-                st.success(f"⚡ **SEGNALE LIVE (Z = {z_now:+.2f}):** **LONG {pt_tk_y}** ({alloc_y_now/py_now:.2f} pz) + **SHORT {pt_tk_x}** ({alloc_x_now/px_now:.2f} pz) — Target Z = 0.0")
-            else:
-                st.info(f"⚪ **NESSUN INGRESSO LIVE (Z = {z_now:+.2f}):** Attendi ±{pt_z_entry:.1f}.")
-
-            wr_33 = (sum(1 for t in trades_33 if t["PnL"] > 0) / len(trades_33) * 100.0) if trades_33 else 0.0
-            ret_tot_33 = ((cap_bt - pt_capitale) / pt_capitale) * 100.0
-
-            k1, k2, k3, k4 = st.columns(4)
-            with k1:
-                st.metric("Hedge Ratio (Beta)", f"{hedge_beta:.3f}", f"1 {pt_tk_y} vs {hedge_beta:.2f} {pt_tk_x}")
-            with k2:
-                st.metric("Half-Life Ritorno Media", f"{half_life_days:.1f} gg", f"ADF t-stat: {t_eg:.2f}")
-            with k3:
-                st.metric("Win Rate Storico", f"{wr_33:.1f} %", f"Su {len(trades_33)} arbitraggi")
-            with k4:
-                st.metric("Rendimento Backtest", f"{ret_tot_33:+.2f} %", f"Finale: {cap_bt:,.2f}")
-
-            fig_33 = make_subplots(rows=3, cols=1, shared_xaxes=True, vertical_spacing=0.06, row_heights=[0.35, 0.35, 0.30], subplot_titles=(f"Normalizzato Base 100: {pt_tk_y} vs {pt_tk_x}", f"Z-Score Spread (±{pt_z_entry})", "Equity Market Neutral"))
-            fig_33.add_trace(grp.Scatter(x=closes_33.index, y=(sy / float(sy.iloc[0])) * 100.0, mode="lines", name=pt_tk_y, line=dict(color="#38bdf8", width=1.8)), row=1, col=1)
-            fig_33.add_trace(grp.Scatter(x=closes_33.index, y=(sx / float(sx.iloc[0])) * 100.0, mode="lines", name=pt_tk_x, line=dict(color="#f59e0b", width=1.8)), row=1, col=1)
-            fig_33.add_trace(grp.Scatter(x=closes_33.index, y=z_spread, mode="lines", name="Z-Score", line=dict(color="#a855f7", width=1.6)), row=2, col=1)
-            fig_33.add_hline(y=pt_z_entry, line_dash="dash", line_color="#ef4444", row=2, col=1)
-            fig_33.add_hline(y=0.0, line_dash="solid", line_color="rgba(255,255,255,0.35)", row=2, col=1)
-            fig_33.add_hline(y=-pt_z_entry, line_dash="dash", line_color="#22c55e", row=2, col=1)
-            fig_33.add_trace(grp.Scatter(x=closes_33.index, y=equity_curve_33, mode="lines", name="Equity", line=dict(color="#22c55e", width=2.2), fill="tozeroy", fillcolor="rgba(34,197,94,0.12)"), row=3, col=1)
-            fig_33.update_layout(template="plotly_dark", height=700, margin=dict(l=20, r=20, t=35, b=20), dragmode="pan", legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1))
-            applica_crosshair_tv(fig_33, hovermode="x", sync_all_x=True)
-            st.plotly_chart(fig_33, use_container_width=True, key="t33_chart_pairs", config={"scrollZoom": True})
+                equity_curve_33.append(cap_bt + pnl_netto_aperto)
 
             if trades_33:
                 st.dataframe(pd.DataFrame(trades_33), use_container_width=True, hide_index=True)
