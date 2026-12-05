@@ -1468,6 +1468,9 @@ def carica_calendario_macro_3stelle():
 # ==============================================================================
 opzioni_menu = [
     "🏠 Home Page",
+    "📊 Area Analisi Tecnica & Grafica",
+    "🤖 Area Scanner & Verdetti AI",
+    "📉 Area Rischio, Volatilità & Drawdown",
     "🧪 TradingView Pro",
     "📁 Analisi Triple-POC",
     "📉 Studio Drawdown & Futures",
@@ -1478,6 +1481,7 @@ opzioni_menu = [
     "📊 Dashboard Drawdown & Recovery",
     "🧭 Scanner Quantitativo 8-Pilastri",
 ]
+
 
 if "modulo_attivo" not in st.session_state:
     st.session_state["modulo_attivo"] = "🏠 Home Page"
@@ -1905,76 +1909,203 @@ if scelta_modulo == "🏠 Home Page":
 
     st.markdown("---")
 
-    # 5. HUB MODULI & FUTURI STUDI (6 MODULI SU 2 RIGHE DA 3 COLONNE)
-    st.markdown("##### 🧩 5. Accesso Rapido agli Studi Quantitativi (Hub Moduli)")
-    moduli_cards = [
-        {
-            "titolo": "🧪 TradingView Pro",
-            "desc": "Grafici multi-timeframe, livelli istituzionali (PWH/PMH), disegni interattivi e salvataggio alert su GitHub.",
-            "key_btn": "go_tv_home"
-        },
-        {
-            "titolo": "📁 Analisi Triple-POC",
-            "desc": "Scanner Volumetrico su 3 orizzonti (Storico, ATH, Recente), Falling Wedge, Marubozu e livello Entry/SL/TP.",
-            "key_btn": "go_poc_home"
-        },
-        {
-            "titolo": "📉 Studio Drawdown & Futures",
-            "desc": "Statistica profondità/durata dei cali, tempi stimati di recupero, Forza Relativa (RS) e flussi Smart Money.",
-            "key_btn": "go_dd_home"
-        },
-        {
-            "titolo": "🎯 Radar POC & Audit AI",
-            "desc": "Scansiona i titoli in area ±2% sul POC Storico, confronta il DD con l'indice ed esegue l'Audit AI a 6 filtri per l'ingresso.",
-            "key_btn": "go_conf_home"
-        },
-        {
-            "titolo": "🚀 Breakout Swing & Higher Low",
-            "desc": "Livelli a gradini su tutti gli Swing High (gialli) e Higher Low (azzurri) con backtest multi-frazione e Break-Even.",
-            "key_btn": "go_brk_home"
-        },
-        {
-            "titolo": "📈 Analisi GARCH Volatilità",
-            "desc": "Modellazione econometrica GJR-GARCH / EGARCH per individuare Squeeze e picchi di panico prima del trend.",
-            "key_btn": "go_garch_home"
-        },
-        {
-            "titolo": "🚦 Verdetto Quantitativo (Compra/Scarta)",
-            "desc": "Unisce 7 studi statistici e volumetrici in un solo clic e ti dice se comprare il titolo, a che prezzo e con quale size.",
-            "key_btn": "go_verdetto_home"
-        },
-        {
-            "titolo": "📊 Dashboard Drawdown & Recovery",
-            "desc": "Confronta mercati USA, Italia ed Europa su rischio, CAGR e % di recupero per fasce di drawdown (-10% / -80%).",
-            "key_btn": "go_dd_rec_home"
-        },
-        {
-            "titolo": "🧭 Scanner Quantitativo 8-Pilastri",
-            "desc": "Fusione completa tra Scanner 5-Fattori e Semaforo Quantitativo (ATH, RS, PAC 36M, SMA 200, Hurst, Triple-POC, Shuffle, Ergodicità e VaR).",
-            "key_btn": "go_8pilastri_home"
-        },
-    ]
+    # 5. HUB STUDI DIVISI PER CATEGORIA (PANNELLI INTERATTIVI)
+    st.markdown("##### 🗂️ 5. Esplora i Laboratori Quantitativi per Categoria")
 
-    for riga_start in range(0, len(moduli_cards), 3):
-        riga_cards = moduli_cards[riga_start:riga_start + 3]
-        c_mod = st.columns(3)
-        for idx_md, md in enumerate(riga_cards):
-            with c_mod[idx_md]:
-                st.markdown(f"""
-                <div style='background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 12px; padding: 14px; min-height: 140px; margin-bottom: 10px;'>
-                    <div style='font-size: 15px; font-weight: 700; color: #38bdf8; margin-bottom: 6px;'>{md['titolo']}</div>
-                    <div style='font-size: 12.5px; color: #cbd5e1; line-height: 1.45;'>{md['desc']}</div>
+    CATEGORIE_STUDI = {
+        "📊 Area Analisi Tecnica & Grafica": {
+            "sottotitolo": "Workstation grafiche, profili volumetrici multi-orizzonte, livelli istituzionali e breakout strutturali.",
+            "badge": "3 Studi Disponibili",
+            "key_cat": "cat_tec_graf",
+            "moduli": [
+                {
+                    "titolo": "🧪 TradingView Pro",
+                    "desc": "Grafici multi-timeframe, livelli istituzionali (PWH/PMH), disegni interattivi e salvataggio alert su GitHub.",
+                    "key_btn": "go_tv_cat"
+                },
+                {
+                    "titolo": "📁 Analisi Triple-POC",
+                    "desc": "Scanner Volumetrico su 3 orizzonti (Storico, ATH, Recente), Falling Wedge, Marubozu e livello Entry/SL/TP.",
+                    "key_btn": "go_poc_cat"
+                },
+                {
+                    "titolo": "🚀 Breakout Swing & Higher Low",
+                    "desc": "Livelli a gradini su tutti gli Swing High (gialli) e Higher Low (azzurri) con backtest multi-frazione e Break-Even.",
+                    "key_btn": "go_brk_cat"
+                },
+            ]
+        },
+        "🤖 Area Scanner & Verdetti AI": {
+            "sottotitolo": "Algoritmi decisionali multi-fattore, audit AI a 6 filtri e screening automatico sui panieri globali.",
+            "badge": "3 Studi Disponibili",
+            "key_cat": "cat_scan_ai",
+            "moduli": [
+                {
+                    "titolo": "🎯 Radar POC & Audit AI",
+                    "desc": "Scansiona i titoli in area ±2% sul POC Storico, confronta il DD con l'indice ed esegue l'Audit AI a 6 filtri per l'ingresso.",
+                    "key_btn": "go_conf_cat"
+                },
+                {
+                    "titolo": "🚦 Verdetto Quantitativo (Compra/Scarta)",
+                    "desc": "Unisce 7 studi statistici e volumetrici in un solo clic e ti dice se comprare il titolo, a che prezzo e con quale size.",
+                    "key_btn": "go_verdetto_cat"
+                },
+                {
+                    "titolo": "🧭 Scanner Quantitativo 8-Pilastri",
+                    "desc": "Fusione completa tra Scanner 5-Fattori e Semaforo Quantitativo (ATH, RS, PAC 36M, SMA 200, Hurst, Triple-POC, Shuffle, Ergodicità e VaR).",
+                    "key_btn": "go_8pilastri_cat"
+                },
+            ]
+        },
+        "📉 Area Rischio, Volatilità & Drawdown": {
+            "sottotitolo": "Analisi econometrica GARCH, statistiche di profondità/recupero dei drawdown e calibrazione leva.",
+            "badge": "3 Studi Disponibili",
+            "key_cat": "cat_risk_dd",
+            "moduli": [
+                {
+                    "titolo": "📉 Studio Drawdown & Futures",
+                    "desc": "Statistica profondità/durata dei cali, tempi stimati di recupero, Forza Relativa (RS) e flussi Smart Money.",
+                    "key_btn": "go_dd_cat"
+                },
+                {
+                    "titolo": "📈 Analisi GARCH Volatilità",
+                    "desc": "Modellazione econometrica GJR-GARCH / EGARCH per individuare Squeeze e picchi di panico prima del trend.",
+                    "key_btn": "go_garch_cat"
+                },
+                {
+                    "titolo": "📊 Dashboard Drawdown & Recovery",
+                    "desc": "Confronta mercati USA, Italia ed Europa su rischio, CAGR e % di recupero per fasce di drawdown (-10% / -80%).",
+                    "key_btn": "go_dd_rec_cat"
+                },
+            ]
+        }
+    }
+
+    cols_cat = st.columns(3)
+    for idx_cat, (nome_cat, info_cat) in enumerate(CATEGORIE_STUDI.items()):
+        with cols_cat[idx_cat]:
+            elenco_nomi = " • ".join([m["titolo"].split(" ", 1)[1] for m in info_cat["moduli"]])
+            st.markdown(f"""
+            <div style='background: linear-gradient(145deg, rgba(15, 23, 42, 0.85) 0%, rgba(17, 24, 39, 0.95) 100%); border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 14px; padding: 18px; min-height: 185px; margin-bottom: 10px; box-shadow: 0 6px 20px rgba(0,0,0,0.35);'>
+                <div style='display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;'>
+                    <span style='font-size: 16px; font-weight: 700; color: #38bdf8;'>{nome_cat}</span>
+                    <span style='background: rgba(56, 189, 248, 0.15); color: #7dd3fc; font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 999px;'>{info_cat['badge']}</span>
                 </div>
-                """, unsafe_allow_html=True)
+                <div style='font-size: 13px; color: #cbd5e1; line-height: 1.5; margin-bottom: 12px;'>{info_cat['sottotitolo']}</div>
+                <div style='font-size: 11.5px; color: #94a3b8; border-top: 1px solid rgba(148, 163, 184, 0.15); padding-top: 8px;'>
+                    📌 <b>Include:</b> {elenco_nomi}
+                </div>
+            </div>
+            """, unsafe_allow_html=True)
 
-                def _jump_mod(dest_mod=md["titolo"]):
-                    st.session_state["modulo_attivo"] = dest_mod
-                    st.session_state["menu_navigazione_moduli"] = dest_mod
-                    st.session_state["jump_to_modulo"] = dest_mod
+            def _apri_categoria(dest_cat=nome_cat):
+                st.session_state["modulo_attivo"] = dest_cat
+                st.session_state["menu_navigazione_moduli"] = dest_cat
+                st.session_state["jump_to_modulo"] = dest_cat
 
+            st.button(
+                f"Apri {nome_cat.split(' ', 1)[1]} ➡️",
+                type="primary",
+                use_container_width=True,
+                key=info_cat["key_cat"],
+                on_click=_apri_categoria
+            )
+# ==============================================================================
+# PAGINE DEDICATE ALLE CATEGORIE DI STUDI
+# ==============================================================================
+CATEGORIE_PAGINE = {
+    "📊 Area Analisi Tecnica & Grafica": {
+        "descrizione": "Strumenti avanzati per l'analisi grafica, i nodi volumetrici multi-orizzonte e il rilevamento automatico dei breakout.",
+        "moduli": [
+            {
+                "titolo": "🧪 TradingView Pro",
+                "desc": "Grafici multi-timeframe, livelli istituzionali (PWH/PMH), disegni interattivi e salvataggio alert su GitHub.",
+                "key_btn": "go_tv_sub"
+            },
+            {
+                "titolo": "📁 Analisi Triple-POC",
+                "desc": "Scanner Volumetrico su 3 orizzonti (Storico, ATH, Recente), Falling Wedge, Marubozu e livello Entry/SL/TP.",
+                "key_btn": "go_poc_sub"
+            },
+            {
+                "titolo": "🚀 Breakout Swing & Higher Low",
+                "desc": "Livelli a gradini su tutti gli Swing High (gialli) e Higher Low (azzurri) con backtest multi-frazione e Break-Even.",
+                "key_btn": "go_brk_sub"
+            },
+        ]
+    },
+    "🤖 Area Scanner & Verdetti AI": {
+        "descrizione": "Motori quantitativi multi-fattore e intelligenza artificiale per filtrare i migliori titoli del mercato.",
+        "moduli": [
+            {
+                "titolo": "🎯 Radar POC & Audit AI",
+                "desc": "Scansiona i titoli in area ±2% sul POC Storico, confronta il DD con l'indice ed esegue l'Audit AI a 6 filtri per l'ingresso.",
+                "key_btn": "go_conf_sub"
+            },
+            {
+                "titolo": "🚦 Verdetto Quantitativo (Compra/Scarta)",
+                "desc": "Unisce 7 studi statistici e volumetrici in un solo clic e ti dice se comprare il titolo, a che prezzo e con quale size.",
+                "key_btn": "go_verdetto_sub"
+            },
+            {
+                "titolo": "🧭 Scanner Quantitativo 8-Pilastri",
+                "desc": "Fusione completa tra Scanner 5-Fattori e Semaforo Quantitativo (ATH, RS, PAC 36M, SMA 200, Hurst, Triple-POC, Shuffle, Ergodicità e VaR).",
+                "key_btn": "go_8pilastri_sub"
+            },
+        ]
+    },
+    "📉 Area Rischio, Volatilità & Drawdown": {
+        "descrizione": "Laboratori econometrici per misurare la volatilità GARCH, i tempi di recupero dei drawdown e la leva prudenziale.",
+        "moduli": [
+            {
+                "titolo": "📉 Studio Drawdown & Futures",
+                "desc": "Statistica profondità/durata dei cali, tempi stimati di recupero, Forza Relativa (RS) e flussi Smart Money.",
+                "key_btn": "go_dd_sub"
+            },
+            {
+                "titolo": "📈 Analisi GARCH Volatilità",
+                "desc": "Modellazione econometrica GJR-GARCH / EGARCH per individuare Squeeze e picchi di panico prima del trend.",
+                "key_btn": "go_garch_sub"
+            },
+            {
+                "titolo": "📊 Dashboard Drawdown & Recovery",
+                "desc": "Confronta mercati USA, Italia ed Europa su rischio, CAGR e % di recupero per fasce di drawdown (-10% / -80%).",
+                "key_btn": "go_dd_rec_sub"
+            },
+        ]
+    }
+}
 
-                st.button(f"Apri {md['titolo'].split(' ', 1)[1]}", use_container_width=True, key=md["key_btn"], on_click=_jump_mod)
-        st.markdown("<div style='height: 8px;'></div>", unsafe_allow_html=True)
+if scelta_modulo in CATEGORIE_PAGINE:
+    dati_cat = CATEGORIE_PAGINE[scelta_modulo]
+    st.markdown(f"""
+    <div style='background: rgba(56, 189, 248, 0.06); padding: 16px; border-radius: 12px; margin-bottom: 24px; border: 1px solid rgba(56, 189, 248, 0.2);'>
+        <p style='margin:0; font-size:14.5px; color:#cbd5e1;'>🧭 {dati_cat['descrizione']}</p>
+    </div>
+    """, unsafe_allow_html=True)
+
+    c_sub = st.columns(3)
+    for idx_s, md in enumerate(dati_cat["moduli"]):
+        with c_sub[idx_s]:
+            st.markdown(f"""
+            <div style='background: rgba(15, 23, 42, 0.78); border: 1px solid rgba(56, 189, 248, 0.28); border-radius: 12px; padding: 16px; min-height: 155px; margin-bottom: 10px;'>
+                <div style='font-size: 16px; font-weight: 700; color: #38bdf8; margin-bottom: 8px;'>{md['titolo']}</div>
+                <div style='font-size: 13px; color: #cbd5e1; line-height: 1.5;'>{md['desc']}</div>
+            </div>
+            """, unsafe_allow_html=True)
+
+            def _jump_sub(dest_mod=md["titolo"]):
+                st.session_state["modulo_attivo"] = dest_mod
+                st.session_state["menu_navigazione_moduli"] = dest_mod
+                st.session_state["jump_to_modulo"] = dest_mod
+
+            st.button(
+                f"Apri {md['titolo'].split(' ', 1)[1]}",
+                type="primary",
+                use_container_width=True,
+                key=md["key_btn"],
+                on_click=_jump_sub
+            )
 
 # ==========================================
 # --- TAB 1: TRE POC SCANNER (PARTE 1/6) ---
