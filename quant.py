@@ -1521,6 +1521,17 @@ def naviga_a(destinazione):
             st.session_state["cronologia_moduli"] = crono_att[-15:]
         st.session_state["modulo_attivo"] = destinazione
         st.session_state["menu_navigazione_moduli"] = destinazione
+        
+def invia_a_oms_finecox(ticker, entry, sl, tp, qty, side="BUY (Long)"):
+    """Popola i campi dell'OMS FinecoX e apre immediatamente il modulo."""
+    st.session_state["t40_oms_tk_in"] = str(ticker).strip().upper()
+    st.session_state["t40_oms_ent_in"] = round(float(entry), 4 if float(entry) < 10 else 2)
+    st.session_state["t40_oms_sl_in"] = round(float(sl), 4 if float(sl) < 10 else 2)
+    st.session_state["t40_oms_tp_in"] = round(float(tp), 4 if float(tp) < 10 else 2)
+    st.session_state["t40_oms_qty_in"] = max(0.01, round(float(qty), 2))
+    st.session_state["t40_oms_side_sel"] = side
+    st.session_state["menu_navigazione_moduli"] = "🤖 Esecuzione OMS / EMS (Bracket API)"
+    st.session_state["jump_to_modulo"] = "🤖 Esecuzione OMS / EMS (Bracket API)"
 
 # Intercetta jump_to_modulo (es. dai click sulle tabelle interattive)
 if st.session_state.get("jump_to_modulo"):
@@ -3362,13 +3373,48 @@ if scelta_modulo == "🧪 TradingView Pro":
     # ==========================================================================
     # TAB 19: PARTE 2/5 - DOWNLOAD, CONTEXT METRICS & OSCILLATORI
     # ==========================================================================
-    df_tv = yf.download(tickers=tv_ticker, period=tv_per, interval=tv_tf, auto_adjust=False, multi_level_index=False, progress=False)
+    # ==========================================================================
+    # TAB 19: PARTE 2/5 - DOWNLOAD, CONTEXT METRICS & OSCILLATORI
+    # ==========================================================================
+    if tv_tf == "4h":
+        df_raw_1h = yf.download(
+            tickers=tv_ticker,
+            period=tv_per,
+            interval="1h",
+            auto_adjust=False,
+            multi_level_index=False,
+            progress=False
+        )
+        if df_raw_1h is not None and not df_raw_1h.empty:
+            df_raw_1h.columns = [str(c).strip() for c in df_raw_1h.columns]
+            agg_rules = {
+                "Open": "first",
+                "High": "max",
+                "Low": "min",
+                "Close": "last",
+                "Volume": "sum"
+            }
+            if "Adj Close" in df_raw_1h.columns:
+                agg_rules["Adj Close"] = "last"
+            df_tv = df_raw_1h.resample("4h").agg(agg_rules).dropna(subset=["Open", "High", "Low", "Close"])
+        else:
+            df_tv = pd.DataFrame()
+    else:
+        df_tv = yf.download(
+            tickers=tv_ticker,
+            period=tv_per,
+            interval=tv_tf,
+            auto_adjust=False,
+            multi_level_index=False,
+            progress=False
+        )
 
     if df_tv is None or df_tv.empty:
         st.error("❌ Impossibile caricare i dati per il ticker/timeframe selezionato.")
         st.stop()
 
     df_tv.columns = [str(c).strip() for c in df_tv.columns]
+
     close_s = df_tv["Close"].astype(float)
     high_s = df_tv["High"].astype(float)
     low_s = df_tv["Low"].astype(float)
@@ -3899,6 +3945,30 @@ if scelta_modulo == "🧪 TradingView Pro":
                         "rr": abs(man_tp - man_entry) / abs(man_entry - man_sl)
                     })
                     st.rerun()
+                    
+            btn_rr1, btn_rr2 = st.columns(2)
+            with btn_rr1:
+                if st.button("➕ Disegna Posizione con Size sul Grafico", type="secondary", use_container_width=True, key="tv_btn_draw_rr"):
+                    if man_entry != man_sl:
+                        st.session_state["tv_shapes_list"].append({
+                            "ticker": tv_ticker, "type": "rr_tool",
+                            "x0": str(d_end), "y0": man_entry,
+                            "x1": str(d_future), "y1": man_sl,
+                            "tp_custom": man_tp,
+                            "rr": abs(man_tp - man_entry) / abs(man_entry - man_sl)
+                        })
+                        st.rerun()
+            with btn_rr2:
+                lato_tv = "BUY (Long)" if man_entry >= man_sl else "SELL (Short - Marginazione)"
+                st.button(
+                    f"🇮🇹 Precompila Ticket FinecoX ({tv_ticker})",
+                    type="primary",
+                    use_container_width=True,
+                    disabled=(man_entry == man_sl or pz_man <= 0),
+                    key="tv_btn_send_oms",
+                    on_click=lambda: invia_a_oms_finecox(tv_ticker, man_entry, man_sl, man_tp, pz_man, lato_tv)
+                )
+
 
     ctrl1, ctrl2, ctrl3 = st.columns(3)
     with ctrl1:
@@ -5558,7 +5628,7 @@ if scelta_modulo == "🎯 Radar POC & Audit AI":
                     </p>
                 </div>
                 """, unsafe_allow_html=True)
-
+               
                 # 2. FORMATO TELEGRAM (INVIATO SU CLIC O IN AUTOMATICO SU SEMAFORO VERDE)
                 msg_telegram_scheda = (
                     f"🎯 <b>RADAR RIMBALZI POC & AUDIT AI: #{tk_conf_sel}</b>\n"
@@ -5590,6 +5660,25 @@ if scelta_modulo == "🎯 Radar POC & Audit AI":
                         st.toast(f"Scheda operativa di {tk_conf_sel} inviata su Telegram!", icon="✅")
                     else:
                         st.error("❌ Invio fallito: verifica che TELEGRAM_TOKEN sia configurato.")
+                        
+                st.markdown("<div style='height: 10px;'></div>", unsafe_allow_html=True)
+                col_act_r1, col_act_r2 = st.columns(2)
+                with col_act_r1:
+                    if st.button(f"📲 Invia Scheda {tk_conf_sel} su Telegram", use_container_width=True, key=f"btn_send_rep_{tk_conf_sel}"):
+                        if invia_messaggio_telegram_sbloccato(T_ID, msg_telegram_scheda):
+                            st.toast(f"Scheda operativa di {tk_conf_sel} inviata su Telegram!", icon="✅")
+                        else:
+                            st.error("❌ Invio fallito: verifica che TELEGRAM_TOKEN sia configurato.")
+                with col_act_r2:
+                    qty_radar_default = round((10000.0 * 0.01) / max(0.01, p_now_c - sl_op_c), 2)
+                    st.button(
+                        f"🇮🇹 Precompila Ticket FinecoX ({tk_conf_sel})",
+                        type="primary",
+                        use_container_width=True,
+                        key=f"radar_oms_{tk_conf_sel}",
+                        on_click=lambda: invia_a_oms_finecox(tk_conf_sel, p_now_c, sl_op_c, tp_op_c, qty_radar_default, "BUY (Long)")
+                    )
+
         else:
             st.warning(f"⚠️ Nessun titolo del paniere si trova attualmente entro ±{tolleranza_poc}% dal proprio POC Storico.")
 # ==============================================================================
@@ -5813,7 +5902,22 @@ if scelta_modulo == "🚦 Verdetto Quantitativo (Compra/Scarta)":
                 st.session_state["menu_navigazione_moduli"] = "🧪 TradingView Pro"
                 st.session_state["jump_to_modulo"] = "🧪 TradingView Pro"
 
-            st.button(f"🧪 Apri Grafico Operativo di {v_ticker} su TradingView Pro", use_container_width=True, on_click=_apri_v_tv)
+            btn_v1, btn_v2 = st.columns(2)
+            with btn_v1:
+                def _apri_v_tv(s_tk=v_ticker):
+                    st.session_state["tv_test_tk"] = s_tk
+                    st.session_state["menu_navigazione_moduli"] = "🧪 TradingView Pro"
+                    st.session_state["jump_to_modulo"] = "🧪 TradingView Pro"
+                st.button(f"🧪 Apri {v_ticker} su TradingView Pro", use_container_width=True, on_click=_apri_v_tv, key=f"v_tv_{v_ticker}")
+            with btn_v2:
+                st.button(
+                    f"🇮🇹 Precompila Ticket FinecoX ({v_ticker})",
+                    type="primary",
+                    use_container_width=True,
+                    key=f"v_oms_{v_ticker}",
+                    on_click=lambda: invia_a_oms_finecox(v_ticker, p_att, sl_sug, tp_sug, pezzi_cons, "BUY (Long)")
+                )
+
     # ==========================================================================
     # TAB 07: VERDETTO QUANTITATIVO UNIFICATO - PARTE 4A (UI & MACRO SCANNER)
     # ==========================================================================
@@ -6762,6 +6866,17 @@ if scelta_modulo == "🧭 Scanner Quantitativo 8-Pilastri":
                         st.warning(f"⏳ **PERCHÉ ATTENDERE:** Struttura valida ma manca qualche conferma. Entry: **{riga_s8['Prezzo']}** | SL: **{riga_s8['Stop Loss']}** | TP: **{riga_s8['Take Profit']}**")
                     else:
                         st.error(f"🛑 **PERCHÉ NON ENTRARE:** Score insufficiente ({riga_s8['Score']}/100) su volumi, trend o rischio statistico.")
+               
+                    st.button(
+                        f"🇮🇹 Precompila Ticket FinecoX ({tk_det} — {riga_s8['Taglia (Pz)']} Pz)",
+                        type="primary",
+                        use_container_width=True,
+                        key=f"s8_oms_{tk_det}",
+                        on_click=lambda s=riga_s8: invia_a_oms_finecox(
+                            s["Ticker"], s["Prezzo"], s["Stop Loss"], s["Take Profit"], s["Taglia (Pz)"], "BUY (Long)"
+                        )
+                    )
+                        
                 # ==============================================================
                 # MODULO: SCANNER QUANTITATIVO 8-PILASTRI — BLOCCO 8/9 (GRAFICI 1)
                 # ==============================================================
