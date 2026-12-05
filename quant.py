@@ -1507,106 +1507,26 @@ if "modulo_attivo" not in st.session_state:
 if "cronologia_moduli" not in st.session_state:
     st.session_state["cronologia_moduli"] = []
 
-# Intercetta qualsiasi salto di pagina (pulsanti, card o clic sulle righe delle tabelle)
-destinazione_nuova = None
-if "jump_to_modulo" in st.session_state and st.session_state["jump_to_modulo"]:
-    destinazione_nuova = st.session_state.pop("jump_to_modulo")
-elif "menu_navigazione_moduli" in st.session_state and st.session_state["menu_navigazione_moduli"] != st.session_state["modulo_attivo"]:
-    destinazione_nuova = st.session_state["menu_navigazione_moduli"]
+def naviga_a(destinazione):
+    """Registra la pagina corrente in cronologia e naviga verso la destinazione."""
+    corrente = st.session_state.get("modulo_attivo", "🏠 Home Page")
+    if destinazione and destinazione != corrente:
+        if destinazione == "🏠 Home Page":
+            st.session_state["cronologia_moduli"] = []
+        else:
+            crono_att = st.session_state.get("cronologia_moduli", [])
+            if not crono_att or crono_att[-1] != corrente:
+                crono_att.append(corrente)
+            st.session_state["cronologia_moduli"] = crono_att[-15:]
+        naviga_a("🧪 TradingView Pro")
+        st.session_state["menu_navigazione_moduli"] = destinazione
 
-if destinazione_nuova and destinazione_nuova != st.session_state["modulo_attivo"]:
-    if not st.session_state.pop("nav_is_back", False):
-        st.session_state["cronologia_moduli"].append(st.session_state["modulo_attivo"])
-        # Mantiene gli ultimi 15 passaggi
-        st.session_state["cronologia_moduli"] = st.session_state["cronologia_moduli"][-15:]
-    st.session_state["modulo_attivo"] = destinazione_nuova
-    st.session_state["menu_navigazione_moduli"] = destinazione_nuova
+# Intercetta jump_to_modulo (es. dai click sulle tabelle interattive)
+if st.session_state.get("jump_to_modulo"):
+    dest_jump = st.session_state.pop("jump_to_modulo")
+    naviga_a(dest_jump)
 
 scelta_modulo = st.session_state["modulo_attivo"]
-
-# Nasconde sempre la sidebar
-st.markdown("""
-<style>
-    section[data-testid="stSidebar"] { display: none !important; }
-    button[kind="header"] { display: none !important; }
-</style>
-""", unsafe_allow_html=True)
-
-logo_b64 = _get_base64_bg("logo_fmjp.png")
-
-if scelta_modulo == "🏠 Home Page":
-    # Quando torni alla Home Page azzera lo storico indietro
-    st.session_state["cronologia_moduli"] = []
-    hdr_c1, hdr_c2, hdr_c3 = st.columns([0.85, 3.3, 0.85])
-    with hdr_c1:
-        if logo_b64:
-            st.markdown(
-                f"<img src='data:image/png;base64,{logo_b64}' style='width: 115px; border-radius: 12px; box-shadow: 0 4px 18px rgba(56,189,248,0.25);'>",
-                unsafe_allow_html=True
-            )
-    with hdr_c2:
-        st.markdown("""
-        <div style='padding-top: 6px;'>
-            <h1 style='margin:0; font-size: 2.1rem; color: #f8fafc;'>ANALISI QUANTISTICA DEI MERCATI</h1>
-            <p style='margin:2px 0 0 0; color: #94a3b8; font-size: 14px;'>Sala Operativa Quantitativa, Monitor Alert & Rotazione Capitali</p>
-        </div>
-        """, unsafe_allow_html=True)
-    with hdr_c3:
-        st.markdown("<div style='padding-top: 10px;'></div>", unsafe_allow_html=True)
-        if st.button("🔒 Logout", use_container_width=True, key="btn_logout_home"):
-            st.session_state["autenticato"] = False
-            st.rerun()
-else:
-    # Barra superiore in ogni modulo con Tasto Indietro allo studio precedente + Home Page
-    nav_c1, nav_c2, nav_c3 = st.columns([1.45, 2.9, 0.75])
-    with nav_c1:
-        if logo_b64:
-            st.markdown(
-                f"<div style='display:flex; align-items:center; gap:10px; margin-bottom:6px;'>"
-                f"<img src='data:image/png;base64,{logo_b64}' style='width: 40px; border-radius: 8px;'>"
-                f"<span style='color:#38bdf8; font-weight:700; font-size:13px;'>QUANTANALISYS</span></div>",
-                unsafe_allow_html=True
-            )
-
-        crono = st.session_state.get("cronologia_moduli", [])
-        if len(crono) > 0:
-            prev_mod = crono[-1]
-            b_nav1, b_nav2 = st.columns([1.4, 1.0])
-            with b_nav1:
-                def _torna_indietro():
-                    if st.session_state["cronologia_moduli"]:
-                        dest_back = st.session_state["cronologia_moduli"].pop()
-                        st.session_state["nav_is_back"] = True
-                        st.session_state["modulo_attivo"] = dest_back
-                        st.session_state["menu_navigazione_moduli"] = dest_back
-                        st.session_state["jump_to_modulo"] = dest_back
-
-                nome_breve_prev = prev_mod.split(" ", 1)[1] if " " in prev_mod else prev_mod
-                st.button(f"⬅️ Torna a {nome_breve_prev}", type="primary", use_container_width=True, key=f"btn_back_prev_{scelta_modulo}", on_click=_torna_indietro)
-            with b_nav2:
-                def _torna_home():
-                    st.session_state["cronologia_moduli"] = []
-                    st.session_state["modulo_attivo"] = "🏠 Home Page"
-                    st.session_state["menu_navigazione_moduli"] = "🏠 Home Page"
-                    st.session_state["jump_to_modulo"] = "🏠 Home Page"
-
-                st.button("🏠 Home", use_container_width=True, key=f"btn_back_home_{scelta_modulo}", on_click=_torna_home)
-        else:
-            def _torna_home_solo():
-                st.session_state["modulo_attivo"] = "🏠 Home Page"
-                st.session_state["menu_navigazione_moduli"] = "🏠 Home Page"
-                st.session_state["jump_to_modulo"] = "🏠 Home Page"
-
-            st.button("🏠 Torna alla Home Page", use_container_width=True, key=f"btn_back_home_{scelta_modulo}", on_click=_torna_home_solo)
-
-    with nav_c2:
-        st.title(f"{scelta_modulo}")
-    with nav_c3:
-        st.markdown("<div style='padding-top: 14px;'></div>", unsafe_allow_html=True)
-        if st.button("🔒 Logout", use_container_width=True, key=f"btn_logout_{scelta_modulo}"):
-            st.session_state["autenticato"] = False
-            st.rerun()
-
 
 # ==============================================================================
 # DISCOVERY COMPONENT: NOTE DI ARCHITETTURA E SCOPO OPERATIVO DEL MODULO SELEZIONATO
@@ -1864,7 +1784,7 @@ if scelta_modulo == "🏠 Home Page":
                 def _apri_al_tv(s_tk=tk_jump_al):
                     st.session_state["tv_test_tk"] = s_tk
                     st.session_state["menu_navigazione_moduli"] = "🧪 TradingView Pro"
-                    st.session_state["jump_to_modulo"] = "🧪 TradingView Pro"
+                    naviga_a("🧪 TradingView Pro")
                 st.button(f"🧪 Apri Subito {tk_jump_al} su TradingView Pro", type="primary", use_container_width=True, on_click=_apri_al_tv)
         else:
             st.info("📭 Nessun alert attivo trovato in `alerts_geometrici_v2.json`. Disegna una linea o una scadenza temporale in **TradingView Pro** per vederla qui in primo piano.")
@@ -2133,9 +2053,7 @@ if scelta_modulo == "🏠 Home Page":
                 """, unsafe_allow_html=True)
 
                 def _apri_categoria(dest_cat=nome_cat):
-                    st.session_state["modulo_attivo"] = dest_cat
-                    st.session_state["menu_navigazione_moduli"] = dest_cat
-                    st.session_state["jump_to_modulo"] = dest_cat
+                    naviga_a(dest_cat)
 
                 st.button(
                     f"Apri {nome_cat.split(' ', 1)[1]} ➡️",
@@ -2332,9 +2250,7 @@ if scelta_modulo in CATEGORIE_PAGINE:
             """, unsafe_allow_html=True)
 
             def _jump_sub(dest_mod=md["titolo"]):
-                st.session_state["modulo_attivo"] = dest_mod
-                st.session_state["menu_navigazione_moduli"] = dest_mod
-                st.session_state["jump_to_modulo"] = dest_mod
+                naviga_a(dest_mod)
 
             st.button(
                 f"Apri {md['titolo'].split(' ', 1)[1]}",
