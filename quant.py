@@ -7603,6 +7603,17 @@ if scelta_modulo == "🧭 Regime Hurst & Test ADF":
 if scelta_modulo == "📅 Scanner Stagionalità & T-Test":
 
     st.subheader("📅 Laboratorio Stagionalità & Anomalie di Calendario (Con T-Test)")
+    with st.expander("📖 Guida Dettagliata all'Utilizzo: Come Leggere Heatmap e Significatività Statistica", expanded=False):
+        st.markdown("""
+        ### 🎯 Cosa fa questo modulo e a cosa serve?
+        Analizza decenni di dati storici per scoprire se un titolo, indice o materia prima tende a salire o scendere in **specifici mesi dell'anno** o **giorni della settimana**, filtrando il rumore casuale tramite test statistici rigorosi.
+
+        ### 📊 Come leggere i risultati
+        * **Heatmap Anno x Mese:** Mostra il rendimento percentuale esatto registrato in ogni singolo mese della storia del titolo.
+        * **Win Rate Mensile (%):** Percentuale di volte in cui quel mese ha chiuso in positivo (es. `80%` su 15 anni significa 12 volte verde e 3 volte rosso).
+        * **P-Value (Test T di Student):** È il filtro quantitativo fondamentale. Se il **P-Value è inferiore a 0.05** (`✅ SI`), significa che il rendimento medio di quel mese ha meno del 5% di probabilità di essere frutto del caso.
+        * **Effetto Giorno della Settimana:** Verifica se esistono giorni sistematicamente più favorevoli per entrare o chiudere posizioni swing.
+        """)
 
     st_col1, st_col2, st_col3 = st.columns(3)
     with st_col1:
@@ -7694,6 +7705,15 @@ if scelta_modulo == "📅 Scanner Stagionalità & T-Test":
 if scelta_modulo == "🔀 Test di Shuffle & Drift":
 
     st.subheader("🔀 Test di Shuffle (Permutazione Monte Carlo & Analisi del Drift)")
+    with st.expander("📖 Guida Quantitativa: Perché mescolare i rendimenti valida il Trend", expanded=False):
+        st.markdown("""
+        ### 🎯 Cosa fa questo modulo e a cosa serve?
+        Molti titoli salgono per pura fortuna (un singolo rally isolato) mentre per il resto della loro storia perdono denaro. Il **Test di Shuffle** prende tutti i rendimenti giornalieri storici dell'asset e ne mescola l'ordine **1.000+ volte** senza alterarne i valori.
+
+        * **Distrugge il Timing e l'Autocorrelazione:** Elimina le serie positive/negative consecutive e i trend storici, testando l'asset in migliaia di "universi paralleli" dove gli stessi giorni di borsa accadono in ordine casuale.
+        * **Verifica la Robustezza del Drift ($\\mu$):** Se il **T-Stat del Drift è > 2.0** (`p < 0.05`) e oltre il **65% delle finestre mobili a 1 anno** chiude in positivo anche dopo lo shuffle, il titolo possiede un **motore di crescita intrinseco**.
+        * **Confronto Path-Dependency (Drawdown):** Confrontando il **Max Drawdown Reale** con quello delle **1.000 curve mescolate**, capisci se la storia reale del titolo è stata più fortunata o più sfortunata della media statistica.
+        """)
 
     sh_c1, sh_c2, sh_c3 = st.columns(3)
     with sh_c1:
@@ -7767,6 +7787,15 @@ if scelta_modulo == "🔀 Test di Shuffle & Drift":
 if scelta_modulo == "⚖️ Pairs Trading & Cointegrazione":
 
     st.subheader("⚖️ Arbitraggio Statistico: Pairs Trading & Cointegrazione (Engle-Granger)")
+    with st.expander("📖 Guida Quantitativa: Come Funziona la Strategia Market Neutral", expanded=False):
+        st.markdown("""
+        ### 🎯 Cosa fa questo modulo e a cosa serve?
+        A differenza del trading direzionale, il **Pairs Trading** è una strategia **Market Neutral**: guadagna dal **ritorno all'equilibrio** dello spread tra due titoli dello stesso settore, indipendentemente dal fatto che la borsa salga o crolli.
+
+        * **Correlazione vs Cointegrazione:** Due titoli possono essere correlati ma allontanarsi per sempre. La **Cointegrazione (Engle-Granger)** dimostra matematicamente che la loro combinazione lineare ($Y - \\beta X$) resta ancorata a una media stabile (**Test ADF p-value < 0.05**).
+        * **Half-Life (Tempo di Dimezzamento):** Misura quanti giorni di borsa impiega mediamente lo spread per riassorbire metà della sua deviazione (ideale tra **5 e 35 giorni**).
+        * **Esecuzione Bilanciata:** Quando lo Z-Score dello spread tocca **+2.0**, vendi allo scoperto ($1$) il Titolo Y e compri ($\\beta$) il Titolo X. Quando tocca **-2.0**, compri il Titolo Y e vendi allo scoperto il Titolo X. Chiudi entrambi quando lo Z-Score torna a **0.0**.
+        """)
 
     COPPIE_PRESET_33 = {
         "🥤 Beverage: Coca-Cola vs Pepsi (KO / PEP)": ("KO", "PEP"),
@@ -7942,6 +7971,15 @@ if scelta_modulo == "⚖️ Pairs Trading & Cointegrazione":
 if scelta_modulo == "📊 Event Study Trimestrali (PEAD)":
 
     st.subheader("📊 Event Study Trimestrali: Post-Earnings Announcement Drift (PEAD)")
+    with st.expander("📖 Guida Quantitativa Completa: Come Sfruttare il Drift Post-Trimestrale ed Evitare i Gap", expanded=False):
+        st.markdown("""
+        ### 🎯 Cosa fa questo modulo e a cosa serve?
+        Studia l'anomalia **PEAD (Post-Earnings Announcement Drift)**: quando un'azienda pubblica utili superiori alle attese degli analisti (**Positive Earnings Surprise**), il prezzo non sconta tutta la notizia il primo giorno, ma **continua a salire (derivare) per i 20–60 giorni successivi**, perché i fondi istituzionali impiegano settimane per accumulare senza muovere il book.
+
+        ### 🚦 Regole Operative (Semaforo Earnings & Timing)
+        * **🛑 Regola Anti-Gap (Prima degli Earnings):** Se mancano meno di **14 giorni** alla prossima trimestrale, evita di aprire nuove posizioni swing direzionali (rischio gap overnight).
+        * **🟢 Regola di Ingresso PEAD (Dopo gli Earnings):** Se il titolo ha appena battuto le stime e mostra un **Win Rate vs Benchmark > 60%** a +20/+60 giorni con `p-value < 0.05`, entra sui primi ritracciamenti post-trimestrale.
+        """)
 
     pead_c1, pead_c2, pead_c3, pead_c4 = st.columns(4)
     with pead_c1:
@@ -8074,6 +8112,16 @@ if scelta_modulo == "💎 Edge Statistico Buyback":
     import sqlite3
 
     st.subheader("💎 Laboratorio Quantitativo: Database Buyback & Edge Statistico")
+    with st.expander("📖 Guida Operativa Completa: Come Usare l'Edge Buyback & Collegamenti Strategici", expanded=False):
+        st.markdown("""
+        ### 🎯 Cosa fa questo modulo e a cosa serve?
+        Identifica le società che riacquistano attivamente le proprie azioni dai rendiconti finanziari ufficiali (10-Q / 10-K), creando una **domanda strutturale garantita** che sostiene il titolo e riduce il flottante.
+
+        ### 🚦 Come interpretare e usare i dati
+        1. **Significatività Statistica (`p-value`):** Verifica nella matrice che l'orizzonte **+20g** o **+60g** abbia **`p-value < 0.05`** e **Win Rate vs Benchmark > 55%**.
+        2. **Selezione Watchlist:** Dalla classifica finale isola i titoli con **Eventi $\ge 4$**, **Win Rate vs Benchmark $\ge 60\%$** ed **Alpha Medio +20g > +1.5%**.
+        3. **⚠️ Regola Blackout Period:** Negli USA le aziende **sospendono i buyback** nelle 2–4 settimane prima degli *earnings*. Evita ingressi basati sul buyback a ridosso della trimestrale.
+        """)
 
     DB_BUYBACK = "buyback_reali.db"
     conn_bb = sqlite3.connect(DB_BUYBACK, timeout=15)
