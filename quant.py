@@ -1471,6 +1471,7 @@ opzioni_menu = [
     "📊 Area Analisi Tecnica & Grafica",
     "🤖 Area Scanner & Verdetti AI",
     "📉 Area Rischio, Volatilità & Drawdown",
+    "💼 Area Portafoglio, Allocation & Bond",
     "🧪 TradingView Pro",
     "📁 Analisi Triple-POC",
     "📉 Studio Drawdown & Futures",
@@ -1480,7 +1481,11 @@ opzioni_menu = [
     "🚦 Verdetto Quantitativo (Compra/Scarta)",
     "📊 Dashboard Drawdown & Recovery",
     "🧭 Scanner Quantitativo 8-Pilastri",
+    "📈 Frontiera Efficiente Markowitz",
+    "🏛️ Simulatore Obbligazioni & BTP",
+    "⚖️ Gestione Portafoglio Live (Gross/Net & Corr)",
 ]
+
 
 
 if "modulo_attivo" not in st.session_state:
@@ -1978,38 +1983,67 @@ if scelta_modulo == "🏠 Home Page":
                     "key_btn": "go_dd_rec_cat"
                 },
             ]
-        }
+        }        
+        "💼 Area Portafoglio, Allocation & Bond": {
+            "sottotitolo": "Ottimizzazione pesi Markowitz, Risk Parity, gestione esposizione live e simulazione BTP / Obbligazioni.",
+            "badge": "3 Studi Attivi",
+            "key_cat": "cat_port_bond",
+            "moduli": [
+                {
+                    "titolo": "📈 Frontiera Efficiente Markowitz",
+                    "desc": "Trova l'allocazione matematica ottimale (Max Sharpe e Minima Volatilità) con simulazione Monte Carlo.",
+                    "key_btn": "go_mk_cat"
+                },
+                {
+                    "titolo": "🏛️ Simulatore Obbligazioni & BTP",
+                    "desc": "Calcola TIR, MIRR, cedole step-up e guadagno reale nettissimo dopo tasse (12,5%/26%) e bollo (0,20%).",
+                    "key_btn": "go_bond_cat"
+                },
+                {
+                    "titolo": "⚖️ Gestione Portafoglio Live (Gross/Net & Corr)",
+                    "desc": "Monitora esposizione Lorda/Netta, correlazione live tra posizioni aperte e ribilanciamento Risk-Parity.",
+                    "key_btn": "go_pf_live_cat"
+                },
+            ]
+        },
+
+
     }
 
-    cols_cat = st.columns(3)
-    for idx_cat, (nome_cat, info_cat) in enumerate(CATEGORIE_STUDI.items()):
-        with cols_cat[idx_cat]:
-            elenco_nomi = " • ".join([m["titolo"].split(" ", 1)[1] for m in info_cat["moduli"]])
-            st.markdown(f"""
-            <div style='background: linear-gradient(145deg, rgba(15, 23, 42, 0.85) 0%, rgba(17, 24, 39, 0.95) 100%); border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 14px; padding: 18px; min-height: 185px; margin-bottom: 10px; box-shadow: 0 6px 20px rgba(0,0,0,0.35);'>
-                <div style='display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;'>
-                    <span style='font-size: 16px; font-weight: 700; color: #38bdf8;'>{nome_cat}</span>
-                    <span style='background: rgba(56, 189, 248, 0.15); color: #7dd3fc; font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 999px;'>{info_cat['badge']}</span>
+    cat_items = list(CATEGORIE_STUDI.items())
+    for r_idx in range(0, len(cat_items), 3):
+        riga_cat = cat_items[r_idx:r_idx + 3]
+        cols_cat = st.columns(3)
+        for idx_cat, (nome_cat, info_cat) in enumerate(riga_cat):
+            with cols_cat[idx_cat]:
+                elenco_nomi = " • ".join([m["titolo"].split(" ", 1)[1] for m in info_cat["moduli"]])
+                st.markdown(f"""
+                <div style='background: linear-gradient(145deg, rgba(15, 23, 42, 0.85) 0%, rgba(17, 24, 39, 0.95) 100%); border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 14px; padding: 18px; min-height: 185px; margin-bottom: 10px; box-shadow: 0 6px 20px rgba(0,0,0,0.35);'>
+                    <div style='display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;'>
+                        <span style='font-size: 16px; font-weight: 700; color: #38bdf8;'>{nome_cat}</span>
+                        <span style='background: rgba(56, 189, 248, 0.15); color: #7dd3fc; font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 999px;'>{info_cat['badge']}</span>
+                    </div>
+                    <div style='font-size: 13px; color: #cbd5e1; line-height: 1.5; margin-bottom: 12px;'>{info_cat['sottotitolo']}</div>
+                    <div style='font-size: 11.5px; color: #94a3b8; border-top: 1px solid rgba(148, 163, 184, 0.15); padding-top: 8px;'>
+                        📌 <b>Include:</b> {elenco_nomi}
+                    </div>
                 </div>
-                <div style='font-size: 13px; color: #cbd5e1; line-height: 1.5; margin-bottom: 12px;'>{info_cat['sottotitolo']}</div>
-                <div style='font-size: 11.5px; color: #94a3b8; border-top: 1px solid rgba(148, 163, 184, 0.15); padding-top: 8px;'>
-                    📌 <b>Include:</b> {elenco_nomi}
-                </div>
-            </div>
-            """, unsafe_allow_html=True)
+                """, unsafe_allow_html=True)
 
-            def _apri_categoria(dest_cat=nome_cat):
-                st.session_state["modulo_attivo"] = dest_cat
-                st.session_state["menu_navigazione_moduli"] = dest_cat
-                st.session_state["jump_to_modulo"] = dest_cat
+                def _apri_categoria(dest_cat=nome_cat):
+                    st.session_state["modulo_attivo"] = dest_cat
+                    st.session_state["menu_navigazione_moduli"] = dest_cat
+                    st.session_state["jump_to_modulo"] = dest_cat
 
-            st.button(
-                f"Apri {nome_cat.split(' ', 1)[1]} ➡️",
-                type="primary",
-                use_container_width=True,
-                key=info_cat["key_cat"],
-                on_click=_apri_categoria
-            )
+                st.button(
+                    f"Apri {nome_cat.split(' ', 1)[1]} ➡️",
+                    type="primary",
+                    use_container_width=True,
+                    key=info_cat["key_cat"],
+                    on_click=_apri_categoria
+                )
+        st.markdown("<div style='height: 10px;'></div>", unsafe_allow_html=True)
+
 # ==============================================================================
 # PAGINE DEDICATE ALLE CATEGORIE DI STUDI
 # ==============================================================================
@@ -2074,6 +2108,26 @@ CATEGORIE_PAGINE = {
             },
         ]
     }
+    "💼 Area Portafoglio, Allocation & Bond": {
+        "descrizione": "Strumenti quantitativi per l'ottimizzazione dei pesi di portafoglio, la decorrelazione e l'analisi obbligazionaria.",
+        "moduli": [
+            {
+                "titolo": "📈 Frontiera Efficiente Markowitz",
+                "desc": "Trova l'allocazione matematica ottimale (Max Sharpe e Minima Volatilità) con simulazione Monte Carlo.",
+                "key_btn": "go_mk_sub"
+            },
+            {
+                "titolo": "🏛️ Simulatore Obbligazioni & BTP",
+                "desc": "Calcola TIR, MIRR, cedole step-up e guadagno reale nettissimo dopo tasse (12,5%/26%) e bollo (0,20%).",
+                "key_btn": "go_bond_sub"
+            },
+            {
+                "titolo": "⚖️ Gestione Portafoglio Live (Gross/Net & Corr)",
+                "desc": "Monitora esposizione Lorda/Netta, correlazione live tra posizioni aperte e ribilanciamento Risk-Parity.",
+                "key_btn": "go_pf_live_sub"
+            },
+        ]
+    },
 }
 
 if scelta_modulo in CATEGORIE_PAGINE:
@@ -6577,3 +6631,767 @@ if scelta_modulo == "🧭 Scanner Quantitativo 8-Pilastri":
                     fig_rs_s8.add_hline(y=100.0, line_dash="dot", line_color="rgba(255,255,255,0.35)")
                     fig_rs_s8.update_layout(template="plotly_dark", height=320, title=f"Forza Relativa (RS) vs {bench_det} (Base 100)", margin=dict(l=15, r=15, t=35, b=15), showlegend=False)
                     st.plotly_chart(fig_rs_s8, use_container_width=True, key=f"rs_s8_{tk_det}")
+# ==============================================================================
+# MODULO: FRONTIERA EFFICIENTE DI MARKOWITZ (PARTE 1/2 - GUIDA & INPUT)
+# ==============================================================================
+if scelta_modulo == "📈 Frontiera Efficiente Markowitz":
+    from scipy.optimize import minimize
+
+    st.subheader("📈 Ottimizzatore di Portafoglio: Frontiera Efficiente di Markowitz")
+
+    with st.expander("📖 Guida Dettagliata all'Utilizzo: Come Configurare e Leggere la Frontiera", expanded=False):
+        st.markdown("""
+        ### 🎯 Cosa fa questo modulo?
+        Applica la **Modern Portfolio Theory (MPT)** di Harry Markowitz per trovare la combinazione matematica ideale dei pesi tra più asset, massimizzando il rendimento atteso per ogni livello di rischio assunto.
+
+        ### ⚙️ Come si usa
+        1. **Inserisci i Tickers:** Scrivi da 3 a 15 simboli separati da virgola (es. `AAPL, MSFT, NVDA, GLD, TLT`). Inserire asset decorrelati (azioni, oro, obbligazioni) migliora drasticamente la forma della curva.
+        2. **Tasso Risk-Free (%):** Inserisci il rendimento annuo privo di rischio attuale (es. rendimento BTP/Treasury a breve termine, `3.5%`), usato per calcolare lo **Sharpe Ratio**.
+        3. **Simulazioni Monte Carlo:** Genera portafogli casuali per visualizzare la "nuvola" delle combinazioni possibili rispetto al bordo ottimo.
+
+        ### 📊 Come leggere il grafico e i portafogli ottimi
+        * **⭐ Stella Verde (Max Sharpe Ratio):** Il portafoglio matematicamente più efficiente in assoluto (miglior rapporto rendimento/rischio).
+        * **🛡️ Rombo Azzurro (Minima Volatilità):** La combinazione più difensiva che riduce al minimo le oscillazioni del capitale.
+        * **⚪ Quadrato Bianco (Equal Weight):** Il portafoglio ingenuo in cui dividi i soldi in parti uguali, utile come benchmark per vedere quanto migliora l'ottimizzazione.
+        * **Linea Oro (Frontiera Efficiente):** Il confine superiore oltre il quale è matematicamente impossibile ottenere più rendimento senza aumentare il rischio.
+        """)
+
+    mk_col1, mk_col2, mk_col3 = st.columns(3)
+    with mk_col1:
+        st.markdown("#### 🗂️ 1. Paniere Asset")
+        mk_tickers_in = st.text_input(
+            "Tickers (minimo 3, separati da virgola):",
+            value="AAPL, MSFT, NVDA, GLD, TLT",
+            key="mk_tk_in"
+        )
+        mk_capitale = st.number_input(
+            "Capitale Totale da Investire ($/€):",
+            min_value=500, value=25000, step=1000, key="mk_cap_in"
+        )
+
+    with mk_col2:
+        st.markdown("#### 📅 2. Storico & Tasso Risk-Free")
+        mk_periodo = st.selectbox(
+            "Orizzonte Storico Dati:",
+            ["1 Anno", "3 Anni", "5 Anni", "10 Anni"],
+            index=1, key="mk_per_sel"
+        )
+        mappa_per_mk = {"1 Anno": "1y", "3 Anni": "3y", "5 Anni": "5y", "10 Anni": "10y"}
+
+        mk_rf = st.number_input(
+            "Tasso Risk-Free Annuo (%):",
+            min_value=0.0, max_value=15.0, value=3.50, step=0.25, key="mk_rf_in"
+        ) / 100.0
+
+    with mk_col3:
+        st.markdown("#### 🎲 3. Parametri Simulazione")
+        mk_num_sim = st.slider(
+            "Numero Portafogli Monte Carlo:",
+            min_value=1000, max_value=15000, value=5000, step=1000, key="mk_sim_sl"
+        )
+        mk_max_peso = st.slider(
+            "Peso Massimo per Singolo Asset (%):",
+            min_value=20, max_value=100, value=100, step=5,
+            help="Imposta un tetto massimo (es. 40%) per evitare che l'algoritmo concentri tutto su un solo titolo.",
+            key="mk_maxw_sl"
+        ) / 100.0
+
+    st.markdown("---")
+    # ==========================================================================
+    # MODULO: FRONTIERA EFFICIENTE DI MARKOWITZ (PARTE 2/2 - CALCOLO & GRAFICO)
+    # ==========================================================================
+    if st.button("🚀 Calcola Frontiera Efficiente & Ottimizza Pesi", type="primary", use_container_width=True, key="btn_run_markowitz"):
+        lista_mk = [t.strip().upper() for t in mk_tickers_in.split(",") if t.strip()]
+
+        if len(lista_mk) < 3:
+            st.error("❌ Inserisci almeno 3 ticker validi per tracciare la Frontiera Efficiente.")
+            st.stop()
+
+        if mk_max_peso * len(lista_mk) < 1.0:
+            st.error(f"❌ Vincolo impossibile: con {len(lista_mk)} titoli il peso massimo per singolo asset deve essere almeno {int(np.ceil(100 / len(lista_mk)))}%.")
+            st.stop()
+
+        with st.spinner("Scaricamento dati storici e ottimizzazione matriciale Markowitz..."):
+            dati_mk = yf.download(
+                tickers=lista_mk, period=mappa_per_mk[mk_periodo], interval="1d",
+                auto_adjust=False, progress=False
+            )["Close"].dropna()
+
+            if isinstance(dati_mk, pd.Series) or dati_mk.empty or len(dati_mk) < 50:
+                st.error("❌ Dati storici insufficienti per uno o più ticker inseriti.")
+                st.stop()
+
+            lista_mk_validi = [c for c in lista_mk if c in dati_mk.columns]
+            dati_mk = dati_mk[lista_mk_validi]
+            num_assets = len(lista_mk_validi)
+
+            log_ret = np.log(dati_mk / dati_mk.shift(1)).dropna()
+            mean_ret_ann = log_ret.mean() * 252
+            cov_matrix_ann = log_ret.cov() * 252
+
+            def portfolio_stats(weights):
+                weights = np.array(weights)
+                ret = float(np.sum(mean_ret_ann * weights))
+                vol = float(np.sqrt(np.dot(weights.T, np.dot(cov_matrix_ann, weights))))
+                sharpe = (ret - mk_rf) / vol if vol > 0 else 0.0
+                return ret, vol, sharpe
+
+            np.random.seed(42)
+            mc_rets = np.zeros(mk_num_sim)
+            mc_vols = np.zeros(mk_num_sim)
+            mc_sharpes = np.zeros(mk_num_sim)
+
+            for i in range(mk_num_sim):
+                w = np.random.random(num_assets)
+                w /= np.sum(w)
+                if np.max(w) > mk_max_peso:
+                    w = np.clip(w, 0, mk_max_peso)
+                    w /= np.sum(w)
+                r, v, s = portfolio_stats(w)
+                mc_rets[i], mc_vols[i], mc_sharpes[i] = r * 100, v * 100, s
+
+            bounds = tuple((0.0, mk_max_peso) for _ in range(num_assets))
+            constraints_sum = {"type": "eq", "fun": lambda x: np.sum(x) - 1.0}
+            init_guess = np.array([1.0 / num_assets] * num_assets)
+
+            opt_sharpe = minimize(
+                lambda w: -portfolio_stats(w)[2],
+                init_guess, method="SLSQP", bounds=bounds, constraints=constraints_sum
+            )
+            w_sharpe = opt_sharpe.x
+            ret_sh, vol_sh, sh_sh = portfolio_stats(w_sharpe)
+
+            opt_minvol = minimize(
+                lambda w: portfolio_stats(w)[1],
+                init_guess, method="SLSQP", bounds=bounds, constraints=constraints_sum
+            )
+            w_minvol = opt_minvol.x
+            ret_mv, vol_mv, sh_mv = portfolio_stats(w_minvol)
+
+            w_eq = init_guess
+            ret_eq, vol_eq, sh_eq = portfolio_stats(w_eq)
+
+            max_ret_possible = float(np.max(mean_ret_ann)) * 0.98
+            target_returns = np.linspace(ret_mv, max(ret_mv + 0.01, max_ret_possible), 45)
+            frontier_vols = []
+            frontier_rets = []
+
+            for targ_r in target_returns:
+                cons_ef = (
+                    constraints_sum,
+                    {"type": "eq", "fun": lambda w, tr=targ_r: portfolio_stats(w)[0] - tr}
+                )
+                res_ef = minimize(
+                    lambda w: portfolio_stats(w)[1],
+                    init_guess, method="SLSQP", bounds=bounds, constraints=cons_ef
+                )
+                if res_ef.success:
+                    frontier_vols.append(res_ef.fun * 100)
+                    frontier_rets.append(targ_r * 100)
+
+        k1, k2, k3 = st.columns(3)
+        with k1:
+            st.metric(
+                "⭐ Max Sharpe Portfolio",
+                f"Sharpe: {round(sh_sh, 2)}",
+                f"Rend: {round(ret_sh * 100, 2)}% | Vol: {round(vol_sh * 100, 2)}%"
+            )
+        with k2:
+            st.metric(
+                "🛡️ Min Volatility Portfolio",
+                f"Vol: {round(vol_mv * 100, 2)}%",
+                f"Rend: {round(ret_mv * 100, 2)}% | Sharpe: {round(sh_mv, 2)}"
+            )
+        with k3:
+            st.metric(
+                "⚪ Benchmark Equal-Weight",
+                f"Sharpe: {round(sh_eq, 2)}",
+                f"Rend: {round(ret_eq * 100, 2)}% | Vol: {round(vol_eq * 100, 2)}%"
+            )
+
+        fig_mk = grp.Figure()
+
+        fig_mk.add_trace(grp.Scatter(
+            x=mc_vols, y=mc_rets, mode="markers",
+            marker=dict(
+                color=mc_sharpes, colorscale="Viridis", size=5, opacity=0.65,
+                colorbar=dict(title="Sharpe Ratio")
+            ),
+            name="Portafogli Simulati (Monte Carlo)",
+            hovertemplate="Volatilità: %{x:.2f}%<br>Rendimento: %{y:.2f}%<extra></extra>"
+        ))
+
+        if frontier_vols:
+            fig_mk.add_trace(grp.Scatter(
+                x=frontier_vols, y=frontier_rets, mode="lines",
+                line=dict(color="#f59e0b", width=3),
+                name="Frontiera Efficiente Ottima"
+            ))
+
+        fig_mk.add_trace(grp.Scatter(
+            x=[vol_sh * 100], y=[ret_sh * 100], mode="markers",
+            marker=dict(color="#22c55e", size=18, symbol="star", line=dict(color="white", width=1.5)),
+            name=f"⭐ Max Sharpe ({round(sh_sh, 2)})"
+        ))
+
+        fig_mk.add_trace(grp.Scatter(
+            x=[vol_mv * 100], y=[ret_mv * 100], mode="markers",
+            marker=dict(color="#38bdf8", size=15, symbol="diamond", line=dict(color="white", width=1.5)),
+            name=f"🛡️ Min Volatilità ({round(vol_mv * 100, 1)}%)"
+        ))
+
+        fig_mk.add_trace(grp.Scatter(
+            x=[vol_eq * 100], y=[ret_eq * 100], mode="markers",
+            marker=dict(color="#ffffff", size=13, symbol="square", line=dict(color="#0f172a", width=1.5)),
+            name="⚪ Equal Weight"
+        ))
+
+        fig_mk.update_layout(
+            template="plotly_dark",
+            title="Simulazione Monte Carlo & Frontiera Efficiente di Markowitz (Annualizzata)",
+            xaxis_title="Rischio / Volatilità Attesa Annua (%)",
+            yaxis_title="Rendimento Atteso Annuo (%)",
+            height=580,
+            margin=dict(l=20, r=20, t=50, b=20),
+            dragmode="pan",
+            legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1)
+        )
+        fig_mk.update_xaxes(fixedrange=False)
+        fig_mk.update_yaxes(fixedrange=False)
+        applica_crosshair_tv(fig_mk, hovermode="closest", sync_all_x=False)
+
+        st.plotly_chart(fig_mk, use_container_width=True, key="chart_markowitz_ef", config={"scrollZoom": True})
+
+        st.markdown("### 🎯 Allocazione Ottimale del Capitale")
+        prezzi_attuali_mk = dati_mk.iloc[-1]
+        righe_alloc_mk = []
+
+        for i, tk in enumerate(lista_mk_validi):
+            p_att = float(prezzi_attuali_mk[tk])
+            peso_sh_pct = w_sharpe[i] * 100
+            peso_mv_pct = w_minvol[i] * 100
+            cap_sh = w_sharpe[i] * mk_capitale
+            cap_mv = w_minvol[i] * mk_capitale
+
+            righe_alloc_mk.append({
+                "Ticker": tk,
+                "Prezzo Attuale": round(p_att, 2),
+                "Peso Max Sharpe (%)": f"{round(peso_sh_pct, 2)} %",
+                "Capitale Max Sharpe": f"{round(cap_sh, 2)}",
+                "Quote Max Sharpe (Pz)": round(cap_sh / p_att, 2),
+                "Peso Min Vol (%)": f"{round(peso_mv_pct, 2)} %",
+                "Capitale Min Vol": f"{round(cap_mv, 2)}"
+            })
+
+        st.dataframe(pd.DataFrame(righe_alloc_mk), use_container_width=True, hide_index=True)
+# ==============================================================================
+# MODULO: SIMULATORE OBBLIGAZIONI & BTP (PARTE 1/2 - GUIDA, MOTORE & INPUT)
+# ==============================================================================
+if scelta_modulo == "🏛️ Simulatore Obbligazioni & BTP":
+
+    st.subheader("🏛️ Calcolatore Rendimenti Obbligazionari (TIR / MIRR & Flussi di Cassa)")
+
+    with st.expander("📖 Guida Dettagliata all'Utilizzo: Cosa fa il Modulo, Parametri e Lettura Risultati", expanded=False):
+        st.markdown("""
+        ### 🎯 Cosa fa questo modulo?
+        Genera il piano cedolare completo fino a scadenza su **Titoli di Stato (BTP, BTP Valore, BOT)** e **Obbligazioni Corporate**, calcolando la redditività reale su **tre livelli progressivi**:
+        1. **Lordo:** Flussi cedolari ed eventuale scarto di emissione/acquisto prima di tasse e costi.
+        2. **Netto (Dopo Tasse):** Applica la ritenuta fiscale agevolata del **12,5%** (Titoli di Stato / White List) oppure ordinaria del **26%** (Corporate / Bancarie).
+        3. **Nettissimo (Reale sul Conto):** Sottrae anche l'**imposta di bollo annuale del 0,20%** sul dossier titoli, addebitata sulla prima cedola di ciascun anno.
+
+        ### 📊 Come leggere gli Indicatori
+        * **TIR (Tasso Interno di Rendimento):** Rendimento annuo composto effettivo portando il titolo a scadenza (reinvestendo le cedole allo stesso tasso).
+        * **MIRR (TIR Modificato):** Rendimento annuo effettivo ipotizzando che le cedole incassate vengano reinvestite al **tasso prudenziale scelto da te** (es. `2,5%`).
+        """)
+
+    def _calcola_tir_obbligazione(flussi, frequenza_annua):
+        def npv(tasso_annuo):
+            totale = 0.0
+            for t, flusso in enumerate(flussi):
+                anni = t / frequenza_annua
+                totale += flusso / ((1.0 + tasso_annuo) ** anni)
+            return totale
+
+        basso, alto = -0.50, 2.00
+        for _ in range(120):
+            medio = (basso + alto) / 2.0
+            valore = npv(medio)
+            if abs(valore) < 1e-8:
+                return medio
+            if valore > 0:
+                basso = medio
+            else:
+                alto = medio
+        return (basso + alto) / 2.0
+
+    def _calcola_mirr_obbligazione(flussi, frequenza_annua, tasso_reinv):
+        n_periodi = len(flussi) - 1
+        durata_anni = n_periodi / frequenza_annua
+        esborso_iniziale = abs(flussi[0])
+        montante_finale = 0.0
+        for t in range(1, len(flussi)):
+            if flussi[t] > 0:
+                anni_residui = (n_periodi - t) / frequenza_annua
+                montante_finale += flussi[t] * ((1.0 + tasso_reinv) ** anni_residui)
+        if esborso_iniziale <= 0 or durata_anni <= 0:
+            return 0.0
+        return (montante_finale / esborso_iniziale) ** (1.0 / durata_anni) - 1.0
+
+    PRESET_BOND = {
+        "🏛️ BTP Valore Step-Up (5 Anni - Simulazione 3.7% / 4.1% / 4.7%)": {
+            "prezzo": 100.0, "tassi": "3.70, 3.70, 4.10, 4.10, 4.70",
+            "freq": "Trimestrale (4 cedole/anno)", "fisco": "12.5% (Titoli di Stato / White List)", "premio": 0.0
+        },
+        "🇮🇹 BTP Classico Tasso Fisso (7 Anni - Acquisto sotto la pari)": {
+            "prezzo": 96.50, "tassi": "3.50, 3.50, 3.50, 3.50, 3.50, 3.50, 3.50",
+            "freq": "Semestrale (2 cedole/anno)", "fisco": "12.5% (Titoli di Stato / White List)", "premio": 0.0
+        },
+        "⚡ BOT Zero Coupon (1 Anno - Sconto in emissione)": {
+            "prezzo": 97.30, "tassi": "0.0",
+            "freq": "Annuale (1 cedola/anno)", "fisco": "12.5% (Titoli di Stato / White List)", "premio": 0.0
+        },
+        "🏢 Obbligazione Corporate / Bancaria (4 Anni - Tasso Fisso)": {
+            "prezzo": 99.20, "tassi": "4.50, 4.50, 4.50, 4.50",
+            "freq": "Annuale (1 cedola/anno)", "fisco": "26.0% (Corporate / Bancarie)", "premio": 0.0
+        }
+    }
+
+    preset_scelto = st.selectbox(
+        "⚡ Carica Configurazione Rapida (oppure modifica liberamente i campi sotto):",
+        options=list(PRESET_BOND.keys()),
+        index=0,
+        key="bond_preset_sel"
+    )
+    cfg_b = PRESET_BOND[preset_scelto]
+
+    b_col1, b_col2, b_col3 = st.columns(3)
+
+    with b_col1:
+        st.markdown("#### 💰 1. Capitale & Prezzo")
+        bond_nominale = st.number_input(
+            "Capitale Nominale Sottoscritto (€):",
+            min_value=1000, value=10000, step=1000, key="bond_nom"
+        )
+        bond_prezzo = st.number_input(
+            "Prezzo di Acquisto (% su 100):",
+            min_value=10.0, max_value=150.0, value=float(cfg_b["prezzo"]), step=0.10,
+            key=f"bond_prz_{preset_scelto}"
+        )
+        bond_premio_pct = st.number_input(
+            "Premio Fedeltà Finale Lordo (%):",
+            min_value=0.0, max_value=5.0, value=float(cfg_b["premio"]), step=0.10,
+            key=f"bond_premio_{preset_scelto}"
+        )
+
+    with b_col2:
+        st.markdown("#### 📅 2. Struttura Cedolare")
+        bond_tassi_str = st.text_input(
+            "Tassi Annui Lordi per ciascun anno (% separati da virgola):",
+            value=cfg_b["tassi"],
+            key=f"bond_tassi_{preset_scelto}"
+        )
+        opzioni_freq = ["Trimestrale (4 cedole/anno)", "Semestrale (2 cedole/anno)", "Annuale (1 cedola/anno)"]
+        bond_freq_label = st.selectbox(
+            "Frequenza Stacco Cedola:",
+            options=opzioni_freq,
+            index=opzioni_freq.index(cfg_b["freq"]),
+            key=f"bond_freq_{preset_scelto}"
+        )
+        freq_annua_num = {"Trimestrale (4 cedole/anno)": 4, "Semestrale (2 cedole/anno)": 2, "Annuale (1 cedola/anno)": 1}[bond_freq_label]
+
+    with b_col3:
+        st.markdown("#### 🧾 3. Fiscalità, Bollo & MIRR")
+        opzioni_fisco = ["12.5% (Titoli di Stato / White List)", "26.0% (Corporate / Bancarie)"]
+        bond_fisco_label = st.selectbox(
+            "Aliquota Ritenuta Fiscale:",
+            options=opzioni_fisco,
+            index=opzioni_fisco.index(cfg_b["fisco"]),
+            key=f"bond_fisco_{preset_scelto}"
+        )
+        aliquota_num = 0.125 if "12.5%" in bond_fisco_label else 0.26
+
+        bond_bollo_pct = st.number_input(
+            "Imposta di Bollo Annua (%):",
+            min_value=0.0, max_value=1.0, value=0.20, step=0.05,
+            key="bond_bollo"
+        ) / 100.0
+
+        bond_mirr_reinv = st.number_input(
+            "Tasso Reinvestimento Cedole MIRR (% annuo):",
+            min_value=0.0, max_value=15.0, value=2.50, step=0.25,
+            key="bond_mirr"
+        ) / 100.0
+
+    st.markdown("---")
+    # ==========================================================================
+    # MODULO: SIMULATORE OBBLIGAZIONI & BTP (PARTE 2/2 - CALCOLO & GRAFICO)
+    # ==========================================================================
+    if st.button("🏛️ Calcola Rendimenti & Genera Piano Cedolare", type="primary", use_container_width=True, key="btn_run_bond"):
+        try:
+            lista_tassi_annui = [float(x.strip()) / 100.0 for x in bond_tassi_str.split(",") if x.strip() != ""]
+        except ValueError:
+            st.error("❌ Formato tassi non valido. Inserisci solo numeri separati da virgola (es. 3.70, 3.70, 4.10).")
+            st.stop()
+
+        if not lista_tassi_annui:
+            st.error("❌ Inserisci almeno un tasso cedolare annuo (usa 0.0 per i BOT Zero Coupon).")
+            st.stop()
+
+        anni_durata = len(lista_tassi_annui)
+        cedole_totali = anni_durata * freq_annua_num
+        esborso_iniziale = -(bond_nominale * (bond_prezzo / 100.0))
+
+        scarto_rimborso = bond_nominale - abs(esborso_iniziale)
+        tassa_capital_gain = max(0.0, scarto_rimborso) * aliquota_num if scarto_rimborso > 0 else 0.0
+
+        flussi_lordi = [esborso_iniziale]
+        flussi_netti = [esborso_iniziale]
+        flussi_nettissimi = [esborso_iniziale]
+
+        righe_tabella = [{
+            "Periodo": "0 (Acquisto)",
+            "Anno": 0,
+            "Tasso Cedolare Annuo": "-",
+            "Flusso Lordo (€)": round(esborso_iniziale, 2),
+            "Flusso Netto (€)": round(esborso_iniziale, 2),
+            "Bollo Addebitato (€)": 0.0,
+            "Flusso Nettissimo (€)": round(esborso_iniziale, 2),
+            "Cumulato Nettissimo (€)": round(esborso_iniziale, 2)
+        }]
+
+        cumulato_nettissimo = esborso_iniziale
+
+        for p in range(1, cedole_totali + 1):
+            anno_idx = (p - 1) // freq_annua_num
+            tasso_annuo_corrente = lista_tassi_annui[anno_idx]
+
+            cedola_lorda = bond_nominale * (tasso_annuo_corrente / freq_annua_num)
+            cedola_netta = cedola_lorda * (1.0 - aliquota_num)
+
+            bollo_periodo = (bond_nominale * bond_bollo_pct) if (p - 1) % freq_annua_num == 0 else 0.0
+            cedola_nettissima = cedola_netta - bollo_periodo
+
+            extra_lordo = 0.0
+            extra_netto = 0.0
+            etichetta_p = f"Cedola {p}"
+
+            if p == cedole_totali:
+                premio_lordo = bond_nominale * (bond_premio_pct / 100.0)
+                premio_netto = premio_lordo * (1.0 - aliquota_num)
+                extra_lordo = bond_nominale + premio_lordo
+                extra_netto = bond_nominale - tassa_capital_gain + premio_netto
+                etichetta_p = f"Cedola {p} + Rimborso"
+
+            f_lordo = cedola_lorda + extra_lordo
+            f_netto = cedola_netta + extra_netto
+            f_nettissimo = cedola_nettissima + extra_netto
+            cumulato_nettissimo += f_nettissimo
+
+            flussi_lordi.append(f_lordo)
+            flussi_netti.append(f_netto)
+            flussi_nettissimi.append(f_nettissimo)
+
+            righe_tabella.append({
+                "Periodo": etichetta_p,
+                "Anno": anno_idx + 1,
+                "Tasso Cedolare Annuo": f"{round(tasso_annuo_corrente * 100, 2)}%",
+                "Flusso Lordo (€)": round(f_lordo, 2),
+                "Flusso Netto (€)": round(f_netto, 2),
+                "Bollo Addebitato (€)": round(-bollo_periodo, 2) if bollo_periodo > 0 else 0.0,
+                "Flusso Nettissimo (€)": round(f_nettissimo, 2),
+                "Cumulato Nettissimo (€)": round(cumulato_nettissimo, 2)
+            })
+
+        guadagno_lordo = sum(flussi_lordi)
+        guadagno_netto = sum(flussi_netti)
+        guadagno_nettissimo = sum(flussi_nettissimi)
+
+        tir_lordo = _calcola_tir_obbligazione(flussi_lordi, freq_annua_num)
+        tir_netto = _calcola_tir_obbligazione(flussi_netti, freq_annua_num)
+        tir_nettissimo = _calcola_tir_obbligazione(flussi_nettissimi, freq_annua_num)
+        mirr_nettissimo = _calcola_mirr_obbligazione(flussi_nettissimi, freq_annua_num, bond_mirr_reinv)
+
+        capitale_investito_reale = abs(esborso_iniziale)
+
+        st.markdown("### 🎯 Cruscotto Rendimenti a Scadenza")
+        k1, k2, k3, k4 = st.columns(4)
+        with k1:
+            st.metric("TIR Lordo Annuo", f"{round(tir_lordo * 100, 2)} %", f"Guadagno Lordo: + {round(guadagno_lordo, 2)} €")
+        with k2:
+            st.metric("TIR Netto Annuo (Dopo Tasse)", f"{round(tir_netto * 100, 2)} %", f"Guadagno Netto: + {round(guadagno_netto, 2)} €")
+        with k3:
+            st.metric("TIR Nettissimo (Tasse + Bollo)", f"{round(tir_nettissimo * 100, 2)} %", f"Guadagno Reale: + {round(guadagno_nettissimo, 2)} €")
+        with k4:
+            st.metric(f"MIRR Nettissimo (Reinv. {round(bond_mirr_reinv * 100, 2)}%)", f"{round(mirr_nettissimo * 100, 2)} %", f"Rend. Totale Nettissimo: +{round((guadagno_nettissimo / capitale_investito_reale) * 100, 2)} %")
+
+        st.markdown("##### 📊 Tabella Comparativa Lordo vs Netto vs Nettissimo")
+        df_riepilogo_kpi = pd.DataFrame({
+            "Indicatore Finanziario": [
+                "TIR (Tasso Interno di Rendimento Annuo Composto)",
+                "Guadagno Totale Monetario (€)",
+                "Rendimento Complessivo sull'Intero Periodo (%)",
+                "Rendimento Medio Annuo Semplice (%)",
+                f"MIRR (TIR Modificato con reinvestimento al {round(bond_mirr_reinv * 100, 2)}%)"
+            ],
+            "Lordo": [
+                f"{round(tir_lordo * 100, 2)} %",
+                f"+ {round(guadagno_lordo, 2)} €",
+                f"+ {round((guadagno_lordo / capitale_investito_reale) * 100, 2)} %",
+                f"{round((guadagno_lordo / capitale_investito_reale / anni_durata) * 100, 2)} %",
+                "—"
+            ],
+            "Netto (Dopo Ritenuta Fiscale)": [
+                f"{round(tir_netto * 100, 2)} %",
+                f"+ {round(guadagno_netto, 2)} €",
+                f"+ {round((guadagno_netto / capitale_investito_reale) * 100, 2)} %",
+                f"{round((guadagno_netto / capitale_investito_reale / anni_durata) * 100, 2)} %",
+                "—"
+            ],
+            "Nettissimo (Dopo Tasse + Bollo 0,20%)": [
+                f"{round(tir_nettissimo * 100, 2)} %",
+                f"+ {round(guadagno_nettissimo, 2)} €",
+                f"+ {round((guadagno_nettissimo / capitale_investito_reale) * 100, 2)} %",
+                f"{round((guadagno_nettissimo / capitale_investito_reale / anni_durata) * 100, 2)} %",
+                f"{round(mirr_nettissimo * 100, 2)} %"
+            ]
+        })
+        st.dataframe(df_riepilogo_kpi, use_container_width=True, hide_index=True)
+
+        st.markdown("##### 📈 Evoluzione Flussi Cedolari Periodici & Capitale Cumulato")
+        df_piano = pd.DataFrame(righe_tabella)
+        df_solo_cedole = df_piano.iloc[1:].copy()
+
+        cedole_pure_nettissime = [
+            f - (bond_nominale if i == len(flussi_nettissimi[1:]) - 1 else 0.0)
+            for i, f in enumerate(flussi_nettissimi[1:])
+        ]
+        cedole_pure_lorde = [
+            f - (bond_nominale if i == len(flussi_lordi[1:]) - 1 else 0.0)
+            for i, f in enumerate(flussi_lordi[1:])
+        ]
+
+        fig_bond = make_subplots(specs=[[{"secondary_y": True}]])
+        fig_bond.add_trace(
+            grp.Bar(
+                x=df_solo_cedole["Periodo"],
+                y=cedole_pure_lorde,
+                name="Flusso Cedolare Lordo (€)",
+                marker_color="rgba(56, 189, 248, 0.35)"
+            ),
+            secondary_y=False
+        )
+        fig_bond.add_trace(
+            grp.Bar(
+                x=df_solo_cedole["Periodo"],
+                y=cedole_pure_nettissime,
+                name="Flusso Cedolare Nettissimo (€)",
+                marker_color="#22c55e"
+            ),
+            secondary_y=False
+        )
+        fig_bond.add_trace(
+            grp.Scatter(
+                x=df_piano["Periodo"],
+                y=df_piano["Cumulato Nettissimo (€)"],
+                mode="lines+markers",
+                name="Saldo Cumulato Nettissimo (€)",
+                line=dict(color="#f59e0b", width=2.5)
+            ),
+            secondary_y=True
+        )
+
+        fig_bond.update_layout(
+            template="plotly_dark",
+            barmode="overlay",
+            height=450,
+            margin=dict(l=20, r=20, t=30, b=20),
+            dragmode="pan",
+            hovermode="x unified",
+            legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1)
+        )
+        fig_bond.update_yaxes(title_text="Incasso Singola Cedola (€)", secondary_y=False, fixedrange=False)
+        fig_bond.update_yaxes(title_text="Saldo Cumulato Nettissimo (€)", secondary_y=True, showgrid=False, fixedrange=False)
+        fig_bond.update_xaxes(fixedrange=False)
+
+        st.plotly_chart(fig_bond, use_container_width=True, key="chart_bond_cashflow", config={"scrollZoom": True})
+
+        st.markdown("##### 📋 Scadenzario Completo dei Flussi di Cassa")
+        st.dataframe(df_piano, use_container_width=True, hide_index=True)
+
+        csv_bond = df_piano.to_csv(index=False).encode("utf-8")
+        st.download_button(
+            label="📥 Esporta Piano Cedolare in CSV (Excel)",
+            data=csv_bond,
+            file_name=f"simulazione_obbligazione_{anni_durata}Y.csv",
+            mime="text/csv"
+        )
+# ==============================================================================
+# MODULO: GESTIONE PORTAFOGLIO LIVE (PARTE 1/2 - GUIDA & LETTURA POSIZIONI)
+# ==============================================================================
+if scelta_modulo == "⚖️ Gestione Portafoglio Live (Gross/Net & Corr)":
+
+    st.subheader("⚖️ Gestione Portafoglio Live: Ribilanciamento, Gross/Net Exposure & Correlazione")
+
+    with st.expander("📖 Guida Quantitativa Completa: Cosa Studia, Come Funziona e A Cosa Serve", expanded=False):
+        st.markdown("""
+        ### 🎯 Cosa studia questo modulo?
+        Studia il **rischio aggregato del portafoglio nel suo insieme** anziché valutare i singoli trade in isolamento. Quando gestisci più strategie contemporaneamente, il pericolo maggiore è accumulare posizioni sullo stesso settore o su titoli che crollano tutti insieme nelle fasi di panico.
+
+        ---
+
+        ### ⚙️ Come funziona il motore matematico?
+        1. **Integrazione Database Live (`posizioni_z.json`):** Legge automaticamente le posizioni aperte salvate nel registro JSON della piattaforma (oppure carica un portafoglio multi-strategia di simulazione se il registro è vuoto) e scarica i prezzi aggiornati.
+        2. **Calcolo Esposizione Lorda (Gross) e Netta (Net):**
+           * **Gross Exposure ($\\text{Long} + |\\text{Short}|$):** Misura la leva complessiva impiegata rispetto al capitale totale (NAV).
+           * **Net Exposure ($\\text{Long} - |\\text{Short}|$):** Misura l'esposizione direzionale netta al rischio di mercato.
+        3. **Correlazione Live & Ribilanciamento Risk-Parity:** Calcola la matrice di correlazione sui rendimenti recenti tra tutti i titoli già a mercato, segnala le coppie con correlazione superiore alla soglia di guardia e calcola il **ribilanciamento dinamico** pesando ciascun titolo sull'inverso della sua volatilità.
+        """)
+
+    FILE_POS_LIVE = "posizioni_z.json"
+    db_live_pf = {}
+    if os.path.exists(FILE_POS_LIVE):
+        try:
+            with open(FILE_POS_LIVE, "r") as f_pf:
+                db_live_pf = json.load(f_pf)
+        except Exception:
+            db_live_pf = {}
+
+    pf_c1, pf_c2, pf_c3 = st.columns(3)
+    with pf_c1:
+        pf_nav = st.number_input("NAV / Capitale Totale Portafoglio ($/€):", min_value=1000, value=50000, step=1000, key="t39_pf_nav_in")
+    with pf_c2:
+        pf_max_gross = st.slider("Limite Max Gross Exposure (%):", min_value=50, max_value=300, value=150, step=10, key="t39_pf_gross_lim")
+    with pf_c3:
+        pf_corr_alert = st.slider("Soglia Allarme Correlazione Live:", min_value=0.50, max_value=0.95, value=0.75, step=0.05, key="t39_pf_corr_lim")
+
+    posizioni_attive_pf = []
+    for k_pf, v_pf in db_live_pf.items():
+        if isinstance(v_pf, dict) and v_pf.get("Direzione") in ["LONG", "SHORT"]:
+            tk_clean_pf = str(v_pf.get("Ticker_Puro", str(k_pf).split("_")[0])).upper()
+            posizioni_attive_pf.append({
+                "Ticker": tk_clean_pf,
+                "Direzione": v_pf.get("Direzione"),
+                "Pezzi": float(v_pf.get("Taglia_Pz", 0.0)),
+                "Prezzo_Ingresso": float(v_pf.get("Prezzo_Ingresso", 0.0)),
+                "Strategia": "Z-Score Engine"
+            })
+
+    if not posizioni_attive_pf:
+        st.info("ℹ️ Nessuna posizione attiva trovata in `posizioni_z.json`. Caricato portafoglio multi-strategia di esempio per la simulazione live:")
+        posizioni_attive_pf = [
+            {"Ticker": "NVDA", "Direzione": "LONG", "Pezzi": 80.0, "Prezzo_Ingresso": 135.0, "Strategia": "Breakout Trend"},
+            {"Ticker": "MSFT", "Direzione": "LONG", "Pezzi": 25.0, "Prezzo_Ingresso": 420.0, "Strategia": "Triple-POC"},
+            {"Ticker": "TSLA", "Direzione": "SHORT", "Pezzi": 35.0, "Prezzo_Ingresso": 250.0, "Strategia": "Z-Score MeanRev"},
+            {"Ticker": "GLD", "Direzione": "LONG", "Pezzi": 40.0, "Prezzo_Ingresso": 240.0, "Strategia": "Risk Parity"}
+        ]
+    # ==========================================================================
+    # MODULO: GESTIONE PORTAFOGLIO LIVE (PARTE 2/2 - ESPOSIZIONI & HEATMAP)
+    # ==========================================================================
+    if st.button("⚖️ Calcola Esposizione Live, Correlazione & Ribilanciamento", type="primary", use_container_width=True, key="t39_btn_pf_live"):
+        tickers_pf = list(dict.fromkeys([p["Ticker"] for p in posizioni_attive_pf]))
+        with st.spinner("Scaricamento quotazioni live e calcolo matrice di correlazione tra le posizioni aperte..."):
+            raw_dl_pf = yf.download(tickers=tickers_pf, period="6mo", interval="1d", auto_adjust=True, progress=False)
+            if isinstance(raw_dl_pf.columns, pd.MultiIndex):
+                dl_pf = raw_dl_pf["Close"].copy()
+            elif "Close" in raw_dl_pf.columns:
+                dl_pf = raw_dl_pf[["Close"]].rename(columns={"Close": tickers_pf[0]})
+            else:
+                dl_pf = raw_dl_pf.copy()
+
+            if isinstance(dl_pf, pd.Series):
+                dl_pf = dl_pf.to_frame(name=tickers_pf[0])
+
+            dl_pf = dl_pf.ffill().dropna(how="all")
+
+        long_usd, short_usd = 0.0, 0.0
+        righe_pf_tab = []
+        vols_dict = {}
+
+        for p_item in posizioni_attive_pf:
+            tk = p_item["Ticker"]
+            p_live = float(dl_pf[tk].dropna().iloc[-1]) if tk in dl_pf.columns and not dl_pf[tk].dropna().empty else p_item["Prezzo_Ingresso"]
+            nozionale = p_item["Pezzi"] * p_live
+            pnl_open = ((p_live - p_item["Prezzo_Ingresso"]) * p_item["Pezzi"]) if p_item["Direzione"] == "LONG" else ((p_item["Prezzo_Ingresso"] - p_live) * p_item["Pezzi"])
+
+            if p_item["Direzione"] == "LONG":
+                long_usd += nozionale
+            else:
+                short_usd += nozionale
+
+            vol_tk = float(dl_pf[tk].dropna().pct_change().dropna().std() * np.sqrt(252)) if tk in dl_pf.columns else 0.25
+            vols_dict[tk] = max(0.05, vol_tk if not np.isnan(vol_tk) else 0.25)
+
+            righe_pf_tab.append({
+                "Ticker": tk,
+                "Strategia": p_item["Strategia"],
+                "Direzione": f"🟢 {p_item['Direzione']}" if p_item["Direzione"] == "LONG" else f"🔴 {p_item['Direzione']}",
+                "Pezzi": round(p_item["Pezzi"], 2),
+                "Prezzo Live": round(p_live, 2),
+                "Nozionale": round(nozionale, 2),
+                "Peso % NAV": round((nozionale / pf_nav) * 100.0, 1),
+                "PnL Aperto": round(pnl_open, 2)
+            })
+
+        gross_usd = long_usd + short_usd
+        net_usd = long_usd - short_usd
+        gross_pct = (gross_usd / pf_nav) * 100.0
+        net_pct = (net_usd / pf_nav) * 100.0
+
+        k1, k2, k3, k4 = st.columns(4)
+        with k1:
+            st.metric("Gross Exposure (Lorda)", f"{gross_usd:,.0f}", f"{gross_pct:.1f}% del NAV (Lim: {pf_max_gross}%)")
+        with k2:
+            st.metric("Net Exposure (Netta)", f"{net_usd:,.0f}", f"{net_pct:+.1f}% Direzionalità")
+        with k3:
+            st.metric("Esposizione Long / Short", f"{long_usd:,.0f} L", f"{short_usd:,.0f} S")
+        with k4:
+            stato_risk = "🚨 FUORI LIMITE GROSS" if gross_pct > pf_max_gross else "✅ ESPOSIZIONE BILANCIATA"
+            st.metric("Stato Rischio Live", stato_risk, f"{len(posizioni_attive_pf)} posizioni aperte")
+
+        st.markdown("##### 📋 Dettaglio Posizioni Aperte & Suggerimenti Ribilanciamento Risk-Parity")
+        df_pf_show = pd.DataFrame(righe_pf_tab)
+
+        inv_vols = {k: 1.0 / v for k, v in vols_dict.items()}
+        tot_inv = sum(inv_vols.values())
+        df_pf_show["Target Risk-Parity (%)"] = [round((inv_vols[r["Ticker"]] / tot_inv) * 100.0, 1) for _, r in df_pf_show.iterrows()]
+        df_pf_show["Azione Ribilanciamento"] = [
+            f"Riduci di {abs(r['Peso % NAV'] - r['Target Risk-Parity (%)']):.1f}%" if r["Peso % NAV"] > r["Target Risk-Parity (%)"] + 3.0
+            else (f"Incrementa di {abs(r['Target Risk-Parity (%)'] - r['Peso % NAV']):.1f}%" if r["Target Risk-Parity (%)"] > r["Peso % NAV"] + 3.0 else "✅ In Target")
+            for _, r in df_pf_show.iterrows()
+        ]
+        st.dataframe(df_pf_show, use_container_width=True, hide_index=True)
+
+        if len(tickers_pf) >= 2:
+            st.markdown("##### 🔥 Matrice di Correlazione Live tra le Posizioni già Aperte")
+            rets_live = dl_pf.pct_change().dropna(how="all")
+            corr_live = rets_live.corr(min_periods=10).fillna(0.0)
+
+            z_vals = corr_live.values.astype(float)
+            text_vals = np.round(z_vals, 2).astype(str)
+
+            fig_cp = grp.Figure(data=grp.Heatmap(
+                z=z_vals,
+                x=list(corr_live.columns),
+                y=list(corr_live.index),
+                colorscale="RdBu",
+                zmin=-1.0,
+                zmax=1.0,
+                text=text_vals,
+                texttemplate="%{text}",
+                textfont=dict(size=12, color="white"),
+                showscale=True
+            ))
+            fig_cp.update_layout(
+                template="plotly_dark",
+                height=420,
+                margin=dict(l=20, r=20, t=20, b=20),
+                yaxis=dict(autorange="reversed")
+            )
+            st.plotly_chart(fig_cp, use_container_width=True, key="t39_chart_pf_live_corr", config={"scrollZoom": True})
+
+            cols_c = list(corr_live.columns)
+            for i_c in range(len(cols_c)):
+                for j_c in range(i_c + 1, len(cols_c)):
+                    val_c = float(corr_live.iloc[i_c, j_c])
+                    if abs(val_c) >= pf_corr_alert:
+                        st.warning(f"⚠️ **Concentrazione Rischio Rilevata:** `{cols_c[i_c]}` e `{cols_c[j_c]}` hanno correlazione live pari a **{val_c:.2f}** (sopra soglia {pf_corr_alert}).")
