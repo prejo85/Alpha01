@@ -2107,7 +2107,7 @@ CATEGORIE_PAGINE = {
                 "key_btn": "go_dd_rec_sub"
             },
         ]
-    }
+    },
     "💼 Area Portafoglio, Allocation & Bond": {
         "descrizione": "Strumenti quantitativi per l'ottimizzazione dei pesi di portafoglio, la decorrelazione e l'analisi obbligazionaria.",
         "moduli": [
