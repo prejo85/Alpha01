@@ -1488,6 +1488,10 @@ opzioni_menu = [
     "🧭 Regime Hurst & Test ADF",
     "📅 Scanner Stagionalità & T-Test",
     "🔀 Test di Shuffle & Drift",
+    "🎯 Area Pattern, Buyback & Trimestrali",
+    "⚖️ Pairs Trading & Cointegrazione",
+    "📊 Event Study Trimestrali (PEAD)",
+    "💎 Edge Statistico Buyback",
 ]
 
 if "modulo_attivo" not in st.session_state:
@@ -2030,6 +2034,28 @@ if scelta_modulo == "🏠 Home Page":
                 },
             ]
         },
+        "🎯 Area Pattern, Buyback & Trimestrali": {
+            "sottotitolo": "Arbitraggio Market Neutral su coppie cointegrate, deriva post-trimestrale (PEAD) e riacquisti azioni proprie.",
+            "badge": "3 Studi Attivi",
+            "key_cat": "cat_pat_bb",
+            "moduli": [
+                {
+                    "titolo": "⚖️ Pairs Trading & Cointegrazione",
+                    "desc": "Arbitraggio Market Neutral basato sul test di Engle-Granger, Half-Life e Z-Score dello spread.",
+                    "key_btn": "go_pairs_cat"
+                },
+                {
+                    "titolo": "📊 Event Study Trimestrali (PEAD)",
+                    "desc": "Misura l'Alpha post-trimestrale dopo una sorpresa sugli utili e segnala il rischio gap imminente.",
+                    "key_btn": "go_pead_cat"
+                },
+                {
+                    "titolo": "💎 Edge Statistico Buyback",
+                    "desc": "Analizza i riacquisti azioni proprie dai bilanci ufficiali e calcola l'extra-rendimento a +20/+60 giorni.",
+                    "key_btn": "go_bb_cat"
+                },
+            ]
+        },
 
 
     }
@@ -2169,6 +2195,26 @@ CATEGORIE_PAGINE = {
                 "titolo": "🔀 Test di Shuffle & Drift",
                 "desc": "Mescola 1.000+ volte i rendimenti storici per verificare se il trend è reale o frutto del caso.",
                 "key_btn": "go_shuf_sub"
+            },
+        ]
+    },
+    "🎯 Area Pattern, Buyback & Trimestrali": {
+        "descrizione": "Strategie quantitative basate su inefficienze strutturali: cointegrazione statistica, trimestrali e buyback aziendali.",
+        "moduli": [
+            {
+                "titolo": "⚖️ Pairs Trading & Cointegrazione",
+                "desc": "Arbitraggio Market Neutral basato sul test di Engle-Granger, Half-Life e Z-Score dello spread.",
+                "key_btn": "go_pairs_sub"
+            },
+            {
+                "titolo": "📊 Event Study Trimestrali (PEAD)",
+                "desc": "Misura l'Alpha post-trimestrale dopo una sorpresa sugli utili e segnala il rischio gap imminente.",
+                "key_btn": "go_pead_sub"
+            },
+            {
+                "titolo": "💎 Edge Statistico Buyback",
+                "desc": "Analizza i riacquisti azioni proprie dai bilanci ufficiali e calcola l'extra-rendimento a +20/+60 giorni.",
+                "key_btn": "go_bb_sub"
             },
         ]
     },
@@ -7715,3 +7761,459 @@ if scelta_modulo == "🔀 Test di Shuffle & Drift":
             fig_sh.update_layout(template="plotly_dark", height=500, yaxis_type="log", yaxis_title="Capitale (Scala Log)", margin=dict(l=20, r=20, t=20, b=20), dragmode="pan", legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1))
             applica_crosshair_tv(fig_sh, hovermode="x", sync_all_x=False)
             st.plotly_chart(fig_sh, use_container_width=True, key="t24_chart_shuffle_paths", config={"scrollZoom": True})
+# ==============================================================================
+# MODULO: PAIRS TRADING & COINTEGRAZIONE
+# ==============================================================================
+if scelta_modulo == "⚖️ Pairs Trading & Cointegrazione":
+
+    st.subheader("⚖️ Arbitraggio Statistico: Pairs Trading & Cointegrazione (Engle-Granger)")
+
+    COPPIE_PRESET_33 = {
+        "🥤 Beverage: Coca-Cola vs Pepsi (KO / PEP)": ("KO", "PEP"),
+        "💳 Pagamenti: Visa vs Mastercard (V / MA)": ("V", "MA"),
+        "🛢️ Energia: Exxon vs Chevron (XOM / CVX)": ("XOM", "CVX"),
+        "🏦 Banche USA: JPMorgan vs Bank of America (JPM / BAC)": ("JPM", "BAC"),
+        "💻 Semiconduttori: AMD vs Intel (AMD / INTC)": ("AMD", "INTC"),
+        "🥇 Oro vs Argento ETF (GLD / SLV)": ("GLD", "SLV"),
+        "🇮🇹 Banche Italia: Intesa vs UniCredit (ISP.MI / UCG.MI)": ("ISP.MI", "UCG.MI"),
+        "✏️ Personalizzata (Inserisci manualmente)": ("", "")
+    }
+
+    preset_33 = st.selectbox("⚡ Scegli una Coppia Istituzionale Preconfigurata:", options=list(COPPIE_PRESET_33.keys()), index=0, key="t33_preset_sel")
+    def_y, def_x = COPPIE_PRESET_33[preset_33]
+
+    pt_c1, pt_c2, pt_c3, pt_c4 = st.columns(4)
+    with pt_c1:
+        pt_tk_y = st.text_input("Titolo Y (Dipendente):", value=def_y if def_y else "KO", key=f"t33_tky_{preset_33}").strip().upper()
+    with pt_c2:
+        pt_tk_x = st.text_input("Titolo X (Copertura / Hedge):", value=def_x if def_x else "PEP", key=f"t33_tkx_{preset_33}").strip().upper()
+    with pt_c3:
+        pt_per_lbl = st.selectbox("Orizzonte Storico:", ["1 Anno", "2 Anni", "3 Anni", "5 Anni"], index=2, key="t33_per_sel")
+        mappa_per_33 = {"1 Anno": "1y", "2 Anni": "2y", "3 Anni": "3y", "5 Anni": "5y"}
+    with pt_c4:
+        pt_win_z = st.slider("Finestra Rolling Z-Score (Giorni):", min_value=20, max_value=90, value=40, step=5, key="t33_win_sl")
+
+    pt_r1, pt_r2, pt_r3 = st.columns(3)
+    with pt_r1:
+        pt_z_entry = st.slider("Soglia Ingresso |Z-Score|:", min_value=1.5, max_value=3.0, value=2.0, step=0.1, key="t33_zent_sl")
+    with pt_r2:
+        pt_z_stop = st.slider("Stop Loss Emergenza |Z-Score|:", min_value=2.5, max_value=5.0, value=3.5, step=0.25, key="t33_zstp_sl")
+    with pt_r3:
+        pt_capitale = st.number_input("Capitale Totale Coppia ($/€):", min_value=1000, value=10000, step=1000, key="t33_cap_in")
+
+    def _adf_coint_test(spread_arr):
+        y = np.asarray(spread_arr, dtype=float)
+        dy = np.diff(y)
+        y_lag = y[:-1]
+        X = np.column_stack([np.ones(len(y_lag)), y_lag])
+        beta, _, _, _ = np.linalg.lstsq(X, dy, rcond=None)
+        resid = dy - X @ beta
+        s2 = np.sum(resid ** 2) / max(1, len(dy) - 2)
+        cov_b = s2 * np.linalg.inv(X.T @ X)
+        se_g = float(np.sqrt(np.diag(cov_b)[1]))
+        gamma_v = float(beta[1])
+        t_st = gamma_v / se_g if se_g > 0 else 0.0
+        p_eg = 0.01 if t_st < -3.90 else (0.04 if t_st < -3.34 else (0.09 if t_st < -3.04 else (0.25 if t_st < -2.50 else 0.65)))
+        if -1.0 < gamma_v < -1e-5:
+            half_life = -np.log(2.0) / np.log(1.0 + gamma_v)
+        else:
+            half_life = 999.0
+        return float(t_st), float(p_eg), float(np.clip(half_life, 0.5, 999.0))
+    if st.button("⚖️ Analizza Cointegrazione & Esegui Backtest Market Neutral", type="primary", use_container_width=True, key="t33_btn_run"):
+        if not pt_tk_y or not pt_tk_x or pt_tk_y == pt_tk_x:
+            st.error("❌ Inserisci due ticker diversi e validi.")
+            st.stop()
+
+        with st.spinner(f"Test di cointegrazione Engle-Granger su {pt_tk_y} / {pt_tk_x}..."):
+            raw_33 = yf.download(tickers=[pt_tk_y, pt_tk_x], period=mappa_per_33[pt_per_lbl], interval="1d", auto_adjust=True, progress=False)
+            closes_33 = raw_33["Close"].dropna() if isinstance(raw_33.columns, pd.MultiIndex) else raw_33.dropna()
+            if pt_tk_y not in closes_33.columns or pt_tk_x not in closes_33.columns or len(closes_33) < pt_win_z + 30:
+                st.error("❌ Dati storici insufficienti per la coppia selezionata.")
+                st.stop()
+
+            sy, sx = closes_33[pt_tk_y].astype(float), closes_33[pt_tk_x].astype(float)
+            log_y, log_x = np.log(sy.values), np.log(sx.values)
+            poly_ols = np.polyfit(log_x, log_y, 1)
+            hedge_beta, intercept_a = float(poly_ols[0]), float(poly_ols[1])
+
+            if hedge_beta <= 0:
+                st.warning(f"⚠️ Hedge Beta negativo ({hedge_beta:.2f}): i titoli sono inversamente correlati, il Pairs Trading classico Long/Short non è applicabile.")
+                st.stop()
+
+            spread_series = pd.Series(log_y - (hedge_beta * log_x + intercept_a), index=closes_33.index)
+            t_eg, p_eg, half_life_days = _adf_coint_test(spread_series.values)
+
+            roll_mean = spread_series.rolling(window=pt_win_z).mean()
+            roll_std = spread_series.rolling(window=pt_win_z).std().replace(0, 1e-6)
+            z_spread = ((spread_series - roll_mean) / roll_std).fillna(0.0)
+
+            cap_bt, pos_state = float(pt_capitale), 0
+            entry_py = entry_px = qty_y = qty_x = 0.0
+            dt_in = ""
+            trades_33 = []
+            equity_curve_33 = [cap_bt] * pt_win_z
+
+            for i in range(pt_win_z, len(closes_33)):
+                dt_curr = closes_33.index[i]
+                py, px, zv = float(sy.iloc[i]), float(sx.iloc[i]), float(z_spread.iloc[i])
+                pnl_aperto = 0.0
+
+                if pos_state == 0:
+                    if zv <= -pt_z_entry or zv >= pt_z_entry:
+                        pos_state = 1 if zv <= -pt_z_entry else -1
+                        entry_py, entry_px = py, px
+                        alloc_y = cap_bt / (1.0 + abs(hedge_beta))
+                        alloc_x = cap_bt - alloc_y
+                        qty_y, qty_x = alloc_y / py, alloc_x / px
+                        dt_in = dt_curr.strftime("%Y-%m-%d")
+                else:
+                    if pos_state == 1:
+                        pnl_aperto = (py - entry_py) * qty_y - (px - entry_px) * qty_x
+                    else:
+                        pnl_aperto = (entry_py - py) * qty_y + (px - entry_px) * qty_x
+
+                    chiudi_tp = (pos_state == 1 and zv >= 0.0) or (pos_state == -1 and zv <= 0.0)
+                    chiudi_sl = (pos_state == 1 and zv <= -pt_z_stop) or (pos_state == -1 and zv >= pt_z_stop)
+
+                    if chiudi_tp or chiudi_sl:
+                        cap_bt += pnl_aperto
+                        trades_33.append({
+                            "Data Ingresso": dt_in,
+                            "Data Uscita": dt_curr.strftime("%Y-%m-%d"),
+                            "Operazione": f"LONG {pt_tk_y} / SHORT {pt_tk_x}" if pos_state == 1 else f"SHORT {pt_tk_y} / LONG {pt_tk_x}",
+                            "Esito": "🎯 Mean Reversion (Z=0)" if chiudi_tp else "🛑 Stop Loss Z-Score",
+                            "PnL": round(pnl_aperto, 2),
+                            "Capitale": round(cap_bt, 2)
+                        })
+                        pos_state = 0
+                        pnl_aperto = 0.0
+
+                equity_curve_33.append(cap_bt + pnl_aperto)
+            if p_eg < 0.05 and half_life_days <= 45:
+                st.success(f"🟢 **COPPIA COINTEGRATA E OPERABILE (p = {p_eg:.2f} | Half-Life = {half_life_days:.1f} gg):** Spread statisticamente stazionario.")
+            elif p_eg < 0.10:
+                st.warning(f"🟡 **COINTEGRAZIONE DEBOLE (p = {p_eg:.2f} | Half-Life = {half_life_days:.1f} gg):** Usa size ridotte.")
+            else:
+                st.error(f"🔴 **NON COINTEGRATA (p = {p_eg:.2f}):** I titoli divergono senza garanzia di ritorno alla media.")
+
+            z_now = float(z_spread.iloc[-1])
+            py_now, px_now = float(sy.iloc[-1]), float(sx.iloc[-1])
+            alloc_y_now = pt_capitale / (1.0 + abs(hedge_beta))
+            alloc_x_now = pt_capitale - alloc_y_now
+
+            if z_now >= pt_z_entry:
+                st.error(f"⚡ **SEGNALE LIVE (Z = {z_now:+.2f}):** **SHORT {pt_tk_y}** ({alloc_y_now/py_now:.2f} pz) + **LONG {pt_tk_x}** ({alloc_x_now/px_now:.2f} pz) — Target Z = 0.0")
+            elif z_now <= -pt_z_entry:
+                st.success(f"⚡ **SEGNALE LIVE (Z = {z_now:+.2f}):** **LONG {pt_tk_y}** ({alloc_y_now/py_now:.2f} pz) + **SHORT {pt_tk_x}** ({alloc_x_now/px_now:.2f} pz) — Target Z = 0.0")
+            else:
+                st.info(f"⚪ **NESSUN INGRESSO LIVE (Z = {z_now:+.2f}):** Attendi ±{pt_z_entry:.1f}.")
+
+            wr_33 = (sum(1 for t in trades_33 if t["PnL"] > 0) / len(trades_33) * 100.0) if trades_33 else 0.0
+            ret_tot_33 = ((cap_bt - pt_capitale) / pt_capitale) * 100.0
+
+            k1, k2, k3, k4 = st.columns(4)
+            with k1:
+                st.metric("Hedge Ratio (Beta)", f"{hedge_beta:.3f}", f"1 {pt_tk_y} vs {hedge_beta:.2f} {pt_tk_x}")
+            with k2:
+                st.metric("Half-Life Ritorno Media", f"{half_life_days:.1f} gg", f"ADF t-stat: {t_eg:.2f}")
+            with k3:
+                st.metric("Win Rate Storico", f"{wr_33:.1f} %", f"Su {len(trades_33)} arbitraggi")
+            with k4:
+                st.metric("Rendimento Backtest", f"{ret_tot_33:+.2f} %", f"Finale: {cap_bt:,.2f}")
+
+            fig_33 = make_subplots(rows=3, cols=1, shared_xaxes=True, vertical_spacing=0.06, row_heights=[0.35, 0.35, 0.30], subplot_titles=(f"Normalizzato Base 100: {pt_tk_y} vs {pt_tk_x}", f"Z-Score Spread (±{pt_z_entry})", "Equity Market Neutral"))
+            fig_33.add_trace(grp.Scatter(x=closes_33.index, y=(sy / float(sy.iloc[0])) * 100.0, mode="lines", name=pt_tk_y, line=dict(color="#38bdf8", width=1.8)), row=1, col=1)
+            fig_33.add_trace(grp.Scatter(x=closes_33.index, y=(sx / float(sx.iloc[0])) * 100.0, mode="lines", name=pt_tk_x, line=dict(color="#f59e0b", width=1.8)), row=1, col=1)
+            fig_33.add_trace(grp.Scatter(x=closes_33.index, y=z_spread, mode="lines", name="Z-Score", line=dict(color="#a855f7", width=1.6)), row=2, col=1)
+            fig_33.add_hline(y=pt_z_entry, line_dash="dash", line_color="#ef4444", row=2, col=1)
+            fig_33.add_hline(y=0.0, line_dash="solid", line_color="rgba(255,255,255,0.35)", row=2, col=1)
+            fig_33.add_hline(y=-pt_z_entry, line_dash="dash", line_color="#22c55e", row=2, col=1)
+            fig_33.add_trace(grp.Scatter(x=closes_33.index, y=equity_curve_33, mode="lines", name="Equity", line=dict(color="#22c55e", width=2.2), fill="tozeroy", fillcolor="rgba(34,197,94,0.12)"), row=3, col=1)
+            fig_33.update_layout(template="plotly_dark", height=700, margin=dict(l=20, r=20, t=35, b=20), dragmode="pan", legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1))
+            applica_crosshair_tv(fig_33, hovermode="x", sync_all_x=True)
+            st.plotly_chart(fig_33, use_container_width=True, key="t33_chart_pairs", config={"scrollZoom": True})
+
+            if trades_33:
+                st.dataframe(pd.DataFrame(trades_33), use_container_width=True, hide_index=True)
+
+# ==============================================================================
+# MODULO: EVENT STUDY TRIMESTRALI (PEAD)
+# ==============================================================================
+if scelta_modulo == "📊 Event Study Trimestrali (PEAD)":
+
+    st.subheader("📊 Event Study Trimestrali: Post-Earnings Announcement Drift (PEAD)")
+
+    pead_c1, pead_c2, pead_c3, pead_c4 = st.columns(4)
+    with pead_c1:
+        pead_ticker = st.text_input("Ticker Azionario:", value="NVDA", key="t35_pead_tk").strip().upper()
+    with pead_c2:
+        pead_min_surp = st.slider("Filtro Sorpresa EPS Minima (%):", min_value=-20.0, max_value=30.0, value=0.0, step=1.0, key="t35_pead_surp")
+    with pead_c3:
+        pead_bench = st.selectbox("Benchmark:", ["SPY", "QQQ", "IWM", "DIA"], index=1, key="t35_pead_bench")
+    with pead_c4:
+        pead_n_quarters = st.slider("Trimestrali Storiche:", min_value=8, max_value=40, value=24, step=4, key="t35_pead_nq")
+
+    if st.button("📊 Analizza Trimestrali (PEAD) & Controlla Prossimo Gap", type="primary", use_container_width=True, key="t35_btn_run"):
+        with st.spinner(f"Acquisizione calendario trimestrali per {pead_ticker}..."):
+            try:
+                df_earn_raw = yf.Ticker(pead_ticker).get_earnings_dates(limit=max(40, pead_n_quarters + 8))
+            except Exception:
+                df_earn_raw = None
+
+            if df_earn_raw is None or df_earn_raw.empty:
+                st.error(f"❌ Impossibile recuperare le trimestrali per {pead_ticker}.")
+                st.stop()
+
+            df_earn = df_earn_raw.copy()
+            df_earn.index = pd.to_datetime(df_earn.index).tz_localize(None)
+            df_earn = df_earn.sort_index()
+            oggi_ts = pd.Timestamp.now().tz_localize(None)
+
+            df_future_earn = df_earn[df_earn.index >= oggi_ts]
+            df_past_earn = df_earn[df_earn.index < oggi_ts].dropna(subset=["Reported EPS", "EPS Estimate"], how="any")
+
+            if not df_future_earn.empty:
+                next_dt = df_future_earn.index.min()
+                giorni_mancanti = int((next_dt - oggi_ts).days)
+                if giorni_mancanti <= 14:
+                    st.error(f"🚨 **ALLARME RISCHIO GAP TRIMESTRALE ({pead_ticker}):** Prossima pubblicazione il **{next_dt.strftime('%d/%m/%Y')}** (tra **{giorni_mancanti} giorni**).")
+                else:
+                    st.info(f"📅 **Calendario Trimestrale ({pead_ticker}):** Prossima pubblicazione il **{next_dt.strftime('%d/%m/%Y')}** (tra **{giorni_mancanti} giorni**).")
+
+            if df_past_earn.empty:
+                st.warning("⚠️ Nessun dato storico completo (EPS Actual vs Estimate).")
+                st.stop()
+
+            df_past_earn = df_past_earn.tail(pead_n_quarters).copy()
+            est_vals = df_past_earn["EPS Estimate"].astype(float)
+            rep_vals = df_past_earn["Reported EPS"].astype(float)
+            df_past_earn["Surprise_Pct"] = np.where(est_vals.abs() > 1e-4, ((rep_vals - est_vals) / est_vals.abs()) * 100.0, 0.0)
+            df_filtrato_e = df_past_earn[df_past_earn["Surprise_Pct"] >= float(pead_min_surp)].copy()
+
+            if df_filtrato_e.empty:
+                st.warning("⚠️ Nessuna trimestrale supera la soglia selezionata.")
+                st.stop()
+
+            start_dl = (df_filtrato_e.index.min() - pd.Timedelta(days=15)).strftime("%Y-%m-%d")
+            raw_px_35 = yf.download(tickers=[pead_ticker, pead_bench], start=start_dl, interval="1d", auto_adjust=True, progress=False)
+            closes_35 = raw_px_35["Close"].dropna() if isinstance(raw_px_35.columns, pd.MultiIndex) else raw_px_35.dropna()
+            closes_35.index = pd.to_datetime(closes_35.index).tz_localize(None)
+
+            orizzonti_35 = [1, 5, 20, 60]
+            tdays_35 = closes_35.index
+            risultati_35 = []
+
+            for dt_ev, row_e in df_filtrato_e.iterrows():
+                idx_p = int(tdays_35.searchsorted(dt_ev))
+                if idx_p < 1 or idx_p >= len(tdays_35) - max(orizzonti_35):
+                    continue
+                p_pre, b_pre = float(closes_35[pead_ticker].iloc[idx_p - 1]), float(closes_35[pead_bench].iloc[idx_p - 1])
+                p_day1 = float(closes_35[pead_ticker].iloc[idx_p])
+                rec_35 = {
+                    "Data Trimestrale": dt_ev.strftime("%Y-%m-%d"),
+                    "EPS Stimato": round(float(row_e["EPS Estimate"]), 2),
+                    "EPS Reale": round(float(row_e["Reported EPS"]), 2),
+                    "Surprise (%)": round(float(row_e["Surprise_Pct"]), 2),
+                    "Reazione Giorno 1 (%)": round(((p_day1 / p_pre) - 1.0) * 100.0, 2)
+                }
+                valido_35 = True
+                for h in orizzonti_35:
+                    ph, bh = float(closes_35[pead_ticker].iloc[idx_p + h]), float(closes_35[pead_bench].iloc[idx_p + h])
+                    if np.isnan(ph) or np.isnan(bh):
+                        valido_35 = False
+                        break
+                    r_tit, r_bnc = ((ph / p_pre) - 1.0) * 100.0, ((bh / b_pre) - 1.0) * 100.0
+                    rec_35[f"Ret_{h}g"], rec_35[f"Alpha_{h}g"] = r_tit, r_tit - r_bnc
+                if valido_35:
+                    risultati_35.append(rec_35)
+
+            if not risultati_35:
+                st.warning("⚠️ Nessun evento allineato con i prezzi storici.")
+                st.stop()
+
+            df_res_35 = pd.DataFrame(risultati_35)
+            _, pval_pead_20 = stats.ttest_1samp(df_res_35["Alpha_20g"], 0.0) if len(df_res_35) > 1 else (0.0, 1.0)
+
+            k1, k2, k3, k4 = st.columns(4)
+            with k1:
+                st.metric("Trimestrali Analizzate", f"{len(df_res_35)} eventi", f"Surprise Media: {df_res_35['Surprise (%)'].mean():+.1f}%")
+            with k2:
+                st.metric(f"Win Rate vs {pead_bench} (+20g)", f"{(df_res_35['Alpha_20g'] > 0).mean() * 100:.1f} %", f"Rend. Medio: {df_res_35['Ret_20g'].mean():+.2f}%")
+            with k3:
+                st.metric("Alpha Medio PEAD (+20g)", f"{df_res_35['Alpha_20g'].mean():+.2f} %", "Extra-rendimento post-utili")
+            with k4:
+                st.metric("Significatività (p-value)", f"{pval_pead_20:.4f}", "✅ EDGE REALE" if pval_pead_20 < 0.05 else "⚪ Rumoroso")
+
+            righe_mat_35 = []
+            for h in orizzonti_35:
+                s_ret, s_alp = df_res_35[f"Ret_{h}g"], df_res_35[f"Alpha_{h}g"]
+                _, pv_h = stats.ttest_1samp(s_alp, 0.0) if len(s_alp) > 1 else (0.0, 1.0)
+                righe_mat_35.append({
+                    "Orizzonte": f"+{h} Giorni", "Win Rate Assoluto": f"{(s_ret > 0).mean() * 100:.1f}%",
+                    f"Win Rate vs {pead_bench}": f"{(s_alp > 0).mean() * 100:.1f}%", "Rend. Medio": f"{s_ret.mean():+.2f}%",
+                    "Alpha Medio": f"{s_alp.mean():+.2f}%", "p-value": f"{pv_h:.4f}", "Affidabilità": "✅ SÌ" if pv_h < 0.05 else "⚪ NO"
+                })
+            st.dataframe(pd.DataFrame(righe_mat_35), use_container_width=True, hide_index=True)
+
+            fig_35 = grp.Figure()
+            x_35 = [f"+{h}g" for h in orizzonti_35]
+            fig_35.add_trace(grp.Bar(x=x_35, y=[float(df_res_35[f"Ret_{h}g"].mean()) for h in orizzonti_35], name=f"Rendimento {pead_ticker} (%)", marker_color="#38bdf8"))
+            fig_35.add_trace(grp.Bar(x=x_35, y=[float(df_res_35[f"Alpha_{h}g"].mean()) for h in orizzonti_35], name=f"Alpha vs {pead_bench} (%)", marker_color="#22c55e"))
+            fig_35.update_layout(template="plotly_dark", barmode="group", height=360, margin=dict(l=20, r=20, t=30, b=20), legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1))
+            st.plotly_chart(fig_35, use_container_width=True, key="t35_chart_pead")
+
+            df_show_35 = df_res_35.copy()
+            for h in orizzonti_35:
+                df_show_35[f"Alpha_{h}g"] = df_show_35[f"Alpha_{h}g"].round(2)
+            st.dataframe(df_show_35[["Data Trimestrale", "EPS Stimato", "EPS Reale", "Surprise (%)", "Reazione Giorno 1 (%)", "Alpha_1g", "Alpha_5g", "Alpha_20g", "Alpha_60g"]].iloc[::-1], use_container_width=True, hide_index=True)
+
+# ==============================================================================
+# MODULO: EDGE STATISTICO BUYBACK
+# ==============================================================================
+if scelta_modulo == "💎 Edge Statistico Buyback":
+    import sqlite3
+
+    st.subheader("💎 Laboratorio Quantitativo: Database Buyback & Edge Statistico")
+
+    DB_BUYBACK = "buyback_reali.db"
+    conn_bb = sqlite3.connect(DB_BUYBACK, timeout=15)
+    conn_bb.execute("""
+        CREATE TABLE IF NOT EXISTS buybacks_yf (
+            ticker TEXT NOT NULL,
+            company_name TEXT,
+            form TEXT,
+            filed_date TEXT,
+            value_usd REAL,
+            UNIQUE(ticker, form, filed_date)
+        )
+    """)
+    conn_bb.commit()
+    conn_bb.close()
+
+    bb_c1, bb_c2, bb_c3 = st.columns(3)
+    with bb_c1:
+        bb_tickers_str = st.text_area(
+            "Tickers USA da Analizzare (separati da virgola):",
+            value="AAPL, MSFT, NVDA, META, GOOGL, AMZN, JPM, BAC, XOM, CVX, UNH, LLY",
+            height=95,
+            key="t20_bb_tk_custom"
+        )
+    with bb_c2:
+        min_bb_mln = st.number_input("Importo Minimo Buyback (Mln $):", min_value=0, max_value=50000, value=50, step=50, key="t20_min_mln")
+        bb_benchmark = st.selectbox("Benchmark di Confronto:", ["SPY", "QQQ", "IWM", "DIA"], index=0, key="t20_bb_bench_sel")
+    with bb_c3:
+        aggiorna_bb = st.checkbox("📥 Scarica / Aggiorna bilanci prima del calcolo", value=True, key="t20_bb_chk_dl")
+        bb_anno_start = st.selectbox("Anno Inizio Studio:", list(range(2018, 2027)), index=2, key="t20_bb_yr_sel")
+
+    if st.button("💎 Calcola Edge Statistico Post-Buyback", type="primary", use_container_width=True, key="t20_btn_run_buyback_edge"):
+        lista_tk_bb = [t.strip().upper().replace(".", "-") for t in bb_tickers_str.split(",") if t.strip()]
+        if not lista_tk_bb:
+            st.error("❌ Inserisci almeno un ticker valido.")
+            st.stop()
+
+        if aggiorna_bb:
+            barra_bb = st.progress(0.0, text="Acquisizione rendiconti finanziari buyback...")
+            conn = sqlite3.connect(DB_BUYBACK, timeout=20)
+            cur = conn.cursor()
+            for idx_b, tk in enumerate(lista_tk_bb):
+                barra_bb.progress((idx_b + 1) / len(lista_tk_bb), text=f"Bilanci buyback: {tk} ({idx_b + 1}/{len(lista_tk_bb)})")
+                try:
+                    t_obj = yf.Ticker(tk)
+                    comp_name = t_obj.info.get("shortName", tk) if isinstance(t_obj.info, dict) else tk
+                    for form_lbl, cf_df in [("10-Q", t_obj.quarterly_cashflow), ("10-K", t_obj.cashflow)]:
+                        if cf_df is None or cf_df.empty:
+                            continue
+                        target_rows = [r for r in cf_df.index if "Repurchase Of Capital Stock" in str(r) or "Common Stock Payments" in str(r)]
+                        if not target_rows:
+                            continue
+                        serie_bb = cf_df.loc[target_rows[0]].dropna()
+                        for dt_col, val in serie_bb.items():
+                            if float(val) < 0:
+                                dt_p = pd.to_datetime(dt_col)
+                                filed_est = (dt_p + pd.Timedelta(days=35 if form_lbl == "10-Q" else 55)).strftime("%Y-%m-%d")
+                                cur.execute("INSERT OR IGNORE INTO buybacks_yf VALUES (?, ?, ?, ?, ?)", (tk, str(comp_name), form_lbl, filed_est, abs(float(val))))
+                except Exception:
+                    continue
+            conn.commit()
+            conn.close()
+            barra_bb.empty()
+
+        conn = sqlite3.connect(DB_BUYBACK, timeout=15)
+        ph = ",".join(["?"] * len(lista_tk_bb))
+        df_ev = pd.read_sql_query(
+            f"SELECT ticker, company_name, form, filed_date, MAX(value_usd) as buyback_usd FROM buybacks_yf WHERE ticker IN ({ph}) AND value_usd >= ? AND filed_date >= ? GROUP BY ticker, filed_date ORDER BY filed_date ASC",
+            conn, params=lista_tk_bb + [float(min_bb_mln) * 1e6, f"{bb_anno_start}-01-01"]
+        )
+        conn.close()
+
+        if df_ev.empty:
+            st.warning("⚠️ Nessun evento buyback trovato con i filtri impostati.")
+            st.stop()
+
+        df_ev["filed_date"] = pd.to_datetime(df_ev["filed_date"]).dt.tz_localize(None)
+        simboli_yf = list(set(df_ev["ticker"].tolist() + [bb_benchmark]))
+
+        with st.spinner(f"Calcolo Event Study su {len(df_ev)} eventi buyback..."):
+            raw_px = yf.download(tickers=simboli_yf, start=f"{bb_anno_start - 1}-12-01", auto_adjust=True, progress=False)
+            closes_px = raw_px["Close"].copy() if isinstance(raw_px.columns, pd.MultiIndex) else raw_px.copy()
+            closes_px.index = pd.to_datetime(closes_px.index).tz_localize(None)
+            closes_px = closes_px.sort_index().ffill()
+
+        orizzonti = [1, 5, 20, 60]
+        tdays = closes_px.index
+        risultati_edge = []
+
+        for _, row in df_ev.iterrows():
+            tk_y, ev_dt = row["ticker"], row["filed_date"]
+            if tk_y not in closes_px.columns or bb_benchmark not in closes_px.columns:
+                continue
+            idx_pos = int(tdays.searchsorted(ev_dt))
+            if idx_pos >= len(tdays) - max(orizzonti):
+                continue
+            p0_s, p0_b = float(closes_px.iloc[idx_pos][tk_y]), float(closes_px.iloc[idx_pos][bb_benchmark])
+            if np.isnan(p0_s) or np.isnan(p0_b) or p0_s <= 0 or p0_b <= 0:
+                continue
+            rec_ev = {"Ticker": tk_y, "Azienda": row["company_name"], "Data_Filing": ev_dt.strftime("%Y-%m-%d"), "Buyback_Mln": round(float(row["buyback_usd"]) / 1e6, 1)}
+            valido = True
+            for h in orizzonti:
+                ph_s, ph_b = float(closes_px.iloc[idx_pos + h][tk_y]), float(closes_px.iloc[idx_pos + h][bb_benchmark])
+                if np.isnan(ph_s) or np.isnan(ph_b):
+                    valido = False
+                    break
+                r_s, r_b = (ph_s / p0_s) - 1.0, (ph_b / p0_b) - 1.0
+                rec_ev[f"ret_{h}d"], rec_ev[f"alpha_{h}d"] = r_s, r_s - r_b
+            if valido:
+                risultati_edge.append(rec_ev)
+
+        if not risultati_edge:
+            st.warning("⚠️ Nessun evento allineato con i prezzi storici.")
+            st.stop()
+
+        df_edge = pd.DataFrame(risultati_edge)
+        _, pval_20 = stats.ttest_1samp(df_edge["alpha_20d"], 0.0) if len(df_edge) > 1 else (0.0, 1.0)
+
+        k1, k2, k3, k4 = st.columns(4)
+        with k1:
+            st.metric("Eventi Buyback", f"{len(df_edge):,}", f"Su {df_edge['Ticker'].nunique()} aziende")
+        with k2:
+            st.metric(f"Win Rate vs {bb_benchmark} (+20g)", f"{(df_edge['alpha_20d'] > 0).mean() * 100:.1f} %", f"Rend. Medio: {df_edge['ret_20d'].mean() * 100:+.2f}%")
+        with k3:
+            st.metric("Alpha Medio (+20g)", f"{df_edge['alpha_20d'].mean() * 100:+.2f} %", f"Vs {bb_benchmark}")
+        with k4:
+            st.metric("Significatività (p-value)", f"{pval_20:.4f}", "✅ SIGNIFICATIVO" if pval_20 < 0.05 else "⚪ Rumoroso")
+
+        fig_ev = grp.Figure()
+        x_lbl = [f"+{h}g" for h in orizzonti]
+        fig_ev.add_trace(grp.Bar(x=x_lbl, y=[df_edge[f"ret_{h}d"].mean() * 100 for h in orizzonti], name="Rendimento Titolo (%)", marker_color="#38bdf8"))
+        fig_ev.add_trace(grp.Bar(x=x_lbl, y=[df_edge[f"alpha_{h}d"].mean() * 100 for h in orizzonti], name=f"Alpha vs {bb_benchmark} (%)", marker_color="#22c55e"))
+        fig_ev.update_layout(template="plotly_dark", barmode="group", height=350, margin=dict(l=20, r=20, t=20, b=20), legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1))
+        st.plotly_chart(fig_ev, use_container_width=True, key="t20_chart_bb_horizons")
+
+        tk_rank = df_edge.groupby(["Ticker", "Azienda"]).agg(
+            Eventi=("alpha_20d", "count"),
+            Tot_Buyback_Mld=("Buyback_Mln", lambda x: round(x.sum() / 1000.0, 2)),
+            Win_Rate_Bench=("alpha_20d", lambda x: round((x > 0).mean() * 100, 1)),
+            Alpha_Medio_20g=("alpha_20d", lambda x: round(x.mean() * 100, 2)),
+            Rend_Medio_20g=("ret_20d", lambda x: round(x.mean() * 100, 2))
+        ).reset_index().sort_values(by="Alpha_Medio_20g", ascending=False).reset_index(drop=True)
+        st.dataframe(tk_rank, use_container_width=True, hide_index=True)
