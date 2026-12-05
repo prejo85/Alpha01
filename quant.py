@@ -5958,122 +5958,152 @@ if scelta_modulo == "🚦 Verdetto Quantitativo (Compra/Scarta)":
             except Exception:
                 pass
             # ==================================================================
-            # TAB 07: VERDETTO QUANTITATIVO UNIFICATO - PARTE 4B (LOOP 7 STUDI)
+            # TAB 07: VERDETTO QUANTITATIVO UNIFICATO - PARTE 4B (BATCH 25 TICKER)
             # ==================================================================
-            for idx_i, tk_s in enumerate(lista_tk_sc):
-                barra_v.progress((idx_i + 1) / len(lista_tk_sc), text=f"Audit 7 Studi su {tk_s} ({idx_i + 1}/{len(lista_tk_sc)})...")
+            def _estrai_df_verdetto(df_raw, simbolo):
+                if df_raw is None or df_raw.empty:
+                    return pd.DataFrame()
+                if isinstance(df_raw.columns, pd.MultiIndex):
+                    if simbolo not in df_raw.columns.get_level_values(0):
+                        return pd.DataFrame()
+                    return df_raw[simbolo].dropna(subset=["Close", "High", "Low"])
+                return df_raw.dropna(subset=["Close", "High", "Low"])
+
+            batch_size_v = 25
+            tot_titoli_v = len(lista_tk_sc)
+
+            for b_start in range(0, tot_titoli_v, batch_size_v):
+                blocco_v = lista_tk_sc[b_start : b_start + batch_size_v]
+                b_end = min(b_start + len(blocco_v), tot_titoli_v)
+                barra_v.progress(
+                    b_end / tot_titoli_v,
+                    text=f"Download batch e Audit 7 Studi ({b_start + 1}–{b_end} di {tot_titoli_v} titoli)..."
+                )
+
                 try:
-                    df_item = yf.download(tickers=tk_s, period="5y", interval="1d", auto_adjust=False, multi_level_index=False, progress=False, timeout=8)
-                    if df_item is None or df_item.empty or len(df_item) < 260:
-                        continue
-
-                    df_item.columns = [str(c).strip() for c in df_item.columns]
-                    c_i = df_item["Close"].astype(float).dropna()
-                    h_i = df_item["High"].astype(float).dropna()
-                    l_i = df_item["Low"].astype(float).dropna()
-
-                    p_now = float(c_i.iloc[-1])
-                    p_prev = float(c_i.iloc[-2])
-                    p_ini = float(c_i.iloc[0])
-                    lr_i = np.log(c_i / c_i.shift(1)).dropna().values
-                    nd_i = len(lr_i)
-
-                    # 1. Shuffle & Drift
-                    cagr_i = ((p_now / p_ini) ** (252.0 / nd_i) - 1.0) * 100.0
-                    _, pvd_i = stats.ttest_1samp(lr_i, 0.0)
-                    mat_i = rng_v.permuted(np.tile(lr_i, (150, 1)), axis=1)
-                    cum_i = np.cumsum(mat_i, axis=1)
-                    wr1y_i = float(np.mean((np.exp(cum_i[:, 252:] - cum_i[:, :-252]) - 1.0) > 0) * 100.0)
-                    pt1_i = 20 if (cagr_i > 0 and pvd_i < 0.05 and wr1y_i >= 62.0) else (12 if (cagr_i > 0 and wr1y_i >= 55.0) else 0)
-
-                    # 2. Ergodicità
-                    mu_i = float(np.mean(lr_i)) * 252.0
-                    var_i = (float(np.std(lr_i)) ** 2) * 252.0
-                    g_i = (mu_i - 0.5 * var_i) * 100.0
-                    erg_i = (g_i / (mu_i * 100.0)) if mu_i > 0 else 0.0
-                    pt2_i = 15 if (erg_i >= 0.55 and g_i > 0) else (8 if (erg_i >= 0.30 and g_i > 0) else 0)
-
-                    # 3. Hurst (126g)
-                    lp_i = np.log(c_i.tail(126).values)
-                    lgs_i = range(10, 40)
-                    tau_i = [max(1e-8, float(np.std(lp_i[lg:] - lp_i[:-lg]))) for lg in lgs_i]
-                    h_i_val = float(np.clip(np.polyfit(np.log(list(lgs_i)), np.log(tau_i), 1)[0] * 2.0, 0.05, 0.95))
-                    if h_i_val > 0.55:
-                        pt3_i, reg_i_lbl = 15, "🚀 Trend-Following"
-                    elif h_i_val < 0.45:
-                        pt3_i, reg_i_lbl = 13, "🔄 Mean-Reversion"
-                    else:
-                        pt3_i, reg_i_lbl = 5, "🎲 Random Walk"
-
-                    # 4. Triple-POC & EMA 200
-                    ema200_i = float(c_i.ewm(span=200, adjust=False).mean().iloc[-1])
-                    poc_st_i, _, _, _, _ = calc_vp(df_item, div=80)
-                    poc_90_i, _, _, _, _ = calc_vp(df_item.tail(90), div=60)
-                    s_ema = p_now > ema200_i
-                    s_p90 = (poc_90_i is not None) and (p_now >= poc_90_i)
-                    s_pst = (poc_st_i is not None) and (p_now >= poc_st_i)
-                    pt4_i = 20 if (s_ema and s_p90 and s_pst) else (12 if (s_ema and (s_p90 or s_pst)) else 0)
-
-                    # 5. Poisson, Z-Score & RSI
-                    sog_c_i = float(np.mean(lr_i)) - 2.0 * float(np.std(lr_i))
-                    isc_i = (lr_i <= sog_c_i).astype(int)
-                    lam_i = float(np.mean(isc_i)) * 20
-                    kc_i = int(np.sum(isc_i[-20:]))
-                    pvp_i = float(1.0 - stats.poisson.cdf(kc_i - 1, mu=max(1e-6, lam_i))) if kc_i > 0 else 1.0
-
-                    xz_i = np.arange(50)
-                    yz_i = c_i.tail(50).values
-                    mz_i, qz_i = np.polyfit(xz_i, yz_i, 1)
-                    z_i_val = float((yz_i[-1] - (mz_i * 50 + qz_i)) / max(1e-5, np.std(yz_i - (mz_i * xz_i + qz_i))))
-
-                    dc_i = c_i.diff()
-                    rsi_i = float((100 - (100 / (1 + dc_i.where(dc_i > 0, 0).rolling(14).mean() / (-dc_i.where(dc_i < 0, 0)).rolling(14).mean().replace(0, 1e-5)))).iloc[-1])
-                    pt5_i = 15 if (pvp_i < 0.05 and p_now > p_prev) else (10 if (rsi_i < 72 and z_i_val > -1.5) else 3)
-
-                    # 6. Monte Carlo 20g & ATR SL/TP
-                    tr_i = pd.concat([h_i - l_i, (h_i - c_i.shift(1)).abs(), (l_i - c_i.shift(1)).abs()], axis=1).max(axis=1)
-                    atr_i = float(tr_i.rolling(14).mean().bfill().iloc[-1])
-                    sl_i = p_now - (1.5 * atr_i)
-                    tp_i = p_now + (3.0 * atr_i)
-                    dist_sl_i = ((p_now - sl_i) / p_now) * 100.0
-
-                    sim_i = rng_v.choice(lr_i, size=(20, 600), replace=True)
-                    pend_i = p_now * np.exp(np.sum(sim_i, axis=0))
-                    pup_i = float(np.mean(pend_i > p_now) * 100.0)
-                    var95_i = float(np.percentile(((pend_i - p_now) / p_now) * 100.0, 5))
-                    pt6_i = 15 if (pup_i >= 53.0 and abs(var95_i) <= dist_sl_i * 2.3) else (8 if pup_i >= 50.0 else 0)
-
-                    # 7. Macro Penalty
-                    pen_i = -10 if (not macro_bull_sc or vix_sc > 28.0) else 0
-                    tot_sc_i = max(0, min(100, pt1_i + pt2_i + pt3_i + pt4_i + pt5_i + pt6_i + pen_i))
-
-                    verdetto_i = "🟢 COMPRA" if tot_sc_i >= 75 else ("🟡 ATTENDI" if tot_sc_i >= 55 else "🔴 SCARTA")
-                    pz_i = rischio_usd_sc / max(0.01, p_now - sl_i)
-                    dec_i = 4 if "-USD" in tk_s or "=X" in tk_s else 2
-
-                    risultati_v_sc.append({
-                        "Ticker": tk_s,
-                        "Verdetto": verdetto_i,
-                        "Score": int(tot_sc_i),
-                        "Regime (Hurst)": reg_i_lbl,
-                        "Prezzo ($)": round(p_now, dec_i),
-                        "Stop Loss ($)": round(sl_i, dec_i),
-                        "Take Profit ($)": round(tp_i, dec_i),
-                        "Taglia (Pz)": round(pz_i, 2),
-                        "CAGR (%)": round(cagr_i, 1),
-                        "Ergodicità": round(erg_i, 2),
-                        "Hurst": round(h_i_val, 2),
-                        "Prob. MC 20g": f"{pup_i:.0f}%"
-                    })
+                    df_batch_v = yf.download(
+                        tickers=blocco_v,
+                        period="5y",
+                        interval="1d",
+                        group_by="ticker",
+                        auto_adjust=False,
+                        threads=False,
+                        progress=False
+                    )
                 except Exception:
                     continue
 
+                for tk_s in blocco_v:
+                    try:
+                        df_item = _estrai_df_verdetto(df_batch_v, tk_s)
+                        if df_item.empty or len(df_item) < 260:
+                            continue
+
+                        df_item.columns = [str(c).strip() for c in df_item.columns]
+                        c_i = df_item["Close"].astype(float).dropna()
+                        h_i = df_item["High"].astype(float).reindex(c_i.index).ffill()
+                        l_i = df_item["Low"].astype(float).reindex(c_i.index).ffill()
+
+                        if len(c_i) < 260:
+                            continue
+
+                        p_now = float(c_i.iloc[-1])
+                        p_prev = float(c_i.iloc[-2])
+                        p_ini = float(c_i.iloc[0])
+                        lr_i = np.log(c_i / c_i.shift(1)).dropna().values
+                        nd_i = len(lr_i)
+
+                        # 1. Shuffle & Drift
+                        cagr_i = ((p_now / p_ini) ** (252.0 / nd_i) - 1.0) * 100.0
+                        _, pvd_i = stats.ttest_1samp(lr_i, 0.0)
+                        mat_i = rng_v.permuted(np.tile(lr_i, (150, 1)), axis=1)
+                        cum_i = np.cumsum(mat_i, axis=1)
+                        wr1y_i = float(np.mean((np.exp(cum_i[:, 252:] - cum_i[:, :-252]) - 1.0) > 0) * 100.0)
+                        pt1_i = 20 if (cagr_i > 0 and pvd_i < 0.05 and wr1y_i >= 62.0) else (12 if (cagr_i > 0 and wr1y_i >= 55.0) else 0)
+
+                        # 2. Ergodicità
+                        mu_i = float(np.mean(lr_i)) * 252.0
+                        var_i = (float(np.std(lr_i)) ** 2) * 252.0
+                        g_i = (mu_i - 0.5 * var_i) * 100.0
+                        erg_i = (g_i / (mu_i * 100.0)) if mu_i > 0 else 0.0
+                        pt2_i = 15 if (erg_i >= 0.55 and g_i > 0) else (8 if (erg_i >= 0.30 and g_i > 0) else 0)
+
+                        # 3. Hurst (126g)
+                        lp_i = np.log(c_i.tail(126).values)
+                        lgs_i = range(10, 40)
+                        tau_i = [max(1e-8, float(np.std(lp_i[lg:] - lp_i[:-lg]))) for lg in lgs_i]
+                        h_i_val = float(np.clip(np.polyfit(np.log(list(lgs_i)), np.log(tau_i), 1)[0] * 2.0, 0.05, 0.95))
+                        if h_i_val > 0.55:
+                            pt3_i, reg_i_lbl = 15, "🚀 Trend-Following"
+                        elif h_i_val < 0.45:
+                            pt3_i, reg_i_lbl = 13, "🔄 Mean-Reversion"
+                        else:
+                            pt3_i, reg_i_lbl = 5, "🎲 Random Walk"
+
+                        # 4. Triple-POC & EMA 200
+                        ema200_i = float(c_i.ewm(span=200, adjust=False).mean().iloc[-1])
+                        poc_st_i, _, _, _, _ = calc_vp(df_item, div=80)
+                        poc_90_i, _, _, _, _ = calc_vp(df_item.tail(90), div=60)
+                        s_ema = p_now > ema200_i
+                        s_p90 = (poc_90_i is not None) and (p_now >= poc_90_i)
+                        s_pst = (poc_st_i is not None) and (p_now >= poc_st_i)
+                        pt4_i = 20 if (s_ema and s_p90 and s_pst) else (12 if (s_ema and (s_p90 or s_pst)) else 0)
+
+                        # 5. Poisson, Z-Score & RSI
+                        sog_c_i = float(np.mean(lr_i)) - 2.0 * float(np.std(lr_i))
+                        isc_i = (lr_i <= sog_c_i).astype(int)
+                        lam_i = float(np.mean(isc_i)) * 20
+                        kc_i = int(np.sum(isc_i[-20:]))
+                        pvp_i = float(1.0 - stats.poisson.cdf(kc_i - 1, mu=max(1e-6, lam_i))) if kc_i > 0 else 1.0
+
+                        xz_i = np.arange(50)
+                        yz_i = c_i.tail(50).values
+                        mz_i, qz_i = np.polyfit(xz_i, yz_i, 1)
+                        z_i_val = float((yz_i[-1] - (mz_i * 50 + qz_i)) / max(1e-5, np.std(yz_i - (mz_i * xz_i + qz_i))))
+
+                        dc_i = c_i.diff()
+                        rsi_i = float((100 - (100 / (1 + dc_i.where(dc_i > 0, 0).rolling(14).mean() / (-dc_i.where(dc_i < 0, 0)).rolling(14).mean().replace(0, 1e-5)))).iloc[-1])
+                        pt5_i = 15 if (pvp_i < 0.05 and p_now > p_prev) else (10 if (rsi_i < 72 and z_i_val > -1.5) else 3)
+
+                        # 6. Monte Carlo 20g & ATR SL/TP
+                        tr_i = pd.concat([h_i - l_i, (h_i - c_i.shift(1)).abs(), (l_i - c_i.shift(1)).abs()], axis=1).max(axis=1)
+                        atr_i = float(tr_i.rolling(14).mean().bfill().iloc[-1])
+                        sl_i = p_now - (1.5 * atr_i)
+                        tp_i = p_now + (3.0 * atr_i)
+                        dist_sl_i = ((p_now - sl_i) / p_now) * 100.0
+
+                        sim_i = rng_v.choice(lr_i, size=(20, 600), replace=True)
+                        pend_i = p_now * np.exp(np.sum(sim_i, axis=0))
+                        pup_i = float(np.mean(pend_i > p_now) * 100.0)
+                        var95_i = float(np.percentile(((pend_i - p_now) / p_now) * 100.0, 5))
+                        pt6_i = 15 if (pup_i >= 53.0 and abs(var95_i) <= dist_sl_i * 2.3) else (8 if pup_i >= 50.0 else 0)
+
+                        # 7. Macro Penalty
+                        pen_i = -10 if (not macro_bull_sc or vix_sc > 28.0) else 0
+                        tot_sc_i = max(0, min(100, pt1_i + pt2_i + pt3_i + pt4_i + pt5_i + pt6_i + pen_i))
+
+                        verdetto_i = "🟢 COMPRA" if tot_sc_i >= 75 else ("🟡 ATTENDI" if tot_sc_i >= 55 else "🔴 SCARTA")
+                        pz_i = rischio_usd_sc / max(0.01, p_now - sl_i)
+                        dec_i = 4 if "-USD" in tk_s or "=X" in tk_s else 2
+
+                        risultati_v_sc.append({
+                            "Ticker": tk_s,
+                            "Verdetto": verdetto_i,
+                            "Score": int(tot_sc_i),
+                            "Regime (Hurst)": reg_i_lbl,
+                            "Prezzo ($)": round(p_now, dec_i),
+                            "Stop Loss ($)": round(sl_i, dec_i),
+                            "Take Profit ($)": round(tp_i, dec_i),
+                            "Taglia (Pz)": round(pz_i, 2),
+                            "CAGR (%)": round(cagr_i, 1),
+                            "Ergodicità": round(erg_i, 2),
+                            "Hurst": round(h_i_val, 2),
+                            "Prob. MC 20g": f"{pup_i:.0f}%"
+                        })
+                    except Exception:
+                        continue
+
             barra_v.empty()
-            if risultati_v_sc:
-                st.session_state["v_scan_cache_df"] = pd.DataFrame(risultati_v_sc).sort_values(by="Score", ascending=False).reset_index(drop=True)
-                st.session_state["v_scan_cache_nome"] = f"{v_borsa_sc} ({v_cap_sc})"
-            else:
-                st.warning("⚠️ Nessun titolo elaborato con successo.")
     # ==========================================================================
     # TAB 07: VERDETTO QUANTITATIVO UNIFICATO - PARTE 4C (CLASSIFICA & TELEGRAM)
     # ==========================================================================
