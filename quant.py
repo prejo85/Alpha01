@@ -923,6 +923,37 @@ def calc_vp(df, div=200):
         if v_s >= v_p: idx_b -= 1; v_current += v_s
         else: idx_a += 1; v_current += v_p
     return poc, prices[min(div - 1, idx_a)], prices[max(0, idx_b)], prices, vols_list
+    
+def applica_crosshair_tv(fig, height=None, hovermode="x"):
+    layout_upd = dict(
+        hovermode=hovermode,
+        spikedistance=-1,
+        hoverdistance=100,
+    )
+    if height is not None:
+        layout_upd["height"] = height
+    fig.update_layout(**layout_upd)
+
+    # Collega e attraversa tutti i pannelli verticalmente con una linea unica
+    fig.update_xaxes(
+        showspikes=True,
+        spikemode="across",
+        spikesnap="cursor",
+        spikedash="dash",
+        spikecolor="rgba(148, 163, 184, 0.80)",
+        spikethickness=1,
+    )
+    # Linea tratteggiata orizzontale su ciascun asse Y
+    fig.update_yaxes(
+        showspikes=True,
+        spikemode="across+toaxis",
+        spikesnap="cursor",
+        spikedash="dash",
+        spikecolor="rgba(148, 163, 184, 0.80)",
+        spikethickness=1,
+    )
+    return fig
+
 
 @st.cache_data(ttl=1800, show_spinner=False)
 def scansiona_poc_paniere(lista_tickers, timeframe="1d", giorni_recenti=90):
@@ -3346,34 +3377,13 @@ if scelta_modulo == "🧪 TradingView Pro":
         xaxis_rangeslider_visible=False,
         clickmode="event+select",
         dragmode="pan",
-        hovermode="x",  # Sincronizza il cursore su tutti i riquadri (Prezzo, Volumi, Z-Score)
-        spikedistance=-1,
-        hoverdistance=100,
         legend=dict(orientation="h", yanchor="bottom", y=1.01, xanchor="right", x=1)
     )
-    # Linea tratteggiata verticale su tutti i sottografici
-    fig_tv.update_xaxes(
-        range=(d_start, d_future),
-        fixedrange=False,
-        showspikes=True,
-        spikemode="across+toaxis",
-        spikesnap="cursor",
-        spikedash="dash",
-        spikecolor="rgba(148, 163, 184, 0.75)",
-        spikethickness=1
-    )
-
-    # Linea tratteggiata orizzontale su tutti gli assi Y
-    fig_tv.update_yaxes(
-        fixedrange=False,
-        showspikes=True,
-        spikemode="across+toaxis",
-        spikesnap="cursor",
-        spikedash="dash",
-        spikecolor="rgba(148, 163, 184, 0.75)",
-        spikethickness=1
-    )
+    fig_tv.update_xaxes(range=(d_start, d_future), fixedrange=False)
+    fig_tv.update_yaxes(fixedrange=False)
     fig_tv.update_yaxes(type="log" if tv_log_scale else "linear", row=1, col=1)
+    applica_crosshair_tv(fig_tv, hovermode="x")
+
     
     ev_tv = st.plotly_chart(
         fig_tv, use_container_width=True, config={"scrollZoom": True},
