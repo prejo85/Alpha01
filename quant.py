@@ -3147,7 +3147,7 @@ if scelta_modulo == "🧪 TradingView Pro":
     else:
         n_rows, r_heights = 1, [1.0]
 
-    fig_tv = make_subplots(rows=n_rows, cols=1, shared_xaxes=True, vertical_spacing=0.03, row_heights=r_heights)
+    fig_tv = make_subplots(rows=n_rows, cols=1, shared_xaxes=True, vertical_spacing=0.01, row_heights=r_heights)
 
     fig_tv.add_trace(grp.Candlestick(
         x=df_tv.index, open=open_s, high=high_s, low=low_s, close=close_s,
@@ -3333,7 +3333,7 @@ if scelta_modulo == "🧪 TradingView Pro":
         pa = st.session_state["tv_pt_a"]
         fig_tv.add_trace(grp.Scatter(x=[pa["x"]], y=[pa["y"]], mode="markers", marker=dict(color="#facc15", size=14, symbol="cross"), showlegend=False), row=1, col=1)
     # ==========================================================================
-    # TAB 19: PARTE 4/5 - OSCILLATORI, RENDER & GESTIONE CLIC PREZZO/TEMPO
+    # TAB 19: PARTE 4/5 - OSCILLATORI, RENDER UNIFICATO & CROSSHAIR CONTINUO
     # ==========================================================================
     curr_row = 2
     if has_vol:
@@ -3367,28 +3367,60 @@ if scelta_modulo == "🧪 TradingView Pro":
             fig_tv.add_trace(grp.Scatter(x=df_tv.index, y=df_tv["RS_EMA20"], mode="lines", line=dict(color="#f59e0b", width=1.3, dash="dash"), name="EMA 20 RS"), row=curr_row, col=1)
             fig_tv.add_hline(y=100.0, line_dash="dot", line_color="rgba(255,255,255,0.25)", row=curr_row, col=1)
             fig_tv.update_yaxes(title_text=f"RS ({tv_bench_rs})", row=curr_row, col=1)
-            
+
+    # Ancora invisibile per tenere attivo il mirino su tutta la larghezza anche nei pannelli inferiori
     for r_sub in range(2, n_rows + 1):
         fig_tv.add_trace(
-            grp.Scatter(x=df_tv.index, y=np.zeros(len(df_tv)), mode="lines", line=dict(width=0), opacity=0, showlegend=False, hoverinfo="x"),
+            grp.Scatter(
+                x=list(df_tv.index) + [d_future],
+                y=[0.0] * (len(df_tv) + 1),
+                mode="lines",
+                line=dict(width=0),
+                opacity=0,
+                showlegend=False,
+                hoverinfo="skip"
+            ),
             row=r_sub, col=1
         )
 
     fig_tv.update_layout(
         template="plotly_dark",
-        height=720,
+        height=760,
         margin=dict(l=20, r=20, t=15, b=15),
         xaxis_rangeslider_visible=False,
         clickmode="event+select",
         dragmode="pan",
+        hovermode="x unified",
+        spikedistance=-1,
+        hoverdistance=-1,
         legend=dict(orientation="h", yanchor="bottom", y=1.01, xanchor="right", x=1)
     )
-    fig_tv.update_xaxes(range=(d_start, d_future), fixedrange=False)
-    fig_tv.update_yaxes(fixedrange=False)
-    fig_tv.update_yaxes(type="log" if tv_log_scale else "linear", row=1, col=1)
-    applica_crosshair_tv(fig_tv, hovermode="x")
 
-    
+    # Sincronizza tutti gli assi X in una linea verticale unica continua su tutti i pannelli
+    fig_tv.update_xaxes(
+        range=(d_start, d_future),
+        fixedrange=False,
+        matches="x",
+        showspikes=True,
+        spikemode="across+toaxis",
+        spikesnap="cursor",
+        spikedash="dash",
+        spikecolor="rgba(148, 163, 184, 0.85)",
+        spikethickness=1
+    )
+
+    # Linea tratteggiata orizzontale su tutti i pannelli (Prezzo, Volumi, Oscillatore)
+    fig_tv.update_yaxes(
+        fixedrange=False,
+        showspikes=True,
+        spikemode="across+toaxis",
+        spikesnap="cursor",
+        spikedash="dash",
+        spikecolor="rgba(148, 163, 184, 0.85)",
+        spikethickness=1
+    )
+    fig_tv.update_yaxes(type="log" if tv_log_scale else "linear", row=1, col=1)
+
     ev_tv = st.plotly_chart(
         fig_tv, use_container_width=True, config={"scrollZoom": True},
         key=f"tv_lab_chart_{tv_ticker}_{tv_tf}_{len(st.session_state['tv_shapes_list'])}_{st.session_state['tv_pt_a'] is not None}",
