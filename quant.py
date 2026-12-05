@@ -1492,6 +1492,10 @@ opzioni_menu = [
     "⚖️ Pairs Trading & Cointegrazione",
     "📊 Event Study Trimestrali (PEAD)",
     "💎 Edge Statistico Buyback",
+    "🧪 Area Stress Test, Simulazioni & AI",
+    "🎲 Monte Carlo & Value at Risk",
+    "🤖 Meta-Labeling AI (Random Forest)",
+    "🔬 Walk-Forward & Deflated Sharpe",
 ]
 
 if "modulo_attivo" not in st.session_state:
@@ -2056,6 +2060,28 @@ if scelta_modulo == "🏠 Home Page":
                 },
             ]
         },
+        "🧪 Area Stress Test, Simulazioni & AI": {
+            "sottotitolo": "Simulazioni stocastiche Monte Carlo/VaR, validazione anti-overfitting Walk-Forward e filtri Random Forest.",
+            "badge": "3 Studi Attivi",
+            "key_cat": "cat_stress_ai",
+            "moduli": [
+                {
+                    "titolo": "🎲 Monte Carlo & Value at Risk",
+                    "desc": "Proietta migliaia di scenari futuri (GBM & Bootstrap) con Fan Chart e calcolo VaR/CVaR 95%.",
+                    "key_btn": "go_mc_cat"
+                },
+                {
+                    "titolo": "🤖 Meta-Labeling AI (Random Forest)",
+                    "desc": "Addestra un modello Random Forest sui fattori quantitativi per stimare la probabilità di successo del trade.",
+                    "key_btn": "go_rf_cat"
+                },
+                {
+                    "titolo": "🔬 Walk-Forward & Deflated Sharpe",
+                    "desc": "Valida le strategie su finestre al buio Out-of-Sample e calcola il Deflated Sharpe Ratio anti-overfitting.",
+                    "key_btn": "go_wf_cat"
+                },
+            ]
+        },
 
 
     }
@@ -2215,6 +2241,26 @@ CATEGORIE_PAGINE = {
                 "titolo": "💎 Edge Statistico Buyback",
                 "desc": "Analizza i riacquisti azioni proprie dai bilanci ufficiali e calcola l'extra-rendimento a +20/+60 giorni.",
                 "key_btn": "go_bb_sub"
+            },
+        ]
+    },
+    "🧪 Area Stress Test, Simulazioni & AI": {
+        "descrizione": "Strumenti istituzionali di stress-test previsionale, validazione fuori campione e Machine Learning applicato.",
+        "moduli": [
+            {
+                "titolo": "🎲 Monte Carlo & Value at Risk",
+                "desc": "Proietta migliaia di scenari futuri (GBM & Bootstrap) con Fan Chart e calcolo VaR/CVaR 95%.",
+                "key_btn": "go_mc_sub"
+            },
+            {
+                "titolo": "🤖 Meta-Labeling AI (Random Forest)",
+                "desc": "Addestra un modello Random Forest sui fattori quantitativi per stimare la probabilità di successo del trade.",
+                "key_btn": "go_rf_sub"
+            },
+            {
+                "titolo": "🔬 Walk-Forward & Deflated Sharpe",
+                "desc": "Valida le strategie su finestre al buio Out-of-Sample e calcola il Deflated Sharpe Ratio anti-overfitting.",
+                "key_btn": "go_wf_sub"
             },
         ]
     },
@@ -8265,3 +8311,421 @@ if scelta_modulo == "💎 Edge Statistico Buyback":
             Rend_Medio_20g=("ret_20d", lambda x: round(x.mean() * 100, 2))
         ).reset_index().sort_values(by="Alpha_Medio_20g", ascending=False).reset_index(drop=True)
         st.dataframe(tk_rank, use_container_width=True, hide_index=True)
+# ==============================================================================
+# MODULO: MONTE CARLO & VALUE AT RISK (VAR)
+# ==============================================================================
+if scelta_modulo == "🎲 Monte Carlo & Value at Risk":
+
+    st.subheader("🎲 Stress Test Previsionale: Simulazione Monte Carlo & Value at Risk (VaR)")
+
+    with st.expander("📖 Guida Dettagliata all'Utilizzo: Cosa fa, Modelli e Lettura VaR / CVaR", expanded=False):
+        st.markdown("""
+        ### 🎯 Cosa fa questo modulo e a cosa serve?
+        Invece di guardare solo al passato, proietta nel futuro **migliaia di possibili scenari di prezzo** partendo dal rendimento medio e dalla volatilità storica dell'asset, permettendoti di misurare il rischio massimo prima di aprire una posizione.
+
+        ### ⚙️ Modelli di Simulazione disponibili
+        * **Bootstrap Storico (Consigliato per Cigni Neri):** Estrae casualmente i veri rendimenti giornalieri del passato (incluse giornate di panico estremo o rally improvvisi), catturando le **code grasse (*Fat Tails*)** dei mercati reali.
+        * **Moto Browniano Geometrico (GBM):** Modello quantitativo standard (lo stesso usato nella formula di Black-Scholes) che assume rendimenti logaritmici normalmente distribuiti.
+
+        ### 📊 Come leggere gli indicatori di rischio
+        * **VaR 95% (Value at Risk):** La perdita massima attesa nell'orizzonte scelto con il 95% di probabilità (nel restante 5% degli scenari peggiori la perdita può superare questa soglia).
+        * **CVaR / Expected Shortfall (95%):** La perdita media calcolata esclusivamente dentro quel 5% di scenari catastrofici (misura l'impatto medio di un crollo severo).
+        """)
+
+    mc_col1, mc_col2, mc_col3 = st.columns(3)
+    with mc_col1:
+        if "mc_jump_tk" in st.session_state and st.session_state["mc_jump_tk"]:
+            st.session_state["mc_tk_in"] = st.session_state.pop("mc_jump_tk")
+        mc_ticker = st.text_input("Inserisci Ticker:", value="NVDA", key="mc_tk_in").strip().upper()
+        mc_capitale = st.number_input("Capitale Allocato ($/€):", min_value=100, value=10000, step=500, key="mc_cap_in")
+    with mc_col2:
+        mc_giorni_futuri = st.slider("Giorni di Borsa Futuri:", min_value=10, max_value=252, value=63, step=5, key="mc_days_sl")
+        mc_num_paths = st.slider("Numero Traiettorie:", min_value=500, max_value=10000, value=2500, step=500, key="mc_paths_sl")
+    with mc_col3:
+        mc_metodo = st.selectbox("Metodo Simulazione:", ["Bootstrap Storico (Fat Tails)", "Moto Browniano Geometrico (GBM)"], index=0, key="mc_method_sel")
+        mc_storico = st.selectbox("Storico Calibrazione:", ["1 Anno", "3 Anni", "5 Anni", "10 Anni"], index=1, key="mc_hist_sel")
+        mappa_per_mc = {"1 Anno": "1y", "3 Anni": "3y", "5 Anni": "5y", "10 Anni": "10y"}
+
+    if st.button("🎲 Avvia Simulazione Monte Carlo & Calcola VaR", type="primary", use_container_width=True, key="btn_run_mc"):
+        with st.spinner(f"Generazione di {mc_num_paths} scenari futuri a {mc_giorni_futuri} giorni per {mc_ticker}..."):
+            df_mc = yf.download(tickers=mc_ticker, period=mappa_per_mc[mc_storico], interval="1d", auto_adjust=False, multi_level_index=False, progress=False)
+            if df_mc is None or df_mc.empty or len(df_mc) < 60:
+                st.error("❌ Dati storici insufficienti per calibrare il simulatore.")
+                st.stop()
+
+            df_mc.columns = [str(c).strip() for c in df_mc.columns]
+            close_mc = df_mc["Close"].astype(float).dropna()
+            prezzo_start = float(close_mc.iloc[-1])
+
+            log_rets = np.log(close_mc / close_mc.shift(1)).dropna().values
+            mu, sigma = float(np.mean(log_rets)), float(np.std(log_rets))
+
+            rng_mc = np.random.default_rng(seed=42)
+            if "GBM" in mc_metodo:
+                drift = mu - 0.5 * (sigma ** 2)
+                daily_log_sim = drift + sigma * rng_mc.normal(0.0, 1.0, size=(mc_giorni_futuri, mc_num_paths))
+            else:
+                daily_log_sim = rng_mc.choice(log_rets, size=(mc_giorni_futuri, mc_num_paths), replace=True)
+
+            cum_log_returns = np.vstack([np.zeros((1, mc_num_paths)), np.cumsum(daily_log_sim, axis=0)])
+            price_paths = prezzo_start * np.exp(cum_log_returns)
+
+            prezzi_finali = price_paths[-1, :]
+            rendimenti_finali_pct = ((prezzi_finali - prezzo_start) / prezzo_start) * 100.0
+            pnl_finali_usd = mc_capitale * (rendimenti_finali_pct / 100.0)
+
+            p05, p25, p50, p75, p95 = [np.percentile(price_paths, q, axis=1) for q in (5, 25, 50, 75, 95)]
+            var_95_pct = float(np.percentile(rendimenti_finali_pct, 5))
+            cvar_95_pct = float(np.mean(rendimenti_finali_pct[rendimenti_finali_pct <= var_95_pct]))
+
+            k1, k2, k3, k4 = st.columns(4)
+            with k1:
+                st.metric(f"🎯 Target Mediano ({mc_giorni_futuri}g)", f"{round(float(np.median(prezzi_finali)), 2)}", f"Da {round(prezzo_start, 2)} ({round(float(np.median(rendimenti_finali_pct)), 1)}%)")
+            with k2:
+                st.metric("🟢 Probabilità Profitto", f"{round(float(np.mean(prezzi_finali > prezzo_start) * 100.0), 1)} %", f"Su {mc_num_paths} scenari")
+            with k3:
+                st.metric("⚠️ VaR 95% (Rischio Limite)", f"{round(var_95_pct, 2)} %", f"Perdita Max: {round(mc_capitale * (var_95_pct / 100.0), 2)}")
+            with k4:
+                st.metric("🚨 CVaR 95% (Cigno Nero)", f"{round(cvar_95_pct, 2)} %", f"Perdita Media Coda: {round(mc_capitale * (cvar_95_pct / 100.0), 2)}")
+
+            asse_giorni = list(range(0, mc_giorni_futuri + 1))
+            fig_mc = grp.Figure()
+            for s_idx in range(min(60, mc_num_paths)):
+                fig_mc.add_trace(grp.Scatter(x=asse_giorni, y=price_paths[:, s_idx], mode="lines", line=dict(color="rgba(148, 163, 184, 0.12)", width=1), showlegend=False, hoverinfo="skip"))
+            fig_mc.add_trace(grp.Scatter(x=asse_giorni, y=p95, mode="lines", line=dict(color="#22c55e", width=1.5, dash="dot"), name="95° Percentile"))
+            fig_mc.add_trace(grp.Scatter(x=asse_giorni, y=p05, mode="lines", line=dict(color="#ef4444", width=1.5, dash="dot"), fill="tonexty", fillcolor="rgba(56, 189, 248, 0.08)", name="5° Percentile (VaR 95%)"))
+            fig_mc.add_trace(grp.Scatter(x=asse_giorni, y=p75, mode="lines", line=dict(width=0), showlegend=False, hoverinfo="skip"))
+            fig_mc.add_trace(grp.Scatter(x=asse_giorni, y=p25, mode="lines", line=dict(width=0), fill="tonexty", fillcolor="rgba(56, 189, 248, 0.22)", name="Fascia 25°–75° Pct"))
+            fig_mc.add_trace(grp.Scatter(x=asse_giorni, y=p50, mode="lines", line=dict(color="#f59e0b", width=3), name="Mediana (50° Pct)"))
+            fig_mc.add_hline(y=prezzo_start, line_dash="dash", line_color="rgba(255,255,255,0.4)")
+            fig_mc.update_layout(template="plotly_dark", xaxis_title="Giorni di Borsa Futuri", yaxis_title=f"Prezzo {mc_ticker}", height=480, margin=dict(l=20, r=20, t=20, b=20), dragmode="pan", legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1))
+            applica_crosshair_tv(fig_mc, hovermode="x", sync_all_x=False)
+            st.plotly_chart(fig_mc, use_container_width=True, key="chart_mc_fanchart", config={"scrollZoom": True})
+
+            righe_mc_tab = []
+            for pct_v, label_s in [(1, "🚨 Cigno Nero (1° Pct)"), (5, "⚠️ VaR 95% (5° Pct)"), (25, "🟡 Sotto Media (25° Pct)"), (50, "🎯 Mediano (50° Pct)"), (75, "🟢 Sopra Media (75° Pct)"), (95, "🌟 Euforia (95° Pct)")]:
+                pnl_s = float(np.percentile(pnl_finali_usd, pct_v))
+                righe_mc_tab.append({
+                    "Scenario Statistico": label_s,
+                    "Prezzo Stimato": round(float(np.percentile(prezzi_finali, pct_v)), 2),
+                    "Variazione (%)": f"{round(float(np.percentile(rendimenti_finali_pct, pct_v)), 2)} %",
+                    "Profitto / Perdita": f"{round(pnl_s, 2)}",
+                    "Capitale Finale": f"{round(mc_capitale + pnl_s, 2)}"
+                })
+            st.dataframe(pd.DataFrame(righe_mc_tab), use_container_width=True, hide_index=True)
+# ==============================================================================
+#  MODULO: META-LABELING AI (RANDOM FOREST CLASSIFIER)
+# ==============================================================================
+if scelta_modulo == "🤖 Meta-Labeling AI (Random Forest)":
+    from sklearn.ensemble import RandomForestClassifier
+    from sklearn.metrics import roc_auc_score
+
+    st.subheader("🤖 Meta-Labeling AI — Filtro Probabilistico sui Setup (Random Forest)")
+
+    with st.expander("📖 Guida Quantitativa Completa: Cosa fa l'AI e Come Filtra i Falsi Segnali", expanded=False):
+        st.markdown("""
+        ### 🎯 Cosa fa questo modulo e a cosa serve?
+        Applica il **Meta-Labeling** (Marcos López de Prado) per separare la generazione del segnale tecnico dalla decisione di entrare a mercato:
+        1. **Modello Primario:** Genera i segnali grezzi (Breakout Massimi 20g oppure Mean-Reversion Z-Score ≤ -1.5).
+        2. **Triple-Barrier Labeling:** Verifica storicamente se ogni segnale ha toccato prima il **Take Profit (`+K * ATR`)** o lo **Stop Loss (`-1.5 * ATR`)** entro 20 sedute.
+        3. **Random Forest Classifier:** Addestra una foresta di alberi decisionali su **8 feature quantitative** (**Hurst, Z-Score, Distanza SMA 200, RSI, Volatilità 30g, ATR%, RVOL, Macro S&P 500**) sul primo 70% dello storico e testa al buio sull'ultimo 30% **Out-of-Sample**, scartando i setup con probabilità inferiore alla soglia scelta.
+        """)
+
+    ai_c1, ai_c2, ai_c3, ai_c4 = st.columns(4)
+    with ai_c1:
+        ai_ticker = st.text_input("Ticker da Analizzare:", value="NVDA", key="t36_ai_tk").strip().upper()
+    with ai_c2:
+        ai_strat_primaria = st.selectbox("Strategia Primaria:", ["Breakout Massimi 20g (Trend-Following)", "Ritorno alla Media Z-Score ≤ -1.5 (Mean-Reversion)"], index=0, key="t36_ai_strat")
+    with ai_c3:
+        ai_per_lbl = st.selectbox("Storico Training + Test:", ["5 Anni", "10 Anni", "15 Anni", "Storico Massimo (Max)"], index=2, key="t36_ai_per")
+        mappa_per_36 = {"5 Anni": "5y", "10 Anni": "10y", "15 Anni": "15y", "Storico Massimo (Max)": "max"}
+    with ai_c4:
+        ai_prob_thresh = st.slider("Soglia Minima Probabilità AI (%):", min_value=50, max_value=80, value=60, step=2, key="t36_ai_prob") / 100.0
+
+    ai_r1, ai_r2, ai_r3 = st.columns(3)
+    with ai_r1:
+        ai_tp_mult = st.selectbox("Take Profit (Multiplo ATR):", [2.0, 2.5, 3.0, 4.0], index=1, key="t36_ai_tp")
+    with ai_r2:
+        ai_sl_mult = st.selectbox("Stop Loss (Multiplo ATR):", [1.0, 1.5, 2.0], index=1, key="t36_ai_sl")
+    with ai_r3:
+        ai_capitale = st.number_input("Capitale Operativo ($/€):", min_value=1000, value=10000, step=500, key="t36_ai_cap")
+
+    def _hurst_fast_36(arr_log):
+        if len(arr_log) < 40:
+            return 0.5
+        lags = range(10, min(35, len(arr_log) // 2))
+        tau = [max(1e-8, float(np.std(arr_log[lg:] - arr_log[:-lg]))) for lg in lags]
+        if len(tau) < 5:
+            return 0.5
+        poly = np.polyfit(np.log(list(lags)), np.log(tau), 1)
+        return float(np.clip(poly[0] * 2.0, 0.05, 0.95))
+
+    if st.button("🤖 Addestra Meta-Labeling AI & Valuta Setup Live", type="primary", use_container_width=True, key="t36_btn_run"):
+        with st.spinner(f"Training Random Forest e validazione Out-of-Sample su {ai_ticker}..."):
+            raw_36 = yf.download(tickers=[ai_ticker, "^GSPC"], period=mappa_per_36[ai_per_lbl], interval="1d", auto_adjust=True, progress=False)
+            if raw_36 is None or raw_36.empty:
+                st.error("❌ Errore durante il download dei dati storici.")
+                st.stop()
+
+            if isinstance(raw_36.columns, pd.MultiIndex):
+                c_tk = raw_36["Close"][ai_ticker].astype(float).dropna()
+                h_tk = raw_36["High"][ai_ticker].astype(float).reindex(c_tk.index).ffill()
+                l_tk = raw_36["Low"][ai_ticker].astype(float).reindex(c_tk.index).ffill()
+                v_tk = raw_36["Volume"][ai_ticker].astype(float).reindex(c_tk.index).fillna(0)
+                c_spx = raw_36["Close"]["^GSPC"].astype(float).reindex(c_tk.index).ffill() if "^GSPC" in raw_36["Close"].columns else c_tk
+            else:
+                c_tk, h_tk, l_tk, v_tk = raw_36["Close"].astype(float).dropna(), raw_36["High"].astype(float), raw_36["Low"].astype(float), raw_36["Volume"].astype(float).fillna(0)
+                c_spx = c_tk
+
+            if len(c_tk) < 400:
+                st.error("❌ Storico insufficiente (servono almeno 400 sedute).")
+                st.stop()
+
+            df_f = pd.DataFrame(index=c_tk.index)
+            tr = pd.concat([h_tk - l_tk, (h_tk - c_tk.shift(1)).abs(), (l_tk - c_tk.shift(1)).abs()], axis=1).max(axis=1)
+            df_f["ATR"] = tr.rolling(14).mean()
+            df_f["ATR_Pct"] = (df_f["ATR"] / c_tk) * 100.0
+            sma200 = c_tk.rolling(200).mean()
+            df_f["Dist_SMA200"] = ((c_tk - sma200) / sma200) * 100.0
+            ma50, sd50 = c_tk.rolling(50).mean(), c_tk.rolling(50).std().replace(0, 1e-6)
+            df_f["Z_Score"] = (c_tk - ma50) / sd50
+            delta_c = c_tk.diff()
+            df_f["RSI"] = 100.0 - (100.0 / (1.0 + delta_c.where(delta_c > 0, 0).rolling(14).mean() / (-delta_c.where(delta_c < 0, 0)).rolling(14).mean().replace(0, 1e-5)))
+            df_f["Vol_30d"] = np.log(c_tk / c_tk.shift(1)).rolling(30).std() * np.sqrt(252) * 100.0
+            df_f["RVOL"] = np.where(v_tk > 0, v_tk / v_tk.rolling(20).mean().replace(0, 1.0), 1.0)
+            spx_sma200 = c_spx.rolling(200).mean()
+            df_f["Macro_Trend"] = ((c_spx - spx_sma200) / spx_sma200) * 100.0
+
+            if "Breakout" in ai_strat_primaria:
+                df_f["Primary_Signal"] = (c_tk > h_tk.rolling(20).max().shift(1)).astype(int)
+            else:
+                df_f["Primary_Signal"] = ((df_f["Z_Score"] <= -1.5) & (df_f["Z_Score"].shift(1) > -1.5)).astype(int)
+
+            feature_cols = ["Dist_SMA200", "Z_Score", "RSI", "Vol_30d", "ATR_Pct", "RVOL", "Macro_Trend", "Hurst"]
+            c_arr, h_arr, l_arr, atr_arr, sig_arr = c_tk.to_numpy(), h_tk.to_numpy(), l_tk.to_numpy(), df_f["ATR"].to_numpy(), df_f["Primary_Signal"].to_numpy()
+            log_c_arr = np.log(c_arr)
+
+            eventi_ml = []
+            for i in range(210, len(df_f) - 20):
+                if sig_arr[i] == 1:
+                    entry_p, atr_i = float(c_arr[i]), float(atr_arr[i])
+                    if np.isnan(atr_i) or atr_i <= 0:
+                        continue
+                    tp_lvl, sl_lvl = entry_p + float(ai_tp_mult) * atr_i, entry_p - float(ai_sl_mult) * atr_i
+                    label_bin, ret_realizzato = 0, (float(c_arr[i + 20]) - entry_p) / entry_p
+                    for f_step in range(1, 21):
+                        if float(l_arr[i + f_step]) <= sl_lvl:
+                            label_bin, ret_realizzato = 0, (sl_lvl - entry_p) / entry_p
+                            break
+                        if float(h_arr[i + f_step]) >= tp_lvl:
+                            label_bin, ret_realizzato = 1, (tp_lvl - entry_p) / entry_p
+                            break
+                    row_feat = df_f.iloc[i]
+                    eventi_ml.append({
+                        "Data": df_f.index[i], "Dist_SMA200": float(row_feat["Dist_SMA200"]), "Z_Score": float(row_feat["Z_Score"]),
+                        "RSI": float(row_feat["RSI"]), "Vol_30d": float(row_feat["Vol_30d"]), "ATR_Pct": float(row_feat["ATR_Pct"]),
+                        "RVOL": float(row_feat["RVOL"]), "Macro_Trend": float(row_feat["Macro_Trend"]),
+                        "Hurst": _hurst_fast_36(log_c_arr[i - 120 : i + 1]), "Label": label_bin, "Ret_Trade": ret_realizzato
+                    })
+            if len(eventi_ml) < 40:
+                st.warning(f"⚠️ Trovati solo {len(eventi_ml)} segnali storici (servono almeno 40 eventi).")
+                st.stop()
+
+            df_ml = pd.DataFrame(eventi_ml).dropna()
+            split_idx = int(len(df_ml) * 0.70)
+            df_train, df_test = df_ml.iloc[:split_idx], df_ml.iloc[split_idx:].copy()
+
+            rf_model = RandomForestClassifier(n_estimators=250, max_depth=4, min_samples_leaf=5, random_state=42, class_weight="balanced")
+            rf_model.fit(df_train[feature_cols], df_train["Label"])
+
+            probs_oos = rf_model.predict_proba(df_test[feature_cols])[:, 1]
+            df_test["Prob_AI"] = probs_oos
+            df_test["Accettato_AI"] = (probs_oos >= ai_prob_thresh).astype(int)
+
+            df_acc = df_test[df_test["Accettato_AI"] == 1]
+            wr_base_oos = float(df_test["Label"].mean() * 100.0)
+            wr_ai_oos = float(df_acc["Label"].mean() * 100.0) if len(df_acc) > 0 else 0.0
+            auc_score = float(roc_auc_score(df_test["Label"], probs_oos)) if len(set(df_test["Label"])) > 1 else 0.50
+
+            last_r = df_f.iloc[-1]
+            X_oggi = pd.DataFrame([{col: float(last_r[col]) for col in feature_cols if col != "Hurst"} | {"Hurst": _hurst_fast_36(log_c_arr[-121:])}])
+            prob_oggi = float(rf_model.predict_proba(X_oggi[feature_cols])[0, 1])
+
+            if int(last_r["Primary_Signal"]) == 1 and prob_oggi >= ai_prob_thresh:
+                st.success(f"🟢 **SEGNALE PRIMARIO ATTIVO + APPROVATO DALL'AI ({ai_ticker}):** Probabilità TP stimata al **{prob_oggi*100:.1f}%**.")
+            elif int(last_r["Primary_Signal"]) == 1:
+                st.error(f"🔴 **SEGNALE BLOCCATO DALL'AI ({ai_ticker}):** Probabilità stimata solo al **{prob_oggi*100:.1f}%** (Sotto soglia {ai_prob_thresh*100:.0f}%).")
+            else:
+                st.info(f"⚪ **NESSUN TRIGGER OGGI ({ai_ticker}):** Probabilità AI alle condizioni attuali: **{prob_oggi*100:.1f}%**.")
+
+            k1, k2, k3, k4 = st.columns(4)
+            with k1:
+                st.metric("Win Rate Base (Senza AI)", f"{wr_base_oos:.1f} %", f"Su {len(df_test)} trade OOS")
+            with k2:
+                st.metric("Win Rate Filtrato (Con AI)", f"{wr_ai_oos:.1f} %", f"Su {len(df_acc)} approvati ({wr_ai_oos - wr_base_oos:+.1f}%)")
+            with k3:
+                st.metric("Rend. Medio Trade AI", f"{(df_acc['Ret_Trade'].mean()*100 if len(df_acc)>0 else 0.0):+.2f} %", f"Vs {df_test['Ret_Trade'].mean()*100:+.2f}% base")
+            with k4:
+                st.metric("Qualità Modello (ROC-AUC)", f"{auc_score:.2f}", "0.50 = Caso | > 0.60 = Predittivo")
+
+            g36_c1, g36_c2 = st.columns(2)
+            with g36_c1:
+                df_imp = pd.DataFrame({"Fattore": feature_cols, "Importanza (%)": rf_model.feature_importances_ * 100.0}).sort_values(by="Importanza (%)", ascending=True)
+                fig_imp = grp.Figure(data=[grp.Bar(y=df_imp["Fattore"], x=df_imp["Importanza (%)"], orientation="h", marker_color="#38bdf8", text=[f"{v:.1f}%" for v in df_imp["Importanza (%)"]], textposition="outside")])
+                fig_imp.update_layout(template="plotly_dark", height=360, title="Feature Importance (%)", margin=dict(l=20, r=40, t=35, b=20))
+                st.plotly_chart(fig_imp, use_container_width=True, key="t36_chart_feat_imp")
+            with g36_c2:
+                eq_base = np.cumprod(1.0 + df_test["Ret_Trade"].to_numpy()) * ai_capitale
+                eq_ai = np.cumprod(1.0 + np.where(df_test["Accettato_AI"] == 1, df_test["Ret_Trade"].to_numpy(), 0.0)) * ai_capitale
+                fig_eq_ai = grp.Figure()
+                fig_eq_ai.add_trace(grp.Scatter(x=df_test["Data"], y=eq_ai, mode="lines+markers", name="Con Filtro AI", line=dict(color="#22c55e", width=2.5)))
+                fig_eq_ai.add_trace(grp.Scatter(x=df_test["Data"], y=eq_base, mode="lines", name="Senza Filtro AI", line=dict(color="#64748b", width=1.8, dash="dash")))
+                fig_eq_ai.update_layout(template="plotly_dark", height=360, title="Equity Out-of-Sample", margin=dict(l=20, r=20, t=35, b=20), legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1))
+                st.plotly_chart(fig_eq_ai, use_container_width=True, key="t36_chart_ai_eq")
+
+# ==============================================================================
+# MODULO: WALK-FORWARD & DEFLATED SHARPE RATIO
+# ==============================================================================
+if scelta_modulo == "🔬 Walk-Forward & Deflated Sharpe":
+
+    st.subheader("🔬 Laboratorio Anti-Overfitting: Walk-Forward Matrix & Deflated Sharpe Ratio")
+
+    with st.expander("📖 Guida Quantitativa Completa: Cosa fa e Come Validare una Strategia", expanded=False):
+        st.markdown("""
+        ### 🎯 Cosa fa questo modulo e a cosa serve?
+        È il filtro anti-overfitting istituzionale per evitare di operare su parametri "perfetti sul passato" ma perdenti sul futuro:
+        1. **Walk-Forward Optimization:** Allena la strategia su un blocco **In-Sample (IS)** e la testa **al buio** sul blocco successivo **Out-of-Sample (OOS)** facendo scorrere la finestra nel tempo. Una **Walk-Forward Efficiency (WFE) ≥ 50%** indica robustezza.
+        2. **Deflated Sharpe Ratio (DSR — Bailey & López de Prado):** Corregge lo Sharpe Ratio penalizzandolo in base al numero di combinazioni testate e all'asimmetria/curtosi dei rendimenti. Un **DSR ≥ 85–95%** certifica che il vantaggio statistico non è frutto del caso.
+        """)
+
+    wf_c1, wf_c2, wf_c3, wf_c4 = st.columns(4)
+    with wf_c1:
+        wf_ticker = st.text_input("Ticker da Validare:", value="QQQ", key="t34_wf_tk").strip().upper()
+    with wf_c2:
+        wf_strategia = st.selectbox("Strategia da Testare:", ["Trend-Following (Breakout Canale)", "Mean-Reversion (Z-Score Bande)"], index=0, key="t34_wf_strat")
+    with wf_c3:
+        wf_per_lbl = st.selectbox("Profondità Storica:", ["5 Anni", "10 Anni", "15 Anni", "Storico Massimo (Max)"], index=1, key="t34_wf_per")
+        mappa_per_34 = {"5 Anni": "5y", "10 Anni": "10y", "15 Anni": "15y", "Storico Massimo (Max)": "max"}
+    with wf_c4:
+        wf_n_folds = st.slider("Finestre Walk-Forward (Fold OOS):", min_value=4, max_value=10, value=6, step=1, key="t34_wf_folds")
+
+    wf_r1, wf_r2 = st.columns(2)
+    with wf_r1:
+        wf_train_ratio = st.slider("Proporzione In-Sample (Addestramento %):", min_value=60, max_value=80, value=70, step=5, key="t34_wf_ratio") / 100.0
+    with wf_r2:
+        wf_fee_bps = st.number_input("Commissioni + Slippage per Trade (%):", min_value=0.0, max_value=1.0, value=0.10, step=0.05, key="t34_wf_fee") / 100.0
+
+    def _simula_strategia_34(close_arr, strat_tipo, p1, p2, fee_pct):
+        n = len(close_arr)
+        rets_strat = np.zeros(n)
+        pos = 0
+        s_series = pd.Series(close_arr)
+        if "Trend-Following" in strat_tipo:
+            upper = s_series.rolling(int(p1)).max().shift(1).to_numpy()
+            lower = s_series.rolling(int(p2)).min().shift(1).to_numpy()
+            for i in range(max(int(p1), int(p2)) + 1, n):
+                rets_strat[i] = pos * ((close_arr[i] / close_arr[i - 1]) - 1.0)
+                if pos == 0 and close_arr[i] > upper[i]:
+                    pos, rets_strat[i] = 1, rets_strat[i] - fee_pct
+                elif pos == 1 and close_arr[i] < lower[i]:
+                    pos, rets_strat[i] = 0, rets_strat[i] - fee_pct
+        else:
+            ma = s_series.rolling(int(p1)).mean().shift(1).to_numpy()
+            sd = s_series.rolling(int(p1)).std().shift(1).replace(0, 1e-6).to_numpy()
+            z_arr = (close_arr - ma) / sd
+            for i in range(int(p1) + 1, n):
+                rets_strat[i] = pos * ((close_arr[i] / close_arr[i - 1]) - 1.0)
+                if pos == 0 and z_arr[i] <= -float(p2):
+                    pos, rets_strat[i] = 1, rets_strat[i] - fee_pct
+                elif pos == 1 and z_arr[i] >= 0.0:
+                    pos, rets_strat[i] = 0, rets_strat[i] - fee_pct
+        std_s = float(np.std(rets_strat))
+        sharpe = float((np.mean(rets_strat) / std_s) * np.sqrt(252.0)) if std_s > 1e-8 else 0.0
+        cagr = float((np.prod(1.0 + rets_strat) ** (252.0 / max(1, n)) - 1.0) * 100.0)
+        return rets_strat, sharpe, cagr
+
+    def _calcola_deflated_sharpe(rets_oos, sr_osservato, n_trials):
+        t_len = len(rets_oos)
+        if t_len < 30 or n_trials < 2:
+            return 0.0, 0.0
+        skew = float(stats.skew(rets_oos))
+        kurt = float(stats.kurtosis(rets_oos, fisher=False))
+        sr_d = sr_osservato / np.sqrt(252.0)
+        euler_gamma = 0.5772156649
+        z1, z2 = stats.norm.ppf(1.0 - 1.0 / n_trials), stats.norm.ppf(1.0 - 1.0 / (n_trials * np.e))
+        sr_star_d = np.sqrt(1.0 / max(1, t_len)) * ((1.0 - euler_gamma) * z1 + euler_gamma * z2)
+        denom = np.sqrt(max(1e-6, (1.0 - skew * sr_d + ((kurt - 1.0) / 4.0) * (sr_d ** 2)) / max(1, t_len - 1)))
+        return float(sr_star_d * np.sqrt(252.0)), float(stats.norm.cdf((sr_d - sr_star_d) / denom) * 100.0)
+
+    if st.button("🔬 Avvia Walk-Forward Validation & Calcola DSR", type="primary", use_container_width=True, key="t34_btn_run"):
+        with st.spinner(f"Validazione Out-of-Sample su {wf_ticker}..."):
+            df_34 = yf.download(tickers=wf_ticker, period=mappa_per_34[wf_per_lbl], interval="1d", auto_adjust=True, multi_level_index=False, progress=False)
+            if df_34 is None or df_34.empty or len(df_34) < 500:
+                st.error("❌ Dati storici insufficienti (servono almeno 500 sedute).")
+                st.stop()
+
+            df_34.columns = [str(c).strip() for c in df_34.columns]
+            close_34 = df_34["Close"].astype(float).dropna()
+            prices_arr, dates_arr, tot_len = close_34.to_numpy(), close_34.index, len(close_34)
+
+            griglia_parametri = [(p1, p2) for p1 in (20, 40, 60, 90) for p2 in (10, 20, 30, 45) if p2 < p1] if "Trend-Following" in wf_strategia else [(p1, p2) for p1 in (20, 30, 50, 80) for p2 in (1.5, 2.0, 2.5)]
+            step_size = tot_len // (wf_n_folds + 1)
+            train_len = max(180, min(int(step_size * (wf_train_ratio / (1.0 - wf_train_ratio))), tot_len // 2))
+
+            oos_returns_all, oos_dates_all, bh_returns_all, righe_folds = [], [], [], []
+            idx_cursor, fold_num = train_len, 1
+
+            while idx_cursor + 40 < tot_len:
+                end_oos = min(tot_len, idx_cursor + step_size)
+                slice_is, slice_oos = prices_arr[idx_cursor - train_len : idx_cursor], prices_arr[idx_cursor - 95 : end_oos]
+                best_sr_is, best_cagr_is, best_pair = -999.0, 0.0, griglia_parametri[0]
+                for p1, p2 in griglia_parametri:
+                    _, sr_i, cagr_i = _simula_strategia_34(slice_is, wf_strategia, p1, p2, wf_fee_bps)
+                    if sr_i > best_sr_is:
+                        best_sr_is, best_cagr_is, best_pair = sr_i, cagr_i, (p1, p2)
+
+                rets_oos_full, _, _ = _simula_strategia_34(slice_oos, wf_strategia, best_pair[0], best_pair[1], wf_fee_bps)
+                rets_oos_clean = rets_oos_full[95:]
+                dates_oos_clean = dates_arr[idx_cursor : end_oos]
+                bh_oos_clean = (prices_arr[idx_cursor : end_oos] / prices_arr[idx_cursor - 1 : end_oos - 1]) - 1.0
+
+                sr_oos_fold = float((np.mean(rets_oos_clean) / max(1e-8, np.std(rets_oos_clean))) * np.sqrt(252.0))
+                cagr_oos_fold = float((np.prod(1.0 + rets_oos_clean) ** (252.0 / max(1, len(rets_oos_clean))) - 1.0) * 100.0)
+                wfe_fold = (cagr_oos_fold / best_cagr_is * 100.0) if best_cagr_is > 1.0 else 0.0
+
+                righe_folds.append({
+                    "Fold #": f"Fold {fold_num}",
+                    "Periodo OOS": f"{dates_oos_clean[0].strftime('%Y-%m-%d')} → {dates_oos_clean[-1].strftime('%Y-%m-%d')}",
+                    "Parametri IS": f"({best_pair[0]}, {best_pair[1]})",
+                    "Sharpe IS": round(best_sr_is, 2), "Sharpe OOS": round(sr_oos_fold, 2),
+                    "CAGR IS (%)": round(best_cagr_is, 1), "CAGR OOS (%)": round(cagr_oos_fold, 1), "WFE (%)": round(wfe_fold, 1)
+                })
+                oos_returns_all.extend(rets_oos_clean.tolist())
+                oos_dates_all.extend(dates_oos_clean.tolist())
+                bh_returns_all.extend(bh_oos_clean.tolist())
+                idx_cursor = end_oos
+                fold_num += 1
+            arr_oos, arr_bh = np.array(oos_returns_all), np.array(bh_returns_all)
+            sr_oos_glob = float((np.mean(arr_oos) / max(1e-8, np.std(arr_oos))) * np.sqrt(252.0))
+            cagr_oos_glob = float((np.prod(1.0 + arr_oos) ** (252.0 / max(1, len(arr_oos))) - 1.0) * 100.0)
+            df_folds = pd.DataFrame(righe_folds)
+            wfe_media = float(df_folds["WFE (%)"].median()) if not df_folds.empty else 0.0
+            sr_soglia_caso, dsr_prob = _calcola_deflated_sharpe(arr_oos, sr_oos_glob, len(griglia_parametri))
+
+            k1, k2, k3, k4 = st.columns(4)
+            with k1:
+                st.metric("Sharpe Out-of-Sample", f"{sr_oos_glob:.2f}", f"Soglia anti-caso: {sr_soglia_caso:.2f}")
+            with k2:
+                st.metric("Deflated Sharpe (DSR)", f"{dsr_prob:.1f} %", "Probabilità edge reale")
+            with k3:
+                st.metric("Walk-Forward Efficiency", f"{wfe_media:.1f} %", "Target: ≥ 50%")
+            with k4:
+                st.metric("CAGR Out-of-Sample", f"{cagr_oos_glob:+.2f} %", f"Su {len(df_folds)} fold al buio")
+
+            fig_34 = grp.Figure()
+            fig_34.add_trace(grp.Scatter(x=oos_dates_all, y=np.cumprod(1.0 + arr_oos) * 100.0, mode="lines", name="Walk-Forward OOS", line=dict(color="#22c55e", width=2.5)))
+            fig_34.add_trace(grp.Scatter(x=oos_dates_all, y=np.cumprod(1.0 + arr_bh) * 100.0, mode="lines", name=f"Buy & Hold ({wf_ticker})", line=dict(color="#64748b", width=1.8, dash="dash")))
+            fig_34.update_layout(template="plotly_dark", height=440, yaxis_title="Base 100", margin=dict(l=20, r=20, t=30, b=20), dragmode="pan", legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1))
+            applica_crosshair_tv(fig_34, hovermode="x", sync_all_x=False)
+            st.plotly_chart(fig_34, use_container_width=True, key="t34_chart_wf_equity", config={"scrollZoom": True})
+            st.dataframe(df_folds, use_container_width=True, hide_index=True)
