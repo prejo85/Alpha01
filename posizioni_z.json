@@ -48,5 +48,15 @@
         "Take_Profit": 0.0,
         "Strategia": "FinecoX Manuale",
         "Data_Apertura": "2026-12-07 21:30"
+    },
+    "NEXI.MI_LONG_20261207_213031": {
+        "Ticker_Puro": "NEXI.MI",
+        "Direzione": "LONG",
+        "Taglia_Pz": 100.0,
+        "Prezzo_Ingresso": 4.01,
+        "Stop_Loss": 0.0,
+        "Take_Profit": 0.0,
+        "Strategia": "FinecoX Manuale",
+        "Data_Apertura": "2026-12-07 21:30"
     }
 }
