@@ -28,5 +28,15 @@
         "Take_Profit": 0.0,
         "Strategia": "FinecoX Manuale",
         "Data_Apertura": "2026-12-07 21:29"
+    },
+    "G.MI_LONG_20261207_212937": {
+        "Ticker_Puro": "G.MI",
+        "Direzione": "LONG",
+        "Taglia_Pz": 10.0,
+        "Prezzo_Ingresso": 36.76,
+        "Stop_Loss": 0.0,
+        "Take_Profit": 0.0,
+        "Strategia": "FinecoX Manuale",
+        "Data_Apertura": "2026-12-07 21:29"
     }
 }
