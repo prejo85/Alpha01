@@ -1,0 +1,38 @@
+name: Vigilante Alert TradingView Pro
+
+on:
+  schedule:
+    - cron: "*/30 7-21 * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  controlla-alert:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Scarica repository
+        uses: actions/checkout@v4
+
+      - name: Configura Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Installa dipendenze
+        run: pip install pandas numpy yfinance requests python-dotenv
+
+      - name: Esegui Vigilante Alert
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          STREAMLIT_APP_URL: ${{ secrets.STREAMLIT_APP_URL }}
+        run: python vigilante_alert_tv.py
+
+      - name: Aggiorna alerts_geometrici_v2.json su GitHub
+        run: |
+          git config --local user.email "action@github.com"
+          git config --local user.name "GitHub Action Bot"
+          git add alerts_geometrici_v2.json
+          git diff --quiet && git diff --staged --quiet || (git commit -m "Bot: aggiornamento stato alert scattati" && git push)
