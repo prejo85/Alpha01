@@ -1,0 +1,30 @@
+name: Radar POC Storico & Audit AI (Tutti i Panieri)
+
+on:
+  schedule:
+    - cron: "45 16 * * 1-5"
+    - cron: "15 21 * * 1-5"
+  workflow_dispatch:
+
+jobs:
+  scansiona-tutti-panieri:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Scarica repository
+        uses: actions/checkout@v4
+
+      - name: Configura Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Installa dipendenze
+        run: pip install pandas numpy yfinance scipy scikit-learn requests python-dotenv
+
+      - name: Esegui Radar POC su Tutti i Panieri
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          STREAMLIT_APP_URL: ${{ secrets.STREAMLIT_APP_URL }}
+          MERCATO_TARGET: ${{ github.event.schedule == '45 16 * * 1-5' && 'EU' || 'ALL' }}
+        run: python radar_poc_serale.py
