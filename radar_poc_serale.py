@@ -21,7 +21,7 @@ def invia_telegram(testo):
     if not BOT_TOKEN or not CHAT_ID:
         print("⚠️ TELEGRAM_TOKEN o TELEGRAM_CHAT_ID mancanti.")
         return False
-    url = f"https://telegram.org{BOT_TOKEN}/sendMessage"
+    url = f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage"
     payload = {
         "chat_id": int(CHAT_ID),
         "text": testo,
