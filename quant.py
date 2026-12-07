@@ -1622,19 +1622,10 @@ def gestisci_alert_cloud(azione="leggi", nuovi_items=None, filtra_rimozione=None
 
     return db_alerts, False, "Azione non valida"
 
-
 def registra_posizione_in_portafoglio(ticker, direzione, pezzi, prezzo_ingresso, stop_loss=0.0, take_profit=0.0, strategia="FinecoX OMS"):
-    """Salva o aggiorna una posizione reale in posizioni_z.json e sincronizza su GitHub."""
+    """Salva una posizione reale in posizioni_z.json e sincronizza su GitHub."""
     file_pos = "posizioni_z.json"
-    db_pos = {}
-    if os.path.exists(file_pos):
-        try:
-            with open(file_pos, "r") as f_r:
-                db_pos = json.load(f_r)
-            if not isinstance(db_pos, dict):
-                db_pos = {}
-        except Exception:
-            db_pos = {}
+    db_pos = carica_json_cloud(file_pos)
 
     tk_clean = str(ticker).strip().upper()
     dir_clean = "LONG" if "BUY" in str(direzione).upper() or "LONG" in str(direzione).upper() else "SHORT"
@@ -1651,24 +1642,13 @@ def registra_posizione_in_portafoglio(ticker, direzione, pezzi, prezzo_ingresso,
         "Data_Apertura": pd.Timestamp.now().strftime("%Y-%m-%d %H:%M")
     }
 
-    with open(file_pos, "w") as f_w:
-        json.dump(db_pos, f_w, indent=4)
+    return salva_json_cloud(file_pos, db_pos, f"Aperta posizione {dir_clean} {tk_clean}")
 
-    ok_gh, msg_gh = _sync_file_github(file_pos, db_pos, f"Aperta posizione {dir_clean} {tk_clean}")
-    return ok_gh, msg_gh
 
 def registra_allocazione_batch_portafoglio(lista_ordini, sovrascrivi=False):
     """Salva un intero paniere di posizioni in posizioni_z.json con un unico sync su GitHub."""
     file_pos = "posizioni_z.json"
-    db_pos = {}
-    if not sovrascrivi and os.path.exists(file_pos):
-        try:
-            with open(file_pos, "r") as f_r:
-                db_pos = json.load(f_r)
-            if not isinstance(db_pos, dict):
-                db_pos = {}
-        except Exception:
-            db_pos = {}
+    db_pos = {} if sovrascrivi else carica_json_cloud(file_pos)
 
     ts_now = pd.Timestamp.now().strftime("%Y%m%d_%H%M%S")
     data_str = pd.Timestamp.now().strftime("%Y-%m-%d %H:%M")
@@ -1692,12 +1672,8 @@ def registra_allocazione_batch_portafoglio(lista_ordini, sovrascrivi=False):
         }
         aggiunti += 1
 
-    with open(file_pos, "w") as f_w:
-        json.dump(db_pos, f_w, indent=4)
-
-    ok_gh, msg_gh = _sync_file_github(file_pos, db_pos, f"Allocazione portafoglio ({aggiunti} asset)")
+    ok_gh, msg_gh = salva_json_cloud(file_pos, db_pos, f"Allocazione portafoglio ({aggiunti} asset)")
     return aggiunti, ok_gh, msg_gh
-
 
 # Intercetta jump_to_modulo (es. dai click sulle tabelle interattive)
 if st.session_state.get("jump_to_modulo"):
@@ -1880,41 +1856,25 @@ if scelta_modulo == "🏠 Home Page":
             carica_calendario_macro_3stelle.clear()
             st.rerun()
             
-    if not os.path.exists("alerts_geometrici_v2.json"):
-        gh_tk_h = os.getenv("GITHUB_TOKEN")
-        gh_rp_h = os.getenv("GITHUB_REPO")
-        if gh_tk_h and gh_rp_h:
-            try:
-                r_gh_h = requests.get(
-                    f"https://github.com{gh_rp_h.strip('/')}/contents/alerts_geometrici_v2.json",
-                    headers={"Authorization": f"token {gh_tk_h}", "Accept": "application/vnd.github.v3+json"},
-                    timeout=8
-                )
-                if r_gh_h.status_code == 200:
-                    raw_b64_h = r_gh_h.json().get("content", "")
-                    with open("alerts_geometrici_v2.json", "w") as f_init_h:
-                        f_init_h.write(base64.b64decode(raw_b64_h).decode("utf-8"))
-            except Exception:
-                pass
+    db_alert_home, _, _ = gestisci_alert_cloud(azione="leggi")
+    db_pf_home = carica_json_cloud("posizioni_z.json")
 
-    db_alert_home = {}
-    if os.path.exists("alerts_geometrici_v2.json"):
-        try:
-            with open("alerts_geometrici_v2.json", "r") as f_ah:
-                db_alert_home = json.load(f_ah)
-            if not isinstance(db_alert_home, dict):
-                db_alert_home = {}
-        except Exception:
-            db_alert_home = {}
-
-    tickers_con_alert = list(dict.fromkeys([
+    tickers_con_alert = [
         str(v.get("Ticker", "")).strip().upper()
         for v in db_alert_home.values()
         if isinstance(v, dict) and v.get("Stato") == "ATTIVO" and v.get("Ticker")
-    ]))
+    ]
 
-    with st.spinner("Sincronizzazione indici macro, cross valutari, alert attivi e flussi settoriali..."):
-        macro_dati, prezzi_al_map, df_settori_h = carica_dati_home_live(tuple(tickers_con_alert))
+    posizioni_reali_home = [
+        v for v in db_pf_home.values()
+        if isinstance(v, dict) and v.get("Direzione") in ["LONG", "SHORT"] and v.get("Ticker_Puro")
+    ]
+    tickers_pf_home = [str(p.get("Ticker_Puro", "")).strip().upper() for p in posizioni_reali_home]
+
+    tutti_tickers_home = tuple(dict.fromkeys(tickers_con_alert + tickers_pf_home))
+
+    with st.spinner("Sincronizzazione indici macro, cross valutari, portafoglio live e flussi settoriali..."):
+        macro_dati, prezzi_al_map, df_settori_h = carica_dati_home_live(tutti_tickers_home)
 
     # 1A. FASCIA MACRO: 4 INDICI CHIAVE
     st.markdown("##### 🌍 1. Termometro Macro & Volatilità Globale")
@@ -1981,6 +1941,45 @@ if scelta_modulo == "🏠 Home Page":
     col_left_home, col_right_home = st.columns([1.25, 1.0])
 
     with col_left_home:
+        # WIDGET RAPIDO: SINTESI PORTAFOGLIO LIVE
+        st.markdown("##### ⚖️ Sintesi Portafoglio Live (Posizioni Reali)")
+        if posizioni_reali_home:
+            long_h, short_h, pnl_tot_h = 0.0, 0.0, 0.0
+            for p_h in posizioni_reali_home:
+                tk_h = str(p_h.get("Ticker_Puro", "")).strip().upper()
+                qty_h = float(p_h.get("Taglia_Pz", 0.0))
+                p_carico = float(p_h.get("Prezzo_Ingresso", 0.0))
+                p_live_h = prezzi_al_map.get(tk_h, p_carico)
+                noz_h = qty_h * p_live_h
+
+                if p_h.get("Direzione") == "LONG":
+                    long_h += noz_h
+                    pnl_tot_h += (p_live_h - p_carico) * qty_h
+                else:
+                    short_h += noz_h
+                    pnl_tot_h += (p_carico - p_live_h) * qty_h
+
+            gross_h = long_h + short_h
+            net_h = long_h - short_h
+
+            pf_w1, pf_w2, pf_w3 = st.columns(3)
+            with pf_w1:
+                st.metric("Posizioni Reali", f"{len(posizioni_reali_home)} attive", f"L: {long_h:,.0f} | S: {short_h:,.0f}", delta_color="off")
+            with pf_w2:
+                st.metric("Gross / Net Exp.", f"{gross_h:,.0f}", f"Net: {net_h:+,.0f}", delta_color="off")
+            with pf_w3:
+                st.metric("PnL Aperto Live", f"{pnl_tot_h:+,.2f}", "Prezzi aggiornati", delta_color="normal")
+        else:
+            st.info("📭 Nessuna posizione reale aperta in `posizioni_z.json`.")
+
+        st.button(
+            "⚖️ Apri Gestione Portafoglio Live (Dettaglio & Correlazioni)",
+            use_container_width=True,
+            key="home_btn_open_pf",
+            on_click=lambda: naviga_a("⚖️ Gestione Portafoglio Live (Gross/Net & Corr)")
+        )
+        st.markdown("<div style='height: 10px;'></div>", unsafe_allow_html=True)
+        
         st.markdown("##### 🚨 2. Centro Allarmi & Scadenze Temporali (In Primo Piano)")
         righe_alert_home = []
         oggi_dt = pd.Timestamp.now().normalize()
@@ -7814,34 +7813,7 @@ if scelta_modulo == "⚖️ Gestione Portafoglio Live (Gross/Net & Corr)":
         """)
 
     FILE_POS_LIVE = "posizioni_z.json"
-
-    # Recupera posizioni_z.json da GitHub se non presente in locale
-    if not os.path.exists(FILE_POS_LIVE):
-        gh_tk_pf = os.getenv("GITHUB_TOKEN")
-        gh_rp_pf = os.getenv("GITHUB_REPO")
-        if gh_tk_pf and gh_rp_pf:
-            try:
-                r_gh_pf = requests.get(
-                    f"https://github.com{gh_rp_pf.strip('/')}/contents/{FILE_POS_LIVE}",
-                    headers={"Authorization": f"token {gh_tk_pf}", "Accept": "application/vnd.github.v3+json"},
-                    timeout=8
-                )
-                if r_gh_pf.status_code == 200:
-                    raw_pf = base64.b64decode(r_gh_pf.json().get("content", "")).decode("utf-8")
-                    with open(FILE_POS_LIVE, "w") as f_init_pf:
-                        f_init_pf.write(raw_pf)
-            except Exception:
-                pass
-
-    db_live_pf = {}
-    if os.path.exists(FILE_POS_LIVE):
-        try:
-            with open(FILE_POS_LIVE, "r") as f_pf:
-                db_live_pf = json.load(f_pf)
-            if not isinstance(db_live_pf, dict):
-                db_live_pf = {}
-        except Exception:
-            db_live_pf = {}
+    db_live_pf = carica_json_cloud(FILE_POS_LIVE)
 
     # PANNELLO GESTIONE POSIZIONI REALI (AGGIUNGI / CHIUDI + SYNC GITHUB)
     with st.expander("➕ Aggiungi / Chiudi Posizione Reale (Sync Cloud GitHub)", expanded=True):
@@ -7886,9 +7858,7 @@ if scelta_modulo == "⚖️ Gestione Portafoglio Live (Gross/Net & Corr)":
                         if id_pos_del in db_live_pf:
                             nome_chiusa = db_live_pf[id_pos_del].get("Ticker_Puro", id_pos_del)
                             del db_live_pf[id_pos_del]
-                            with open(FILE_POS_LIVE, "w") as f_w:
-                                json.dump(db_live_pf, f_w, indent=4)
-                            _sync_file_github(FILE_POS_LIVE, db_live_pf, f"Chiusa posizione {nome_chiusa}")
+                            salva_json_cloud(FILE_POS_LIVE, db_live_pf, f"Chiusa posizione {nome_chiusa}")
                             st.toast(f"Posizione {nome_chiusa} chiusa e rimossa dal portafoglio!", icon="✅")
                             st.rerun()
             else:
@@ -7922,7 +7892,7 @@ if scelta_modulo == "⚖️ Gestione Portafoglio Live (Gross/Net & Corr)":
             {"Ticker": "TSLA", "Direzione": "SHORT", "Pezzi": 35.0, "Prezzo_Ingresso": 250.0, "Strategia": "Simulazione"},
             {"Ticker": "GLD", "Direzione": "LONG", "Pezzi": 40.0, "Prezzo_Ingresso": 240.0, "Strategia": "Simulazione"}
         ]
-
+        
     # ==========================================================================
     # MODULO: GESTIONE PORTAFOGLIO LIVE (PARTE 2/2 - ESPOSIZIONI & HEATMAP)
     # ==========================================================================
