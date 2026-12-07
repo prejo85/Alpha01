@@ -38,5 +38,15 @@
         "Take_Profit": 0.0,
         "Strategia": "FinecoX Manuale",
         "Data_Apertura": "2026-12-07 21:29"
+    },
+    "IP.MI_LONG_20261207_213000": {
+        "Ticker_Puro": "IP.MI",
+        "Direzione": "LONG",
+        "Taglia_Pz": 75.0,
+        "Prezzo_Ingresso": 37.11,
+        "Stop_Loss": 0.0,
+        "Take_Profit": 0.0,
+        "Strategia": "FinecoX Manuale",
+        "Data_Apertura": "2026-12-07 21:30"
     }
 }
