@@ -58,5 +58,15 @@
         "Take_Profit": 0.0,
         "Strategia": "FinecoX Manuale",
         "Data_Apertura": "2026-12-07 21:30"
+    },
+    "IOT.MI_LONG_20261207_213055": {
+        "Ticker_Puro": "IOT.MI",
+        "Direzione": "LONG",
+        "Taglia_Pz": 150.0,
+        "Prezzo_Ingresso": 4.34,
+        "Stop_Loss": 0.0,
+        "Take_Profit": 0.0,
+        "Strategia": "FinecoX Manuale",
+        "Data_Apertura": "2026-12-07 21:30"
     }
 }
