@@ -334,3 +334,5 @@ if __name__ == "__main__":
     for nome_p, lista_tk in tutti_panieri.items():
         if lista_tk:
             scansiona_paniere_completo(nome_p, lista_tk)  
+if os.getenv("TEST_TELEGRAM", "").lower() == "true":
+    invia_telegram(f"🧪 <b>TEST COLLEGAMENTO OK!</b>\nModulo attivo: <code>{os.path.basename(__file__)}</code>\n⏰ Orario server: {pd.Timestamp.now(tz='Europe/Rome').strftime('%d/%m/%Y %H:%M:%S')}")
