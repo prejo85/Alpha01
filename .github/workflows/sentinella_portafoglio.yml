@@ -1,0 +1,28 @@
+name: Sentinella Portafoglio Live & VIX
+
+on:
+  schedule:
+    - cron: "15 8-21 * * 1-5"
+  workflow_dispatch:
+
+jobs:
+  controlla-portafoglio-vix:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Scarica repository
+        uses: actions/checkout@v4
+
+      - name: Configura Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Installa dipendenze
+        run: pip install pandas numpy yfinance scipy requests python-dotenv
+
+      - name: Esegui Sentinella Portafoglio & VIX
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          STREAMLIT_APP_URL: ${{ secrets.STREAMLIT_APP_URL }}
+        run: python sentinella_portafoglio_vix.py
