@@ -201,3 +201,5 @@ def esegui_vigilante():
 
 if __name__ == "__main__":
     esegui_vigilante()
+if os.getenv("TEST_TELEGRAM", "").lower() == "true":
+    invia_telegram(f"🧪 <b>TEST COLLEGAMENTO OK!</b>\nModulo attivo: <code>{os.path.basename(__file__)}</code>\n⏰ Orario server: {pd.Timestamp.now(tz='Europe/Rome').strftime('%d/%m/%Y %H:%M:%S')}")
