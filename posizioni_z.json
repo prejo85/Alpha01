@@ -98,15 +98,5 @@
         "Take_Profit": 0.0,
         "Strategia": "FinecoX Manuale",
         "Data_Apertura": "2026-12-07 21:33"
-    },
-    "CAP.MI_LONG_20261207_213425": {
-        "Ticker_Puro": "CAP.MI",
-        "Direzione": "LONG",
-        "Taglia_Pz": 10.0,
-        "Prezzo_Ingresso": 117.75,
-        "Stop_Loss": 0.0,
-        "Take_Profit": 0.0,
-        "Strategia": "FinecoX Manuale",
-        "Data_Apertura": "2026-12-07 21:34"
     }
 }
