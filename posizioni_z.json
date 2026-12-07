@@ -18,5 +18,15 @@
         "Take_Profit": 0.0,
         "Strategia": "FinecoX Manuale",
         "Data_Apertura": "2026-12-07 21:28"
+    },
+    "CE.MI_LONG_20261207_212915": {
+        "Ticker_Puro": "CE.MI",
+        "Direzione": "LONG",
+        "Taglia_Pz": 50.0,
+        "Prezzo_Ingresso": 15.0,
+        "Stop_Loss": 0.0,
+        "Take_Profit": 0.0,
+        "Strategia": "FinecoX Manuale",
+        "Data_Apertura": "2026-12-07 21:29"
     }
 }
