@@ -78,5 +78,15 @@
         "Take_Profit": 0.0,
         "Strategia": "FinecoX Manuale",
         "Data_Apertura": "2026-12-07 21:31"
+    },
+    "WIIT.MI_LONG_20261207_213151": {
+        "Ticker_Puro": "WIIT.MI",
+        "Direzione": "LONG",
+        "Taglia_Pz": 100.0,
+        "Prezzo_Ingresso": 28.47,
+        "Stop_Loss": 0.0,
+        "Take_Profit": 0.0,
+        "Strategia": "FinecoX Manuale",
+        "Data_Apertura": "2026-12-07 21:31"
     }
 }
