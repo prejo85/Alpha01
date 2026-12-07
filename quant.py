@@ -6231,6 +6231,10 @@ if scelta_modulo == "🚦 Verdetto Quantitativo (Compra/Scarta)":
                         continue
 
             barra_v.empty()
+    if risultati_v_sc:
+        st.session_state["v_scan_cache_df"] = pd.DataFrame(risultati_v_sc).sort_values(by="Score", ascending=False).reset_index(drop=True)
+        st.session_state["v_scan_cache_nome"] = f"{v_macro_sc} — {v_borsa_sc}"   
+        
     # ==========================================================================
     # TAB 07: VERDETTO QUANTITATIVO UNIFICATO - PARTE 4C (CLASSIFICA & TELEGRAM)
     # ==========================================================================
@@ -8223,7 +8227,7 @@ if scelta_modulo == "🔀 Test di Shuffle & Drift":
             applica_crosshair_tv(fig_sh, hovermode="x", sync_all_x=False)
             st.plotly_chart(fig_sh, use_container_width=True, key="t24_chart_shuffle_paths", config={"scrollZoom": True})
 # ==============================================================================
-# MODULO: PAIRS TRADING & COINTEGRAZIONE
+# MODULO: PAIRS TRADING & COINTEGRAZIONE (PARTE 1/3 - INPUT & HELPER)
 # ==============================================================================
 if scelta_modulo == "⚖️ Pairs Trading & Cointegrazione":
 
@@ -8233,7 +8237,7 @@ if scelta_modulo == "⚖️ Pairs Trading & Cointegrazione":
         ### 🎯 Cosa fa questo modulo e a cosa serve?
         A differenza del trading direzionale, il **Pairs Trading** è una strategia **Market Neutral**: guadagna dal **ritorno all'equilibrio** dello spread tra due titoli dello stesso settore, indipendentemente dal fatto che la borsa salga o crolli.
 
-        * **Correlazione vs Cointegrazione:** Due titoli possono essere correlati ma allontanarsi per sempre. La **Cointegrazione (Engle-Granger)** dimostra matematicamente che la loro combinazione lineare ($Y - \\beta X$) resta ancorata a una media stabile (**Test ADF p-value < 0.05**).
+        * **Correlazione vs Cointegrazione:** La **Cointegrazione (Engle-Granger)** dimostra matematicamente che la combinazione lineare ($Y - \\beta X$) resta ancorata a una media stabile (**Test ADF p-value < 0.05**).
         * **Half-Life (Tempo di Dimezzamento):** Misura quanti giorni di borsa impiega mediamente lo spread per riassorbire metà della sua deviazione (ideale tra **5 e 35 giorni**).
         * **Esecuzione Bilanciata:** Quando lo Z-Score dello spread tocca **+2.0**, vendi allo scoperto ($1$) il Titolo Y e compri ($\\beta$) il Titolo X. Quando tocca **-2.0**, compri il Titolo Y e vendi allo scoperto il Titolo X. Chiudi entrambi quando lo Z-Score torna a **0.0**.
         """)
@@ -8251,6 +8255,17 @@ if scelta_modulo == "⚖️ Pairs Trading & Cointegrazione":
 
     preset_33 = st.selectbox("⚡ Scegli una Coppia Istituzionale Preconfigurata:", options=list(COPPIE_PRESET_33.keys()), index=0, key="t33_preset_sel")
     def_y, def_x = COPPIE_PRESET_33[preset_33]
+
+    pt_c1, pt_c2, pt_c3, pt_c4 = st.columns(4)
+    with pt_c1:
+        pt_tk_y = st.text_input("Titolo Y (Dipendente):", value=def_y if def_y else "KO", key=f"t33_tky_{preset_33}").strip().upper()
+    with pt_c2:
+        pt_tk_x = st.text_input("Titolo X (Copertura / Hedge):", value=def_x if def_x else "PEP", key=f"t33_tkx_{preset_33}").strip().upper()
+    with pt_c3:
+        pt_per_lbl = st.selectbox("Orizzonte Storico:", ["1 Anno", "2 Anni", "3 Anni", "5 Anni"], index=2, key="t33_per_sel")
+        mappa_per_33 = {"1 Anno": "1y", "2 Anni": "2y", "3 Anni": "3y", "5 Anni": "5y"}
+    with pt_c4:
+        pt_win_z = st.slider("Finestra Rolling Z-Score (Giorni):", min_value=20, max_value=90, value=40, step=5, key="t33_win_sl")
 
     pt_r1, pt_r2, pt_r3, pt_r4, pt_r5 = st.columns(5)
     with pt_r1:
@@ -8292,18 +8307,16 @@ if scelta_modulo == "⚖️ Pairs Trading & Cointegrazione":
         else:
             half_life = 999.0
         return float(t_st), float(p_eg), float(np.clip(half_life, 0.5, 999.0))
-
+    # ==========================================================================
+    # MODULO: PAIRS TRADING & COINTEGRAZIONE (PARTE 2/3 - MOTORE BACKTEST)
+    # ==========================================================================
     if st.button("⚖️ Analizza Cointegrazione & Esegui Backtest Market Neutral", type="primary", use_container_width=True, key="t33_btn_run"):
         if not pt_tk_y or not pt_tk_x or pt_tk_y == pt_tk_x:
             st.error("❌ Inserisci due ticker diversi e validi.")
             st.stop()
 
         val_y, val_x = _rileva_valuta_ticker(pt_tk_y), _rileva_valuta_ticker(pt_tk_x)
-        fx_ticker = None
-        if val_y != val_x:
-            # Converte X nella stessa valuta di Y per evitare distorsioni di cambio nello spread e nel PnL
-            fx_ticker = f"{val_x}{val_y}=X"
-
+        fx_ticker = f"{val_x}{val_y}=X" if val_y != val_x else None
         tickers_dl_33 = [pt_tk_y, pt_tk_x] + ([fx_ticker] if fx_ticker else [])
 
         with st.spinner(f"Test di cointegrazione Engle-Granger su {pt_tk_y} ({val_y}) / {pt_tk_x} ({val_x})..."):
@@ -8393,10 +8406,63 @@ if scelta_modulo == "⚖️ Pairs Trading & Cointegrazione":
                         pnl_netto_aperto = 0.0
 
                 equity_curve_33.append(cap_bt + pnl_netto_aperto)
+            # ==================================================================
+            # MODULO: PAIRS TRADING & COINTEGRAZIONE (PARTE 3/3 - OUTPUT & GRAFICO)
+            # ==================================================================
+            if p_eg < 0.05 and half_life_days <= 45:
+                st.success(f"🟢 **COPPIA COINTEGRATA E OPERABILE (p = {p_eg:.2f} | Half-Life = {half_life_days:.1f} gg):** Spread statisticamente stazionario.")
+            elif p_eg < 0.10:
+                st.warning(f"🟡 **COINTEGRAZIONE DEBOLE (p = {p_eg:.2f} | Half-Life = {half_life_days:.1f} gg):** Usa size ridotte.")
+            else:
+                st.error(f"🔴 **NON COINTEGRATA (p = {p_eg:.2f}):** I titoli divergono senza garanzia di ritorno alla media.")
+
+            z_now = float(z_spread.iloc[-1])
+            py_now, px_now = float(sy.iloc[-1]), float(sx.iloc[-1])
+            alloc_y_now = pt_capitale / (1.0 + abs(hedge_beta))
+            alloc_x_now = pt_capitale - alloc_y_now
+
+            if z_now >= pt_z_entry:
+                st.error(f"⚡ **SEGNALE LIVE (Z = {z_now:+.2f}):** **SHORT {pt_tk_y}** ({alloc_y_now/py_now:.2f} pz) + **LONG {pt_tk_x}** ({alloc_x_now/px_now:.2f} pz) — Target Z = 0.0")
+            elif z_now <= -pt_z_entry:
+                st.success(f"⚡ **SEGNALE LIVE (Z = {z_now:+.2f}):** **LONG {pt_tk_y}** ({alloc_y_now/py_now:.2f} pz) + **SHORT {pt_tk_x}** ({alloc_x_now/px_now:.2f} pz) — Target Z = 0.0")
+            else:
+                st.info(f"⚪ **NESSUN INGRESSO LIVE (Z = {z_now:+.2f}):** Attendi ±{pt_z_entry:.1f}.")
+
+            wr_33 = (sum(1 for t in trades_33 if t["PnL Netto"] > 0) / len(trades_33) * 100.0) if trades_33 else 0.0
+            ret_tot_33 = ((cap_bt - pt_capitale) / pt_capitale) * 100.0
+
+            k1, k2, k3, k4 = st.columns(4)
+            with k1:
+                st.metric("Hedge Ratio (Beta)", f"{hedge_beta:.3f}", f"1 {pt_tk_y} vs {hedge_beta:.2f} {pt_tk_x}")
+            with k2:
+                st.metric("Half-Life Ritorno Media", f"{half_life_days:.1f} gg", f"ADF t-stat: {t_eg:.2f}")
+            with k3:
+                st.metric("Win Rate Storico", f"{wr_33:.1f} %", f"Su {len(trades_33)} arbitraggi")
+            with k4:
+                st.metric("Rendimento Netto Backtest", f"{ret_tot_33:+.2f} %", f"Finale: {cap_bt:,.2f} | Costi: -{tot_costi_33:.2f}")
+
+            fig_33 = make_subplots(
+                rows=3, cols=1, shared_xaxes=True, vertical_spacing=0.06, row_heights=[0.35, 0.35, 0.30],
+                subplot_titles=(f"Normalizzato Base 100: {pt_tk_y} vs {pt_tk_x} ({val_y})", f"Z-Score Spread (±{pt_z_entry})", "Equity Market Neutral (Netta)")
+            )
+            fig_33.add_trace(grp.Scatter(x=closes_33.index, y=(sy / float(sy.iloc[0])) * 100.0, mode="lines", name=pt_tk_y, line=dict(color="#38bdf8", width=1.8)), row=1, col=1)
+            fig_33.add_trace(grp.Scatter(x=closes_33.index, y=(sx / float(sx.iloc[0])) * 100.0, mode="lines", name=pt_tk_x, line=dict(color="#f59e0b", width=1.8)), row=1, col=1)
+            fig_33.add_trace(grp.Scatter(x=closes_33.index, y=z_spread, mode="lines", name="Z-Score", line=dict(color="#a855f7", width=1.6)), row=2, col=1)
+            fig_33.add_hline(y=pt_z_entry, line_dash="dash", line_color="#ef4444", row=2, col=1)
+            fig_33.add_hline(y=0.0, line_dash="solid", line_color="rgba(255,255,255,0.35)", row=2, col=1)
+            fig_33.add_hline(y=-pt_z_entry, line_dash="dash", line_color="#22c55e", row=2, col=1)
+            fig_33.add_trace(grp.Scatter(x=closes_33.index, y=equity_curve_33, mode="lines", name="Equity", line=dict(color="#22c55e", width=2.2), fill="tozeroy", fillcolor="rgba(34,197,94,0.12)"), row=3, col=1)
+
+            fig_33.update_layout(
+                template="plotly_dark", height=700, margin=dict(l=20, r=20, t=35, b=20), dragmode="pan",
+                legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1)
+            )
+            applica_crosshair_tv(fig_33, hovermode="x", sync_all_x=True)
+            st.plotly_chart(fig_33, use_container_width=True, key="t33_chart_pairs", config={"scrollZoom": True})
 
             if trades_33:
                 st.dataframe(pd.DataFrame(trades_33), use_container_width=True, hide_index=True)
-
+                
 # ==============================================================================
 # MODULO: EVENT STUDY TRIMESTRALI (PEAD)
 # ==============================================================================
@@ -9336,7 +9402,7 @@ if scelta_modulo == "📉 Drop Giornaliero Cumulato":
         if not titoli_crollati_oggi.empty:
             st.dataframe(pd.DataFrame({"Ticker": titoli_crollati_oggi.index, "Variazione (%)": np.round(titoli_crollati_oggi.values, 2)}), use_container_width=True, hide_index=True)
 # ==============================================================================
-# MODULO: ESECUZIONE OMS / EMS (TICKET FINECOX + BASKET CSV + BROKER API)
+# MODULO: ESECUZIONE OMS / EMS (PARTE 1/2 - CONTROLLI & COMMISSIONI FINECO)
 # ==============================================================================
 if scelta_modulo == "🤖 Esecuzione OMS / EMS (Bracket API)":
 
@@ -9348,7 +9414,7 @@ if scelta_modulo == "🤖 Esecuzione OMS / EMS (Bracket API)":
         Trasforma i livelli calcolati dalla dashboard in **ticket operativi completi (Entry + Stop Loss + Take Profit)** calibrati sulle commissioni reali di **Fineco**:
         1. **Calcolo Commissionale Fineco:** Calcola l'impatto esatto della tua tariffa (Standard `0,19%` min `2,95€` / max `19€`, USA/Under 30 `3,95 $/€`, Trading Attivo `6,95 €`, o ETF Zero Commissioni `0 €`) sul **Rapporto Rischio/Rendimento Netto**.
         2. **Ticket Guidato FinecoX:** Mostra i valori esatti da inserire nella maschera *"Ordine + Aggiungi Protezione"* di FinecoX.
-        3. **Coda Ordini & Export Basket CSV:** Accumula più ordini nella sessione e li esporta in CSV.
+        3. **Invio Diretto al Portafoglio Live:** Registra l'ordine eseguito in `posizioni_z.json` sincronizzandolo su GitHub.
         """)
 
     if "oms_order_log" not in st.session_state:
@@ -9404,7 +9470,9 @@ if scelta_modulo == "🤖 Esecuzione OMS / EMS (Bracket API)":
         profitto_netto_tot = max(0.0, (abs(float(oms_tp) - float(oms_entry)) * float(oms_qty)) - fee_ar)
         rr_oms = profitto_netto_tot / rischio_netto_tot if rischio_netto_tot > 0 else 0.0
         st.metric(f"Rischio Netto (incl. {fee_ar:.2f} comm.)", f"{rischio_netto_tot:,.2f}", f"R:R Netto = 1 : {rr_oms:.2f} | Noz: {controvalore_oms:,.0f}")
-
+    # ==========================================================================
+    # MODULO: ESECUZIONE OMS / EMS (PARTE 2/2 - TICKET, PORTAFOGLIO & CSV)
+    # ==========================================================================
     oms_btn1, oms_btn2 = st.columns(2)
     with oms_btn1:
         gen_ticket_clic = st.button(
@@ -9435,7 +9503,7 @@ if scelta_modulo == "🤖 Esecuzione OMS / EMS (Bracket API)":
                 st.success(f"✅ **{oms_tk}** aggiunto al **Portafoglio Live** e sincronizzato su GitHub!")
             else:
                 st.warning(f"⚠️ **{oms_tk}** aggiunto al Portafoglio Live locale (Sync GitHub: {msg_pf}).")
-                
+
     if gen_ticket_clic:
         tipo_clean = str(oms_order_type).split(" ")[0]
         sl_dist_pct = ((float(oms_sl) - float(oms_entry)) / float(oms_entry)) * 100.0
@@ -9469,4 +9537,4 @@ if scelta_modulo == "🤖 Esecuzione OMS / EMS (Bracket API)":
         with c_exp2:
             if st.button("🗑️ Svuota Coda Ordini", use_container_width=True, key="t40_btn_clear_log"):
                 st.session_state["oms_order_log"] = []
-                st.rerun()
+                st.rerun()        
