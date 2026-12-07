@@ -220,3 +220,5 @@ def controlla_macro_vix_e_etf():
 if __name__ == "__main__":
     controlla_portafoglio_live()
     controlla_macro_vix_e_etf()
+if os.getenv("TEST_TELEGRAM", "").lower() == "true":
+    invia_telegram(f"🧪 <b>TEST COLLEGAMENTO OK!</b>\nModulo attivo: <code>{os.path.basename(__file__)}</code>\n⏰ Orario server: {pd.Timestamp.now(tz='Europe/Rome').strftime('%d/%m/%Y %H:%M:%S')}")
