@@ -5776,14 +5776,7 @@ if scelta_modulo == "🎯 Radar POC & Audit AI":
                         if invia_messaggio_telegram_sbloccato(T_ID, msg_telegram_scheda):
                             st.session_state[chiave_tg_auto] = True
                             st.toast(f"🚨 Semaforo Verde su {tk_conf_sel}: scheda operativa inviata su Telegram!", icon="🟢")
-
-                st.markdown("<div style='height: 10px;'></div>", unsafe_allow_html=True)
-                if st.button(f"📲 Invia Scheda {tk_conf_sel} su Telegram", use_container_width=True, key=f"btn_send_rep_{tk_conf_sel}"):
-                    if invia_messaggio_telegram_sbloccato(T_ID, msg_telegram_scheda):
-                        st.toast(f"Scheda operativa di {tk_conf_sel} inviata su Telegram!", icon="✅")
-                    else:
-                        st.error("❌ Invio fallito: verifica che TELEGRAM_TOKEN sia configurato.")
-                        
+                      
                 st.markdown("<div style='height: 10px;'></div>", unsafe_allow_html=True)
                 col_act_r1, col_act_r2 = st.columns(2)
                 with col_act_r1:
@@ -7085,8 +7078,9 @@ if scelta_modulo == "🧭 Scanner Quantitativo 8-Pilastri":
                     fig_rs_s8.add_hline(y=100.0, line_dash="dot", line_color="rgba(255,255,255,0.35)")
                     fig_rs_s8.update_layout(template="plotly_dark", height=320, title=f"Forza Relativa (RS) vs {bench_det} (Base 100)", margin=dict(l=15, r=15, t=35, b=15), showlegend=False)
                     st.plotly_chart(fig_rs_s8, use_container_width=True, key=f"rs_s8_{tk_det}")
+
 # ==============================================================================
-# MODULO: FRONTIERA EFFICIENTE DI MARKOWITZ (PARTE 1/2 - GUIDA & INPUT)
+# MODULO: FRONTIERA EFFICIENTE DI MARKOWITZ (PARTE 1/3 - GUIDA, INPUT & CALCOLO)
 # ==============================================================================
 if scelta_modulo == "📈 Frontiera Efficiente Markowitz":
     from scipy.optimize import minimize
@@ -7098,16 +7092,11 @@ if scelta_modulo == "📈 Frontiera Efficiente Markowitz":
         ### 🎯 Cosa fa questo modulo?
         Applica la **Modern Portfolio Theory (MPT)** di Harry Markowitz per trovare la combinazione matematica ideale dei pesi tra più asset, massimizzando il rendimento atteso per ogni livello di rischio assunto.
 
-        ### ⚙️ Come si usa
-        1. **Inserisci i Tickers:** Scrivi da 3 a 15 simboli separati da virgola (es. `AAPL, MSFT, NVDA, GLD, TLT`). Inserire asset decorrelati (azioni, oro, obbligazioni) migliora drasticamente la forma della curva.
-        2. **Tasso Risk-Free (%):** Inserisci il rendimento annuo privo di rischio attuale (es. rendimento BTP/Treasury a breve termine, `3.5%`), usato per calcolare lo **Sharpe Ratio**.
-        3. **Simulazioni Monte Carlo:** Genera portafogli casuali per visualizzare la "nuvola" delle combinazioni possibili rispetto al bordo ottimo.
-
         ### 📊 Come leggere il grafico e i portafogli ottimi
         * **⭐ Stella Verde (Max Sharpe Ratio):** Il portafoglio matematicamente più efficiente in assoluto (miglior rapporto rendimento/rischio).
         * **🛡️ Rombo Azzurro (Minima Volatilità):** La combinazione più difensiva che riduce al minimo le oscillazioni del capitale.
-        * **⚪ Quadrato Bianco (Equal Weight):** Il portafoglio ingenuo in cui dividi i soldi in parti uguali, utile come benchmark per vedere quanto migliora l'ottimizzazione.
-        * **Linea Oro (Frontiera Efficiente):** Il confine superiore oltre il quale è matematicamente impossibile ottenere più rendimento senza aumentare il rischio.
+        * **⚖️ Triangolo Viola (Risk-Parity):** Pesa i titoli sull'inverso della loro volatilità (robusto contro gli outlier).
+        * **⚪ Quadrato Bianco (Equal Weight):** Il portafoglio ingenuo in cui dividi i soldi in parti uguali.
         """)
 
     mk_col1, mk_col2, mk_col3 = st.columns(3)
@@ -7150,19 +7139,8 @@ if scelta_modulo == "📈 Frontiera Efficiente Markowitz":
             key="mk_maxw_sl"
         ) / 100.0
 
-        # Salva l'allocazione in session_state per mantenere attivi i pulsanti di invio al Portafoglio Live
-        st.session_state["mk_last_alloc"] = {
-            "tickers": lista_mk_validi,
-            "prezzi": {tk: float(prezzi_attuali_mk[tk]) for tk in lista_mk_validi},
-            "w_sharpe": [float(w) for w in w_sharpe],
-            "w_rp": [float(w) for w in w_rp],
-            "capitale": float(mk_capitale)
-        }
-    
     st.markdown("---")
-    # ==========================================================================
-    # MODULO: FRONTIERA EFFICIENTE DI MARKOWITZ (PARTE 2/2 - CALCOLO & GRAFICO)
-    # ==========================================================================
+
     if st.button("🚀 Calcola Frontiera Efficiente & Ottimizza Pesi", type="primary", use_container_width=True, key="btn_run_markowitz"):
         lista_mk = [t.strip().upper() for t in mk_tickers_in.split(",") if t.strip()]
 
@@ -7217,17 +7195,11 @@ if scelta_modulo == "📈 Frontiera Efficiente Markowitz":
             constraints_sum = {"type": "eq", "fun": lambda x: np.sum(x) - 1.0}
             init_guess = np.array([1.0 / num_assets] * num_assets)
 
-            opt_sharpe = minimize(
-                lambda w: -portfolio_stats(w)[2],
-                init_guess, method="SLSQP", bounds=bounds, constraints=constraints_sum
-            )
+            opt_sharpe = minimize(lambda w: -portfolio_stats(w)[2], init_guess, method="SLSQP", bounds=bounds, constraints=constraints_sum)
             w_sharpe = opt_sharpe.x
             ret_sh, vol_sh, sh_sh = portfolio_stats(w_sharpe)
 
-            opt_minvol = minimize(
-                lambda w: portfolio_stats(w)[1],
-                init_guess, method="SLSQP", bounds=bounds, constraints=constraints_sum
-            )
+            opt_minvol = minimize(lambda w: portfolio_stats(w)[1], init_guess, method="SLSQP", bounds=bounds, constraints=constraints_sum)
             w_minvol = opt_minvol.x
             ret_mv, vol_mv, sh_mv = portfolio_stats(w_minvol)
 
@@ -7243,8 +7215,9 @@ if scelta_modulo == "📈 Frontiera Efficiente Markowitz":
                 w_rp = np.clip(w_rp, 0, mk_max_peso)
                 w_rp /= np.sum(w_rp)
             ret_rp, vol_rp, sh_rp = portfolio_stats(w_rp)
-
-            # Frontiera Efficiente
+            # ==================================================================
+            # MODULO: FRONTIERA EFFICIENTE DI MARKOWITZ (PARTE 2/3 - GRAFICI)
+            # ==================================================================
             max_ret_possible = float(np.max(mean_ret_ann)) * 0.98
             target_returns = np.linspace(ret_mv, max(ret_mv + 0.01, max_ret_possible), 45)
             frontier_vols, frontier_rets = [], []
@@ -7255,7 +7228,6 @@ if scelta_modulo == "📈 Frontiera Efficiente Markowitz":
                     frontier_vols.append(res_ef.fun * 100)
                     frontier_rets.append(targ_r * 100)
 
-            # Calcolo Curve Storiche & Drawdown Reali (Max Sharpe, Min Vol, Risk-Parity, Equal Weight)
             rets_semplici = dati_mk.pct_change().dropna()
             def _calc_dd_portafoglio(pesi):
                 r_p = rets_semplici.dot(pesi)
@@ -7279,7 +7251,12 @@ if scelta_modulo == "📈 Frontiera Efficiente Markowitz":
             st.metric("⚪ Equal-Weight (1/N)", f"Sharpe: {sh_eq:.2f} | MaxDD: {mdd_eq:.1f}%", f"Rend: {ret_eq*100:.1f}% | Vol: {vol_eq*100:.1f}%")
 
         fig_mk = grp.Figure()
-        fig_mk.add_trace(grp.Scatter(x=mc_vols, y=mc_rets, mode="markers", marker=dict(color=mc_sharpes, colorscale="Viridis", size=5, opacity=0.65, colorbar=dict(title="Sharpe")), name="Simulazioni Monte Carlo"))
+        fig_mk.add_trace(grp.Scatter(
+            x=mc_vols, y=mc_rets, mode="markers",
+            marker=dict(color=mc_sharpes, colorscale="Viridis", size=5, opacity=0.65, colorbar=dict(title="Sharpe")),
+            name="Simulazioni Monte Carlo",
+            hovertemplate="Volatilità: %{x:.2f}%<br>Rendimento: %{y:.2f}%<extra></extra>"
+        ))
         if frontier_vols:
             fig_mk.add_trace(grp.Scatter(x=frontier_vols, y=frontier_rets, mode="lines", line=dict(color="#f59e0b", width=3), name="Frontiera Efficiente"))
         fig_mk.add_trace(grp.Scatter(x=[vol_sh * 100], y=[ret_sh * 100], mode="markers", marker=dict(color="#22c55e", size=18, symbol="star", line=dict(color="white", width=1.5)), name=f"⭐ Max Sharpe ({sh_sh:.2f})"))
@@ -7287,10 +7264,21 @@ if scelta_modulo == "📈 Frontiera Efficiente Markowitz":
         fig_mk.add_trace(grp.Scatter(x=[vol_rp * 100], y=[ret_rp * 100], mode="markers", marker=dict(color="#a855f7", size=15, symbol="triangle-up", line=dict(color="white", width=1.5)), name=f"⚖️ Risk-Parity ({sh_rp:.2f})"))
         fig_mk.add_trace(grp.Scatter(x=[vol_eq * 100], y=[ret_eq * 100], mode="markers", marker=dict(color="#ffffff", size=13, symbol="square", line=dict(color="#0f172a", width=1.5)), name="⚪ Equal Weight"))
 
-        fig_mk.update_layout(template="plotly_dark", title="Frontiera Efficiente di Markowitz vs Risk-Parity", xaxis_title="Volatilità Annua (%)", yaxis_title="Rendimento Annuo (%)", height=520, margin=dict(l=20, r=20, t=50, b=20), dragmode="pan", legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1))
+        fig_mk.update_layout(
+            template="plotly_dark",
+            title="Frontiera Efficiente di Markowitz vs Risk-Parity",
+            xaxis_title="Volatilità Annua (%)",
+            yaxis_title="Rendimento Annuo (%)",
+            height=520,
+            margin=dict(l=20, r=20, t=50, b=20),
+            dragmode="pan",
+            legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1)
+        )
+        fig_mk.update_xaxes(fixedrange=False)
+        fig_mk.update_yaxes(fixedrange=False)
+        applica_crosshair_tv(fig_mk, hovermode="closest", sync_all_x=False)
         st.plotly_chart(fig_mk, use_container_width=True, key="chart_markowitz_ef", config={"scrollZoom": True})
 
-        # Grafico Comparativo Equity & Drawdown Storici Reali (es. crolli 2020 e 2022)
         st.markdown("### 📉 Stress Test Storico: Equity & Drawdown Reali (Max Sharpe vs Min Vol vs Risk-Parity)")
         fig_mk_dd = make_subplots(rows=2, cols=1, shared_xaxes=True, vertical_spacing=0.07, row_heights=[0.55, 0.45], subplot_titles=("Crescita Storica Base 100", "Curva Drawdown % nei Crolli Reali"))
         for nome_p, eq_s, dd_s, col_p in [
@@ -7326,81 +7314,16 @@ if scelta_modulo == "📈 Frontiera Efficiente Markowitz":
             })
         st.dataframe(pd.DataFrame(righe_alloc_mk), use_container_width=True, hide_index=True)
 
-        fig_mk = grp.Figure()
-
-        fig_mk.add_trace(grp.Scatter(
-            x=mc_vols, y=mc_rets, mode="markers",
-            marker=dict(
-                color=mc_sharpes, colorscale="Viridis", size=5, opacity=0.65,
-                colorbar=dict(title="Sharpe Ratio")
-            ),
-            name="Portafogli Simulati (Monte Carlo)",
-            hovertemplate="Volatilità: %{x:.2f}%<br>Rendimento: %{y:.2f}%<extra></extra>"
-        ))
-
-        if frontier_vols:
-            fig_mk.add_trace(grp.Scatter(
-                x=frontier_vols, y=frontier_rets, mode="lines",
-                line=dict(color="#f59e0b", width=3),
-                name="Frontiera Efficiente Ottima"
-            ))
-
-        fig_mk.add_trace(grp.Scatter(
-            x=[vol_sh * 100], y=[ret_sh * 100], mode="markers",
-            marker=dict(color="#22c55e", size=18, symbol="star", line=dict(color="white", width=1.5)),
-            name=f"⭐ Max Sharpe ({round(sh_sh, 2)})"
-        ))
-
-        fig_mk.add_trace(grp.Scatter(
-            x=[vol_mv * 100], y=[ret_mv * 100], mode="markers",
-            marker=dict(color="#38bdf8", size=15, symbol="diamond", line=dict(color="white", width=1.5)),
-            name=f"🛡️ Min Volatilità ({round(vol_mv * 100, 1)}%)"
-        ))
-
-        fig_mk.add_trace(grp.Scatter(
-            x=[vol_eq * 100], y=[ret_eq * 100], mode="markers",
-            marker=dict(color="#ffffff", size=13, symbol="square", line=dict(color="#0f172a", width=1.5)),
-            name="⚪ Equal Weight"
-        ))
-
-        fig_mk.update_layout(
-            template="plotly_dark",
-            title="Simulazione Monte Carlo & Frontiera Efficiente di Markowitz (Annualizzata)",
-            xaxis_title="Rischio / Volatilità Attesa Annua (%)",
-            yaxis_title="Rendimento Atteso Annuo (%)",
-            height=580,
-            margin=dict(l=20, r=20, t=50, b=20),
-            dragmode="pan",
-            legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1)
-        )
-        fig_mk.update_xaxes(fixedrange=False)
-        fig_mk.update_yaxes(fixedrange=False)
-        applica_crosshair_tv(fig_mk, hovermode="closest", sync_all_x=False)
-
-        st.plotly_chart(fig_mk, use_container_width=True, key="chart_markowitz_ef", config={"scrollZoom": True})
-
-        st.markdown("### 🎯 Allocazione Ottimale del Capitale")
-        prezzi_attuali_mk = dati_mk.iloc[-1]
-        righe_alloc_mk = []
-
-        for i, tk in enumerate(lista_mk_validi):
-            p_att = float(prezzi_attuali_mk[tk])
-            peso_sh_pct = w_sharpe[i] * 100
-            peso_mv_pct = w_minvol[i] * 100
-            cap_sh = w_sharpe[i] * mk_capitale
-            cap_mv = w_minvol[i] * mk_capitale
-
-            righe_alloc_mk.append({
-                "Ticker": tk,
-                "Prezzo Attuale": round(p_att, 2),
-                "Peso Max Sharpe (%)": f"{round(peso_sh_pct, 2)} %",
-                "Capitale Max Sharpe": f"{round(cap_sh, 2)}",
-                "Quote Max Sharpe (Pz)": round(cap_sh / p_att, 2),
-                "Peso Min Vol (%)": f"{round(peso_mv_pct, 2)} %",
-                "Capitale Min Vol": f"{round(cap_mv, 2)}"
-            })
-
-        st.dataframe(pd.DataFrame(righe_alloc_mk), use_container_width=True, hide_index=True)
+        st.session_state["mk_last_alloc"] = {
+            "tickers": lista_mk_validi,
+            "prezzi": {tk: float(prezzi_attuali_mk[tk]) for tk in lista_mk_validi},
+            "w_sharpe": [float(w) for w in w_sharpe],
+            "w_rp": [float(w) for w in w_rp],
+            "capitale": float(mk_capitale)
+        }
+    # ==========================================================================
+    # MODULO: FRONTIERA EFFICIENTE DI MARKOWITZ (PARTE 3/3 - INVIO A PORTAFOGLIO)
+    # ==========================================================================
     if "mk_last_alloc" in st.session_state and st.session_state["mk_last_alloc"]:
         alloc_s = st.session_state["mk_last_alloc"]
         st.markdown("##### ⚖️ Esporta Allocazione Ottimale nel Portafoglio Live")
@@ -9512,7 +9435,12 @@ if scelta_modulo == "🤖 Esecuzione OMS / EMS (Bracket API)":
                 st.success(f"✅ **{oms_tk}** aggiunto al **Portafoglio Live** e sincronizzato su GitHub!")
             else:
                 st.warning(f"⚠️ **{oms_tk}** aggiunto al Portafoglio Live locale (Sync GitHub: {msg_pf}).")
-
+                
+    if gen_ticket_clic:
+        tipo_clean = str(oms_order_type).split(" ")[0]
+        sl_dist_pct = ((float(oms_sl) - float(oms_entry)) / float(oms_entry)) * 100.0
+        tp_dist_pct = ((float(oms_tp) - float(oms_entry)) / float(oms_entry)) * 100.0
+        azione_fineco = "ACQUISTO (Buy)" if "BUY" in oms_side else "VENDITA SHORT (Marginazione)"
 
         st.markdown(f"""
         <div style='background: rgba(15, 23, 42, 0.90); padding: 18px; border-radius: 14px; border: 1px solid rgba(56, 189, 248, 0.50); margin: 12px 0;'>
