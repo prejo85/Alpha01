@@ -88,5 +88,15 @@
         "Take_Profit": 0.0,
         "Strategia": "FinecoX Manuale",
         "Data_Apertura": "2026-12-07 21:31"
+    },
+    "WKL_LONG_20261207_213210": {
+        "Ticker_Puro": "WKL",
+        "Direzione": "LONG",
+        "Taglia_Pz": 10.0,
+        "Prezzo_Ingresso": 76.55,
+        "Stop_Loss": 0.0,
+        "Take_Profit": 0.0,
+        "Strategia": "FinecoX Manuale",
+        "Data_Apertura": "2026-12-07 21:32"
     }
 }
