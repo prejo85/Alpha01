@@ -4166,22 +4166,17 @@ if scelta_modulo == "🧪 TradingView Pro":
     with gh_c3:
         st.markdown("<div style='padding-top:24px;'></div>", unsafe_allow_html=True)
         if st.button("💾 Arma Disegni & Salva su GitHub", type="primary", use_container_width=True, disabled=(len(forme_ticker_corrente) == 0), key="tv_lab_save_gh"):
-            FILE_GEO_TV = "alerts_geometrici_v2.json"
-            try:
-                with open(FILE_GEO_TV, "r") as f_r:
-                    db_alerts_tv = json.load(f_r)
-                if not isinstance(db_alerts_tv, dict):
-                    db_alerts_tv = {}
-            except Exception:
-                db_alerts_tv = {}
-
+            db_esistente, _, _ = gestisci_alert_cloud(azione="leggi")
+            base_idx = len(db_esistente)
+            nuovi_alert_dict = {}
             aggiunti_tv = 0
+
             for shp in forme_ticker_corrente:
                 st_t = shp["type"]
                 if st_t == "vertical":
                     data_target_str = str(shp["x0"])[:10]
-                    k_id = f"{tv_ticker}_{tv_tf}_vertical_{len(db_alerts_tv) + aggiunti_tv}"
-                    db_alerts_tv[k_id] = {
+                    k_id = f"{tv_ticker}_{tv_tf}_vertical_{base_idx + aggiunti_tv}"
+                    nuovi_alert_dict[k_id] = {
                         "Ticker": tv_ticker, "Timeframe_Label": tv_tf_label, "Timeframe": tv_tf,
                         "Tipo_Geometria": "vertical", "x0": data_target_str, "x1": data_target_str,
                         "y0": float(shp["y0"]), "y1": float(shp["y0"]),
@@ -4190,8 +4185,8 @@ if scelta_modulo == "🧪 TradingView Pro":
                     }
                     aggiunti_tv += 1
                 elif st_t == "horizontal":
-                    k_id = f"{tv_ticker}_{tv_tf}_horizontal_{len(db_alerts_tv) + aggiunti_tv}"
-                    db_alerts_tv[k_id] = {
+                    k_id = f"{tv_ticker}_{tv_tf}_horizontal_{base_idx + aggiunti_tv}"
+                    nuovi_alert_dict[k_id] = {
                         "Ticker": tv_ticker, "Timeframe_Label": tv_tf_label, "Timeframe": tv_tf,
                         "Tipo_Geometria": "horizontal", "x0": shp["x0"], "x1": str(d_end),
                         "y0": float(shp["y0"]), "y1": float(shp["y0"]),
@@ -4204,8 +4199,8 @@ if scelta_modulo == "🧪 TradingView Pro":
                     y_a, y_b = float(shp["y0"]), float(shp["y1"])
                     if pd.to_datetime(x_a) > pd.to_datetime(x_b):
                         x_a, x_b, y_a, y_b = x_b, x_a, y_b, y_a
-                    k_id = f"{tv_ticker}_{tv_tf}_line_{len(db_alerts_tv) + aggiunti_tv}"
-                    db_alerts_tv[k_id] = {
+                    k_id = f"{tv_ticker}_{tv_tf}_line_{base_idx + aggiunti_tv}"
+                    nuovi_alert_dict[k_id] = {
                         "Ticker": tv_ticker, "Timeframe_Label": tv_tf_label, "Timeframe": tv_tf,
                         "Tipo_Geometria": "line", "x0": x_a, "x1": x_b, "y0": y_a, "y1": y_b,
                         "Regola": "Breakout Trendline Diagonale (Pro Lab)",
@@ -4216,8 +4211,8 @@ if scelta_modulo == "🧪 TradingView Pro":
                     y_top = max(float(shp["y0"]), float(shp["y1"]))
                     y_bot = min(float(shp["y0"]), float(shp["y1"]))
                     x_s = shp["x0"] if pd.to_datetime(shp["x0"]) <= pd.to_datetime(shp["x1"]) else shp["x1"]
-                    k_id = f"{tv_ticker}_{tv_tf}_rectangle_{len(db_alerts_tv) + aggiunti_tv}"
-                    db_alerts_tv[k_id] = {
+                    k_id = f"{tv_ticker}_{tv_tf}_rectangle_{base_idx + aggiunti_tv}"
+                    nuovi_alert_dict[k_id] = {
                         "Ticker": tv_ticker, "Timeframe_Label": tv_tf_label, "Timeframe": tv_tf,
                         "Tipo_Geometria": "rectangle", "x0": x_s, "x1": str(d_end),
                         "y0": y_top, "y1": y_bot,
@@ -4227,8 +4222,8 @@ if scelta_modulo == "🧪 TradingView Pro":
                     aggiunti_tv += 1
                 elif st_t == "rr_tool":
                     for lbl_lvl, val_lvl in [("Entry R:R", float(shp["y0"])), ("Stop Loss R:R", float(shp["y1"]))]:
-                        k_id = f"{tv_ticker}_{tv_tf}_horizontal_{len(db_alerts_tv) + aggiunti_tv}"
-                        db_alerts_tv[k_id] = {
+                        k_id = f"{tv_ticker}_{tv_tf}_horizontal_{base_idx + aggiunti_tv}"
+                        nuovi_alert_dict[k_id] = {
                             "Ticker": tv_ticker, "Timeframe_Label": tv_tf_label, "Timeframe": tv_tf,
                             "Tipo_Geometria": "horizontal", "x0": str(d_end), "x1": str(d_end),
                             "y0": val_lvl, "y1": val_lvl,
@@ -4237,16 +4232,18 @@ if scelta_modulo == "🧪 TradingView Pro":
                         }
                         aggiunti_tv += 1
 
-            with open(FILE_GEO_TV, "w") as f_w:
-                json.dump(db_alerts_tv, f_w, indent=4)
-
             st.session_state["tv_shapes_list"] = [s for s in st.session_state["tv_shapes_list"] if s["ticker"] != tv_ticker]
-            ok_gh_tv, msg_gh_tv = _sync_github_prolab(FILE_GEO_TV, db_alerts_tv, f"Nuovi alert {tv_ticker} da Pro Lab")
+            _, ok_gh_tv, msg_gh_tv = gestisci_alert_cloud(
+                azione="aggiungi",
+                nuovi_items=nuovi_alert_dict,
+                msg_commit=f"Nuovi alert {tv_ticker} da Pro Lab"
+            )
             if ok_gh_tv:
                 st.success(f"✅ {aggiunti_tv} alert armati e sincronizzati su GitHub!")
             else:
                 st.warning(f"⚠️ Salvati in locale ({aggiunti_tv} alert), ma sync GitHub non riuscito: {msg_gh_tv}")
             st.rerun()
+
     # ==========================================================================
     # TAB 19: PARTE 5C - ALERT SU INDICATORI & REGISTRO GESTIONE CLOUD
     # ==========================================================================
@@ -4266,26 +4263,22 @@ if scelta_modulo == "🧪 TradingView Pro":
     with ind_a2:
         st.markdown("<div style='padding-top:28px;'></div>", unsafe_allow_html=True)
         if st.button("⚡ Arma Alert Indicatore su GitHub", use_container_width=True, key="tv_btn_ind_alert"):
-            FILE_GEO_TV = "alerts_geometrici_v2.json"
-            try:
-                with open(FILE_GEO_TV, "r") as f_r:
-                    db_alerts_tv = json.load(f_r)
-                if not isinstance(db_alerts_tv, dict):
-                    db_alerts_tv = {}
-            except Exception:
-                db_alerts_tv = {}
-
-            k_ind = f"{tv_ticker}_{tv_tf}_indicator_{len(db_alerts_tv)}"
-            db_alerts_tv[k_ind] = {
-                "Ticker": tv_ticker, "Timeframe_Label": tv_tf_label, "Timeframe": tv_tf,
-                "Tipo_Geometria": "indicator", "x0": str(d_end)[:10], "x1": str(d_end)[:10],
-                "y0": p_now_tv, "y1": p_now_tv,
-                "Regola": cond_ind_scelta,
-                "Soglia_Corpo_Pct": 0.0, "Stato": "ATTIVO"
+            db_esistente, _, _ = gestisci_alert_cloud(azione="leggi")
+            k_ind = f"{tv_ticker}_{tv_tf}_indicator_{len(db_esistente)}"
+            nuovo_ind = {
+                k_ind: {
+                    "Ticker": tv_ticker, "Timeframe_Label": tv_tf_label, "Timeframe": tv_tf,
+                    "Tipo_Geometria": "indicator", "x0": str(d_end)[:10], "x1": str(d_end)[:10],
+                    "y0": p_now_tv, "y1": p_now_tv,
+                    "Regola": cond_ind_scelta,
+                    "Soglia_Corpo_Pct": 0.0, "Stato": "ATTIVO"
+                }
             }
-            with open(FILE_GEO_TV, "w") as f_w:
-                json.dump(db_alerts_tv, f_w, indent=4)
-            ok_gh_i, msg_gh_i = _sync_github_prolab(FILE_GEO_TV, db_alerts_tv, f"Alert indicatore {tv_ticker}")
+            _, ok_gh_i, msg_gh_i = gestisci_alert_cloud(
+                azione="aggiungi",
+                nuovi_items=nuovo_ind,
+                msg_commit=f"Alert indicatore {tv_ticker}"
+            )
             if ok_gh_i:
                 st.success("✅ Alert indicatore armato e sincronizzato su GitHub!")
             else:
@@ -5277,17 +5270,9 @@ if scelta_modulo == "🎯 Radar POC & Audit AI":
                 # Arma alert automatici solo per i titoli effettivamente nella fascia +- tolleranza_poc
                 df_per_alert = df_in_area[df_in_area["Dist. Storico %"].abs() <= float(tolleranza_poc)]
                 if not df_per_alert.empty and auto_alert_telegram:
-                    FILE_GEO = "alerts_geometrici_v2.json"
-                    try:
-                        with open(FILE_GEO, "r") as f_r:
-                            db_alerts = json.load(f_r)
-                        if not isinstance(db_alerts, dict):
-                            db_alerts = {}
-                    except Exception:
-                        db_alerts = {}
-
+                    db_alerts, _, _ = gestisci_alert_cloud(azione="leggi")
                     oggi_str = pd.Timestamp.now().strftime("%Y-%m-%d")
-                    nuovi_alert = 0
+                    nuovi_items_radar = {}
                     righe_tg = []
 
                     for _, row_a in df_per_alert.iterrows():
@@ -5300,7 +5285,7 @@ if scelta_modulo == "🎯 Radar POC & Audit AI":
 
                         k_id = f"{tk_a}_1d_poc_storico_{oggi_str}"
                         if k_id not in db_alerts:
-                            db_alerts[k_id] = {
+                            nuovi_items_radar[k_id] = {
                                 "Ticker": tk_a,
                                 "Timeframe_Label": "Giornaliero (1D)",
                                 "Timeframe": "1d",
@@ -5313,40 +5298,24 @@ if scelta_modulo == "🎯 Radar POC & Audit AI":
                                 "Soglia_Corpo_Pct": 0.0,
                                 "Stato": "ATTIVO"
                             }
-                            nuovi_alert += 1
                             righe_tg.append(
                                 f"• <b>{tk_a}</b>: Prz <code>{prz_val}</code> | POC <code>{poc_val}</code> ({dist_val:+.2f}%) | "
                                 f"DD ATH: <code>{dd_az_val:.1f}%</code> (vs Indice: <code>{diff_idx_val:+.1f}%</code>)"
                             )
 
-                    if nuovi_alert > 0:
-                        with open(FILE_GEO, "w") as f_w:
-                            json.dump(db_alerts, f_w, indent=4)
-
-                        gh_token = os.getenv("GITHUB_TOKEN")
-                        gh_repo = os.getenv("GITHUB_REPO")
-                        if gh_token and gh_repo:
-                            try:
-                                url_api = f"https://api.github.com/repos/{gh_repo}/contents/{FILE_GEO}"
-                                hdr_gh = {"Authorization": f"token {gh_token}", "Accept": "application/vnd.github.v3+json"}
-                                r_get = requests.get(url_api, headers=hdr_gh, timeout=10)
-                                sha_gh = r_get.json().get("sha") if r_get.status_code == 200 else None
-                                b64_gh = base64.b64encode(json.dumps(db_alerts, indent=4).encode("utf-8")).decode("utf-8")
-                                pay_gh = {"message": f"Alert POC Storico {oggi_str}", "content": b64_gh}
-                                if sha_gh:
-                                    pay_gh["sha"] = sha_gh
-                                requests.put(url_api, headers=hdr_gh, json=pay_gh, timeout=10)
-                            except Exception:
-                                pass
-
-
+                    if nuovi_items_radar:
+                        gestisci_alert_cloud(
+                            azione="aggiungi",
+                            nuovi_items=nuovi_items_radar,
+                            msg_commit=f"Alert POC Storico {oggi_str}"
+                        )
                         msg_tg = (
                             f"🎯 <b>ALERT RADAR POC STORICO (±{tolleranza_poc}%)</b>\n"
                             f"Indice: {ticker_indice_rif} (DD Medio: {dd_medio_indice:.2f}% | Attuale: {dd_attuale_indice:.2f}%)\n\n"
                             + "\n".join(righe_tg)
                         )
                         invia_messaggio_telegram_sbloccato(T_ID, msg_tg)
-                        st.toast(f"🔔 {nuovi_alert} nuovi alert salvati e inviati su Telegram!", icon="✅")
+                        st.toast(f"🔔 {len(nuovi_items_radar)} nuovi alert salvati e inviati su Telegram!", icon="✅")
             else:
                 st.session_state["df_confluenza_cache"] = pd.DataFrame()
 
