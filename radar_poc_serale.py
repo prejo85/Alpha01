@@ -19,7 +19,7 @@ RISCHIO_PCT = float(os.getenv("RISCHIO_TRADE_PCT", "1.0"))
 
 def invia_telegram(testo):
     if not BOT_TOKEN or not CHAT_ID:
-        print("⚠️ TELEGRAM_TOKEN o TELEGRAM_CHAT_ID mancanti.")
+        print("⚠️ ERRORE SECRETS: TELEGRAM_TOKEN o TELEGRAM_CHAT_ID non letti!")
         return False
     url = f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage"
     payload = {
@@ -30,9 +30,14 @@ def invia_telegram(testo):
     }
     try:
         res = requests.post(url, json=payload, timeout=12)
-        return res.status_code == 200
+        if res.status_code == 200:
+            print("✅ Messaggio inviato correttamente su Telegram!")
+            return True
+        else:
+            print(f"❌ Telegram API Error {res.status_code}: {res.text}")
+            return False
     except Exception as e:
-        print(f"Errore Telegram: {e}")
+        print(f"❌ Eccezione connessione Telegram: {e}")
         return False
 
 
@@ -50,77 +55,6 @@ def _parse_mc(val):
         return 0.0
 
 
-def ottieni_tutti_i_panieri(mercato="ALL"):
-    panieri = {}
-    headers_nq = {
-        "User-Agent": "Mozilla/5.0",
-        "Accept": "application/json, text/plain, */*",
-        "Origin": "https://nasdaq.com",
-        "Referer": "https://nasdaq.com"
-    }
-
-    # 1. PANIERI USA (S&P 500 completo + NASDAQ 100)
-    if mercato in ("USA", "ALL"):
-        try:
-            res = requests.get("https://nasdaq.com", headers=headers_nq, timeout=15)
-            if res.status_code == 200:
-                rows = res.json().get("data", {}).get("rows", [])
-                cand = []
-                for r in rows:
-                    sym = str(r.get("symbol", "")).strip()
-                    if sym and sym.isalpha() and len(sym) <= 5:
-                        mc = _parse_mc(r.get("marketCap", "0"))
-                        if mc > 0:
-                            cand.append((sym, mc))
-                cand.sort(key=lambda x: x[1], reverse=True)
-                panieri["🇺🇸 USA — S&P 500 (Top 500)"] = [s for s, _ in cand[:500]]
-        except Exception as e:
-            print(f"Errore download S&P 500: {e}")
-
-    # 2. PANIERE ITALIA (FTSE MIB + Mid Cap .MI via Yahoo Screener)
-    if mercato in ("EU", "ITA", "ALL"):
-        try:
-            q_it = yf.EquityQuery("and", [yf.EquityQuery("eq", ["region", "it"]), yf.EquityQuery("eq", ["exchange", "MIL"])])
-            res_it = yf.screen(q_it, size=120, sortField="intradaymarketcap", sortAsc=False)
-            titoli_it = [str(q.get("symbol", "")).strip() for q in res_it.get("quotes", []) if str(q.get("symbol", "")).endswith(".MI")]
-            if titoli_it:
-                panieri["🇮🇹 ITALIA — FTSE MIB & Mid Cap (.MI)"] = list(dict.fromkeys(titoli_it))[:100]
-        except Exception as e:
-            print(f"Errore download Italia: {e}")
-
-    # 3. PANIERE EUROPA (DAX 40 + CAC 40 + IBEX 35 + AEX 25)
-    if mercato in ("EU", "ALL"):
-        eu_list = []
-        for reg, exch, suf, n_top in [("de", "GER", ".DE", 40), ("fr", "PAR", ".PA", 40), ("es", "MCE", ".MC", 25), ("nl", "AMS", ".AS", 20)]:
-            try:
-                q_eu = yf.EquityQuery("and", [yf.EquityQuery("eq", ["region", reg]), yf.EquityQuery("eq", ["exchange", exch])])
-                res_eu = yf.screen(q_eu, size=n_top + 10, sortField="intradaymarketcap", sortAsc=False)
-                eu_list.extend([str(q.get("symbol", "")).strip() for q in res_eu.get("quotes", []) if str(q.get("symbol", "")).endswith(suf)][:n_top])
-            except Exception:
-                continue
-        if eu_list:
-            panieri["🇪🇺 EUROPA — DAX, CAC, IBEX & AEX"] = list(dict.fromkeys(eu_list))
-
-    # 4. PANIERE CRYPTO (Top 50 Capitalizzazione via CoinPaprika)
-    if mercato in ("CRYPTO", "ALL"):
-        stable = {"USDT", "USDC", "DAI", "FDUSD", "TUSD", "USDE", "BUSD", "USDS", "PYUSD", "WBTC", "STETH"}
-        try:
-            res_cp = requests.get("https://coinpaprika.com", timeout=15)
-            if res_cp.status_code == 200:
-                dati_cp = sorted(res_cp.json(), key=lambda x: int(x.get("rank") or 999999))
-                coins = [f"{str(c.get('symbol', '')).upper()}-USD" for c in dati_cp if str(c.get("symbol", "")).upper() not in stable and str(c.get("symbol", "")).isalnum()]
-                panieri["🪙 CRYPTO — Top 50 Market Cap"] = list(dict.fromkeys(coins))[:50]
-        except Exception as e:
-            print(f"Errore download Crypto: {e}")
-
-    # 5. SETTORI USA & FUTURES MACRO
-    if mercato in ("USA", "MACRO", "ALL"):
-        panieri["📊 ETF SETTORIALI & FUTURES MACRO"] = [
-            "XLK", "XLF", "XLC", "XLV", "XLY", "XLP", "XLE", "XLI", "XLB", "XLU", "XLRE",
-            "SMH", "XBI", "ITA", "GLD", "SLV", "TLT", "GC=F", "SI=F", "CL=F", "ES=F", "NQ=F"
-        ]
-
-    return panieri
 
 
 def calcola_poc_storico(df, div=100):
@@ -329,10 +263,14 @@ def scansiona_paniere_completo(nome_paniere, lista_tickers):
 
 
 if __name__ == "__main__":
+    if os.getenv("TEST_TELEGRAM", "").strip().lower() == "true":
+        invia_telegram(
+            f"🧪 <b>TEST COLLEGAMENTO OK!</b>\n"
+            f"Modulo: <code>{os.path.basename(__file__)}</code>\n"
+            f"⏰ {pd.Timestamp.now(tz='Europe/Rome').strftime('%d/%m/%Y %H:%M:%S')}"
+        )
     mercato_target = os.getenv("MERCATO_TARGET", "ALL").upper()
     tutti_panieri = ottieni_tutti_i_panieri(mercato_target)
     for nome_p, lista_tk in tutti_panieri.items():
         if lista_tk:
-            scansiona_paniere_completo(nome_p, lista_tk)  
-if os.getenv("TEST_TELEGRAM", "").lower() == "true":
-    invia_telegram(f"🧪 <b>TEST COLLEGAMENTO OK!</b>\nModulo attivo: <code>{os.path.basename(__file__)}</code>\n⏰ Orario server: {pd.Timestamp.now(tz='Europe/Rome').strftime('%d/%m/%Y %H:%M:%S')}")
+            scansiona_paniere_completo(nome_p, lista_tk)
