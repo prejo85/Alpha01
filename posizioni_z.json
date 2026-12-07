@@ -68,5 +68,15 @@
         "Take_Profit": 0.0,
         "Strategia": "FinecoX Manuale",
         "Data_Apertura": "2026-12-07 21:30"
+    },
+    "TEP_LONG_20261207_213123": {
+        "Ticker_Puro": "TEP",
+        "Direzione": "LONG",
+        "Taglia_Pz": 25.0,
+        "Prezzo_Ingresso": 77.3,
+        "Stop_Loss": 0.0,
+        "Take_Profit": 0.0,
+        "Strategia": "FinecoX Manuale",
+        "Data_Apertura": "2026-12-07 21:31"
     }
 }
