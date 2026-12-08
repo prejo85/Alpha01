@@ -5,7 +5,6 @@ import requests
 import numpy as np
 import pandas as pd
 import yfinance as yf
-from urllib.parse import quote
 
 T_ID = (os.getenv("TELEGRAM_CHAT_ID") or "2072895073").strip()
 BOT_TOKEN = (os.getenv("TELEGRAM_TOKEN") or "").strip()
@@ -18,7 +17,7 @@ SOGLIA_CORR_ALLARME = 0.75
 
 def invia_telegram(testo: str) -> bool:
     if not BOT_TOKEN:
-        print("TELEGRAM_TOKEN mancante.")
+        print("❌ TELEGRAM_TOKEN mancante.")
         return False
     url = f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage"
     payload = {
@@ -27,8 +26,17 @@ def invia_telegram(testo: str) -> bool:
         "parse_mode": "HTML",
         "disable_web_page_preview": True
     }
-    res = requests.post(url, data=json.dumps(payload), headers={"Content-Type": "application/json"}, timeout=15)
-    return res.status_code == 200
+    try:
+        res = requests.post(url, data=json.dumps(payload), headers={"Content-Type": "application/json"}, timeout=15)
+        if res.status_code == 200:
+            print("✅ Report serale inviato su Telegram!")
+            return True
+        else:
+            print(f"❌ Telegram API Error ({res.status_code}): {res.text}")
+            return False
+    except Exception as e:
+        print(f"❌ Eccezione invio Telegram: {e}")
+        return False
 
 
 def carica_json(percorso: str) -> dict:
@@ -73,31 +81,41 @@ def calcola_zscore_ultimo(close_s: pd.Series, finestra: int = 50) -> tuple[float
 def esegui_routine_giornaliera():
     yf.set_tz_cache_location("/tmp/yf_cache")
     notifiche = []
+    cache_download = {}
 
     # ==========================================================================
     # 1. CONTROLLO LINEE & RETTANGOLI TRADINGVIEW CANVAS (alerts_geometrici_v2.json)
     # ==========================================================================
     db_canvas = carica_json(FILE_CANVAS)
     canvas_modificato = False
+    linee_attive_count = 0
 
     for chiave, cfg in list(db_canvas.items()):
-        if not isinstance(cfg, dict):
+        if not isinstance(cfg, dict) or cfg.get("Stato", "ATTIVO") != "ATTIVO":
             continue
         tk = str(cfg.get("Ticker", "")).strip().upper()
         tf = str(cfg.get("Timeframe", "1d")).strip()
         if tf not in ("1d", "1wk") or not tk:
             continue
 
-        time.sleep(0.25)
-        df_c = yf.download(tk, period="6mo", interval=tf, auto_adjust=False, multi_level_index=False, threads=False, progress=False, timeout=8)
+        linee_attive_count += 1
+        k_dl = f"{tk}_{tf}"
+        if k_dl not in cache_download:
+            time.sleep(0.25)
+            df_tmp = yf.download(tk, period="6mo", interval=tf, auto_adjust=False, multi_level_index=False, threads=False, progress=False, timeout=8)
+            if df_tmp is not None and not df_tmp.empty:
+                df_tmp.columns = [str(c).strip() for c in df_tmp.columns]
+            cache_download[k_dl] = df_tmp
+
+        df_c = cache_download[k_dl]
         if df_c is None or len(df_c) < 2:
             continue
 
-        df_c.columns = [str(c).strip() for c in df_c.columns]
         c_open = float(df_c["Open"].iloc[-1])
         c_high = float(df_c["High"].iloc[-1])
         c_low = float(df_c["Low"].iloc[-1])
         c_close = float(df_c["Close"].iloc[-1])
+        c_prev_close = float(df_c["Close"].iloc[-2])
         r_tot = c_high - c_low
         pct_corpo = (abs(c_close - c_open) / r_tot) * 100.0 if r_tot > 0 else 0.0
         soglia_corpo = float(cfg.get("Soglia_Corpo_Pct", 80.0))
@@ -108,7 +126,7 @@ def esegui_routine_giornaliera():
 
         if tipo_g == "horizontal":
             liv = float(cfg["y0"])
-            if ((c_open <= liv and c_close > liv) or (c_open >= liv and c_close < liv)) and pct_corpo >= soglia_corpo:
+            if ((c_prev_close < liv <= c_close) or (c_prev_close > liv >= c_close)) and pct_corpo >= soglia_corpo:
                 trigger = True
                 desc = f"Rottura Livello Orizzontale {liv:.2f}$"
 
@@ -116,18 +134,20 @@ def esegui_routine_giornaliera():
             t0 = pd.to_datetime(cfg["x0"]).timestamp()
             t1 = pd.to_datetime(cfg["x1"]).timestamp()
             t_last = df_c.index[-1].timestamp()
+            t_prev = df_c.index[-2].timestamp()
             if (t1 - t0) != 0:
                 m = (float(cfg["y1"]) - float(cfg["y0"])) / (t1 - t0)
                 q = float(cfg["y0"]) - (m * t0)
                 liv_oggi = (m * t_last) + q
-                if ((c_open <= liv_oggi and c_close > liv_oggi) or (c_open >= liv_oggi and c_close < liv_oggi)) and pct_corpo >= soglia_corpo:
+                liv_ieri = (m * t_prev) + q
+                if ((c_prev_close < liv_ieri and c_close >= liv_oggi) or (c_prev_close > liv_ieri and c_close <= liv_oggi)) and pct_corpo >= soglia_corpo:
                     trigger = True
                     desc = f"Breakout Trendline Diagonale ({liv_oggi:.2f}$)"
 
         elif tipo_g == "rectangle":
             y_top = max(float(cfg["y0"]), float(cfg["y1"]))
             y_bot = min(float(cfg["y0"]), float(cfg["y1"]))
-            if ((c_open <= y_top and c_close > y_top) or (c_open >= y_bot and c_close < y_bot)) and pct_corpo >= soglia_corpo:
+            if ((c_prev_close <= y_top < c_close) or (c_prev_close >= y_bot > c_close)) and pct_corpo >= soglia_corpo:
                 trigger = True
                 desc = f"Breakout Rettangolo ({y_bot:.2f}$ - {y_top:.2f}$)"
 
@@ -222,7 +242,7 @@ def esegui_routine_giornaliera():
         msg_finale.extend(notifiche)
         msg_finale.append("")
     else:
-        msg_finale.append(f"⚪ <i>Nessun breakout rilevato sulle {len(db_canvas)} linee attive del Canvas.</i>\n")
+        msg_finale.append(f"⚪ <i>Nessun breakout rilevato sulle {linee_attive_count} linee attive del Canvas.</i>\n")
 
     if alert_rischio:
         msg_finale.append("🛡️ <b>CONTROLLO RISCHIO PORTAFOGLIO:</b>")
@@ -231,9 +251,7 @@ def esegui_routine_giornaliera():
         msg_finale.append("⚖️ <i>Nessuna posizione attiva in posizioni_z.json.</i>")
 
     invia_telegram("\n".join(msg_finale))
-    print("Report serale inviato su Telegram.")
 
 
 if __name__ == "__main__":
     esegui_routine_giornaliera()
-
