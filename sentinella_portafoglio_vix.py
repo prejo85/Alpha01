@@ -10,19 +10,19 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-BOT_TOKEN = os.getenv("TELEGRAM_TOKEN")
-CHAT_ID = os.getenv("TELEGRAM_CHAT_ID")
-APP_URL = os.getenv("STREAMLIT_APP_URL", "").rstrip("/")
+BOT_TOKEN = (os.getenv("TELEGRAM_TOKEN") or "").strip()
+CHAT_ID = (os.getenv("TELEGRAM_CHAT_ID") or "2072895073").strip()
+APP_URL = (os.getenv("STREAMLIT_APP_URL") or "").strip().rstrip("/")
 FILE_POSIZIONI = "posizioni_z.json"
 
-SOGLIA_PROSSIMITA_PCT = 1.5   # Avvisa quando il prezzo dista <= 1.5% da SL o TP
+SOGLIA_PROSSIMITA_PCT = 1.5
 SOGLIA_CORR_PORTAFOGLIO = 0.75
 SOGLIA_VIX_PANICO = 25.0
 
 
 def invia_telegram(testo):
     if not BOT_TOKEN or not CHAT_ID:
-        print("⚠️ TELEGRAM_TOKEN o TELEGRAM_CHAT_ID mancanti.")
+        print("⚠️ ERRORE SECRETS: TELEGRAM_TOKEN o TELEGRAM_CHAT_ID non letti!")
         return False
     url = f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage"
     payload = {
@@ -33,9 +33,14 @@ def invia_telegram(testo):
     }
     try:
         res = requests.post(url, json=payload, timeout=12)
-        return res.status_code == 200
+        if res.status_code == 200:
+            print("✅ Messaggio inviato correttamente su Telegram!")
+            return True
+        else:
+            print(f"❌ Telegram API Error {res.status_code}: {res.text}")
+            return False
     except Exception as e:
-        print(f"Errore Telegram: {e}")
+        print(f"❌ Eccezione connessione Telegram: {e}")
         return False
 
 
@@ -50,11 +55,14 @@ def carica_posizioni_reali():
         attive = []
         for k_id, v in db_pos.items():
             if isinstance(v, dict) and v.get("Direzione") in ("LONG", "SHORT"):
-                tk = str(v.get("Ticker_Puro", str(k_id).split("_")[0])).strip().upper()
-                if tk:
+                tk_puro = str(v.get("Ticker_Puro", str(k_id).split("_")[0])).strip().upper()
+                paniere = str(v.get("Paniere", ""))
+                tk_yf = f"{tk_puro}-USD" if paniere == "Crypto" and not tk_puro.endswith("-USD") else tk_puro
+                if tk_yf:
                     attive.append({
                         "id": k_id,
-                        "ticker": tk,
+                        "ticker": tk_yf,
+                        "ticker_label": tk_puro,
                         "direzione": v.get("Direzione"),
                         "pezzi": float(v.get("Taglia_Pz", 0.0)),
                         "entry": float(v.get("Prezzo_Ingresso", 0.0)),
@@ -66,15 +74,17 @@ def carica_posizioni_reali():
     except Exception as e:
         print(f"Errore lettura posizioni_z.json: {e}")
         return []
+
+
 def controlla_portafoglio_live():
     posizioni = carica_posizioni_reali()
     if not posizioni:
         print("📭 Nessuna posizione reale aperta in posizioni_z.json.")
-        return
+        return "Nessuna posizione aperta in posizioni_z.json."
 
     tickers_unici = list(dict.fromkeys([p["ticker"] for p in posizioni]))
     try:
-        raw_dl = yf.download(tickers=tickers_unici, period="3mo", interval="1d", auto_adjust=True, progress=False)
+        raw_dl = yf.download(tickers=tickers_unici, period="3mo", interval="1d", auto_adjust=True, threads=False, progress=False)
         if isinstance(raw_dl.columns, pd.MultiIndex):
             closes_df = raw_dl["Close"].copy()
         elif "Close" in raw_dl.columns:
@@ -87,13 +97,14 @@ def controlla_portafoglio_live():
         closes_df = closes_df.ffill().dropna(how="all")
     except Exception as e:
         print(f"Errore download prezzi portafoglio: {e}")
-        return
+        return f"Errore download prezzi: {e}"
 
     allarmi_pos = []
     pnl_totale_aperto = 0.0
 
     for p in posizioni:
         tk = p["ticker"]
+        tk_lbl = p["ticker_label"]
         if tk not in closes_df.columns or closes_df[tk].dropna().empty:
             continue
 
@@ -104,35 +115,32 @@ def controlla_portafoglio_live():
 
         link_txt = f" | <a href='{APP_URL}/?ticker={quote(tk)}&tf=Giornaliero+(1D)'>Grafico</a>" if APP_URL else ""
 
-        # Controllo Stop Loss
         if p["sl"] > 0:
             dist_sl_pct = ((p_live - p["sl"]) / p_live * 100.0) if is_long else ((p["sl"] - p_live) / p_live * 100.0)
             if dist_sl_pct <= 0:
                 allarmi_pos.append(
-                    f"🚨 <b>STOP LOSS ROTTO — #{tk}</b> ({p['direzione']}){link_txt}\n"
+                    f"🚨 <b>STOP LOSS ROTTO — #{tk_lbl}</b> ({p['direzione']}){link_txt}\n"
                     f"   ▪️ Live: <code>{p_live:.2f}</code> | SL: <code>{p['sl']:.2f}</code> | PnL: <code>{pnl_pos:+.2f}</code>"
                 )
             elif dist_sl_pct <= SOGLIA_PROSSIMITA_PCT:
                 allarmi_pos.append(
-                    f"⚠️ <b>VICINO A STOP LOSS — #{tk}</b> ({p['direzione']}){link_txt}\n"
+                    f"⚠️ <b>VICINO A STOP LOSS — #{tk_lbl}</b> ({p['direzione']}){link_txt}\n"
                     f"   ▪️ Live: <code>{p_live:.2f}</code> | SL: <code>{p['sl']:.2f}</code> (Distanza: <b>{dist_sl_pct:.2f}%</b>)"
                 )
 
-        # Controllo Take Profit
         if p["tp"] > 0:
             dist_tp_pct = ((p["tp"] - p_live) / p_live * 100.0) if is_long else ((p_live - p["tp"]) / p_live * 100.0)
             if dist_tp_pct <= 0:
                 allarmi_pos.append(
-                    f"🎯 <b>TAKE PROFIT RAGGIUNTO — #{tk}</b> ({p['direzione']}){link_txt}\n"
+                    f"🎯 <b>TAKE PROFIT RAGGIUNTO — #{tk_lbl}</b> ({p['direzione']}){link_txt}\n"
                     f"   ▪️ Live: <code>{p_live:.2f}</code> | TP: <code>{p['tp']:.2f}</code> | PnL: <code>{pnl_pos:+.2f}</code>"
                 )
             elif dist_tp_pct <= SOGLIA_PROSSIMITA_PCT:
                 allarmi_pos.append(
-                    f"🟢 <b>VICINO A TAKE PROFIT — #{tk}</b> ({p['direzione']}){link_txt}\n"
+                    f"🟢 <b>VICINO A TAKE PROFIT — #{tk_lbl}</b> ({p['direzione']}){link_txt}\n"
                     f"   ▪️ Live: <code>{p_live:.2f}</code> | TP: <code>{p['tp']:.2f}</code> (Distanza: <b>{dist_tp_pct:.2f}%</b>)"
                 )
 
-    # Controllo Concentrazione Correlazione Live tra i titoli in portafoglio
     avvisi_corr = []
     if len(tickers_unici) >= 2:
         corr_mat = closes_df.pct_change().dropna(how="all").corr(min_periods=15).fillna(0.0)
@@ -154,6 +162,8 @@ def controlla_portafoglio_live():
         print("✅ Allarme Portafoglio Live inviato su Telegram.")
     else:
         print(f"🟢 Portafoglio Live sotto controllo ({len(posizioni)} posizioni, PnL: {pnl_totale_aperto:+.2f}).")
+
+    return f"{len(posizioni)} posizioni attive (PnL aperto: {pnl_totale_aperto:+.2f})"
 def controlla_macro_vix_e_etf():
     markets_vix = {
         "🇺🇸 S&P 500": {"index": "^GSPC", "vol": "^VIX", "long": "CSSPX", "short": "XSPS"},
@@ -163,14 +173,16 @@ def controlla_macro_vix_e_etf():
     }
 
     avvisi_macro = []
+    vix_str = "N/D"
 
-    # 1. Controllo Livello Assoluto & Spike VIX
     try:
-        df_vix = yf.download(tickers="^VIX", period="1mo", interval="1d", auto_adjust=False, multi_level_index=False, progress=False)
-        if df_vix is not None and len(df_vix) >= 2:
-            v_now = float(df_vix["Close"].iloc[-1])
-            v_prev = float(df_vix["Close"].iloc[-2])
+        df_vix = yf.download(tickers="^VIX", period="1mo", interval="1d", auto_adjust=False, multi_level_index=False, threads=False, progress=False)
+        if df_vix is not None and not df_vix.empty and len(df_vix["Close"].dropna()) >= 2:
+            c_vix = df_vix["Close"].dropna()
+            v_now = float(c_vix.iloc[-1])
+            v_prev = float(c_vix.iloc[-2])
             v_chg = ((v_now - v_prev) / v_prev) * 100.0 if v_prev > 0 else 0.0
+            vix_str = f"{v_now:.2f} ({v_chg:+.1f}%)"
             if v_now >= SOGLIA_VIX_PANICO or v_chg >= 15.0:
                 avvisi_macro.append(
                     f"⚡ <b>SPIKE VOLATILITÀ VIX:</b> Quota <code>{v_now:.2f}</code> (<b>{v_chg:+.1f}%</b> oggi) — Regime di paura/stress!"
@@ -178,10 +190,11 @@ def controlla_macro_vix_e_etf():
     except Exception:
         pass
 
-    # 2. Screener Indici / VIX con segnali operativi ETF Fineco
     for nome_mkt, cfg in markets_vix.items():
         try:
-            raw = yf.download([cfg["index"], cfg["vol"]], period="6mo", interval="1d", auto_adjust=False, progress=False)
+            raw = yf.download([cfg["index"], cfg["vol"]], period="6mo", interval="1d", auto_adjust=False, threads=False, progress=False)
+            if raw is None or raw.empty or not isinstance(raw.columns, pd.MultiIndex):
+                continue
             df = raw["Close"].rename(columns={cfg["index"]: "IDX", cfg["vol"]: "VOL"}).dropna()
             if len(df) < 30:
                 continue
@@ -214,11 +227,23 @@ def controlla_macro_vix_e_etf():
         invia_telegram(testo_m)
         print("✅ Allarme Macro VIX / ETF Fineco inviato su Telegram.")
     else:
-        print("⚪ Nessun segnale estremo VIX / ETF Fineco rilevato.")
+        print(f"⚪ Nessun segnale estremo VIX / ETF Fineco rilevato (VIX: {vix_str}).")
+
+    return vix_str, len(avvisi_macro)
 
 
 if __name__ == "__main__":
-    controlla_portafoglio_live()
-    controlla_macro_vix_e_etf()
-if os.getenv("TEST_TELEGRAM", "").lower() == "true":
-    invia_telegram(f"🧪 <b>TEST COLLEGAMENTO OK!</b>\nModulo attivo: <code>{os.path.basename(__file__)}</code>\n⏰ Orario server: {pd.Timestamp.now(tz='Europe/Rome').strftime('%d/%m/%Y %H:%M:%S')}")
+    yf.set_tz_cache_location("/tmp/yf_cache")
+
+    stato_ptf = controlla_portafoglio_live()
+    vix_val, n_macro = controlla_macro_vix_e_etf()
+
+    if os.getenv("TEST_TELEGRAM", "").strip().lower() == "true":
+        ora_it = pd.Timestamp.now(tz="Europe/Rome").strftime("%d/%m/%Y %H:%M:%S")
+        invia_telegram(
+            f"🧪 <b>TEST COLLEGAMENTO OK!</b>\n"
+            f"Modulo: <code>{os.path.basename(__file__)}</code>\n"
+            f"⚖️ <b>Portafoglio:</b> {stato_ptf}\n"
+            f"⚡ <b>VIX Live:</b> <code>{vix_val}</code> | Segnali ETF Fineco: <b>{n_macro}</b>\n"
+            f"⏰ {ora_it}"
+        )
