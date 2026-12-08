@@ -2051,34 +2051,34 @@ if scelta_modulo == "🏠 Home Page":
 
     st.markdown("""
     <style>
-    [class*="st-key-lente_"] {
+    div[class*="st-key-lente_"] {
         position: relative !important;
-        z-index: 50 !important;
-        margin-top: -104px !important;
-        margin-bottom: 74px !important;
-        margin-right: 8px !important;
-        display: flex !important;
-        justify-content: flex-end !important;
+        z-index: 99 !important;
+        margin-top: -115px !important;
+        margin-bottom: 88px !important;
+        margin-left: 145px !important;
+        width: 28px !important;
     }
-    [class*="st-key-lente_"] button {
+    div[class*="st-key-lente_"] button {
         background: transparent !important;
         border: none !important;
         box-shadow: none !important;
-        padding: 2px 6px !important;
+        padding: 0 !important;
         min-height: 0 !important;
-        height: 26px !important;
-        width: 28px !important;
-        font-size: 15px !important;
-        opacity: 0.78 !important;
+        height: 22px !important;
+        width: 24px !important;
+        font-size: 13px !important;
+        opacity: 0.85 !important;
     }
-    [class*="st-key-lente_"] button:hover {
+    div[class*="st-key-lente_"] button:hover {
         opacity: 1.0 !important;
-        transform: scale(1.18) !important;
+        transform: scale(1.2) !important;
     }
     </style>
     """, unsafe_allow_html=True)
 
     def _render_card_macro_lente(tk_sym, lbl_titolo, val_str, delta_str, is_positive, key_suffix, is_vix=False):
+        key_pulita = re.sub(r"[^a-zA-Z0-9]", "", f"{key_suffix}_{tk_sym}")
         if val_str != "N/D":
             st.metric(
                 lbl_titolo,
@@ -2088,7 +2088,7 @@ if scelta_modulo == "🏠 Home Page":
             )
         else:
             st.metric(lbl_titolo, "N/D", "Dati non disp.", delta_color="off")
-        if st.button("🔍", key=f"lente_{key_suffix}_{tk_sym}", help=f"Analizza {lbl_titolo}"):
+        if st.button("🔍", key=f"lente_{key_pulita}", help=f"Analizza {lbl_titolo}"):
             _apri_scheda_macro_rapida(tk_sym, lbl_titolo)
 
     # 1A. FASCIA MACRO: 4 INDICI CHIAVE
