@@ -2158,7 +2158,7 @@ if scelta_modulo == "🏠 Home Page":
             else:
                 _render_card_macro_lente(tk_fb, lbl_fb, "N/D", "", True, "fxb")
 
-    st.markdown(---)
+    st.markdown("---")
     
     # 2. FASCIA CENTRALE: CENTRO ALLARMI PRIORITARI & RADAR ROTAZIONE SETTORIALE
     col_left_home, col_right_home = st.columns([1.25, 1.0])
