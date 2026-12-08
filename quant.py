@@ -6293,9 +6293,9 @@ if scelta_modulo == "🚦 Verdetto Quantitativo (Compra/Scarta)":
                         continue
 
             barra_v.empty()
-    if risultati_v_sc:
-        st.session_state["v_scan_cache_df"] = pd.DataFrame(risultati_v_sc).sort_values(by="Score", ascending=False).reset_index(drop=True)
-        st.session_state["v_scan_cache_nome"] = f"{v_macro_sc} — {v_borsa_sc}"   
+            if risultati_v_sc:
+                st.session_state["v_scan_cache_df"] = pd.DataFrame(risultati_v_sc).sort_values(by="Score", ascending=False).reset_index(drop=True)
+                st.session_state["v_scan_cache_nome"] = f"{v_macro_sc} — {v_borsa_sc}"   
         
     # ==========================================================================
     # TAB 07: VERDETTO QUANTITATIVO UNIFICATO - PARTE 4C (CLASSIFICA & TELEGRAM)
