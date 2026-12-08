@@ -1,8 +1,8 @@
-name: Routine Settimanale Quantanalisys
+name: Routine Settimanale Weekend Quantanalisys
 
 on:
   schedule:
-    - cron: '0 8 * * 6'
+    - cron: "0 9 * * 6"
   workflow_dispatch:
 
 jobs:
@@ -16,15 +16,15 @@ jobs:
       - name: Configura Python 3.11
         uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: "3.11"
 
-      - name: Installa librerie quantitative
-        run: |
-          pip install yfinance pandas numpy scipy scikit-learn requests
+      - name: Installa librerie
+        run: pip install yfinance pandas numpy scipy scikit-learn requests
 
-      - name: Esegui Routine Settimanale & Invia Telegram
+      - name: Esegui Scansione Settimanale AI
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: |
-          python routine_settimanale.py
+          STREAMLIT_APP_URL: ${{ secrets.STREAMLIT_APP_URL }}
+          TEST_TELEGRAM: ${{ github.event_name == 'workflow_dispatch' && 'true' || 'false' }}
+        run: python routine_settimanale.py
