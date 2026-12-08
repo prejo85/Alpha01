@@ -2051,51 +2051,57 @@ if scelta_modulo == "🏠 Home Page":
 
     st.markdown("""
     <style>
-    div[data-testid="stVerticalBlockBorderWrapper"] {
-        position: relative;
-        background: rgba(13, 17, 28, 0.7) !important;
-        border: 1px solid rgba(56, 189, 248, 0.12) !important;
-        border-radius: 12px !important;
-        padding: 10px 14px !important;
+    div[data-testid="stColumn"]:has(button[kind="tertiary"]) {
+        position: relative !important;
     }
-    div[data-testid="stVerticalBlockBorderWrapper"] button[kind="tertiary"] {
+    div[data-testid="stColumn"]:has(button[kind="tertiary"]) [data-testid="stMetric"] {
+        padding: 14px 16px !important;
+    }
+    div[data-testid="stColumn"]:has(button[kind="tertiary"]) [data-testid="stMetricLabel"] p {
+        font-size: 14px !important;
+        font-weight: 600 !important;
+        color: #cbd5e1 !important;
+    }
+    div[data-testid="stColumn"]:has(button[kind="tertiary"]) [data-testid="stMetricValue"] > div {
+        font-size: 1.75rem !important;
+        font-weight: 700 !important;
+    }
+    div[data-testid="stColumn"]:has(button[kind="tertiary"]) [data-testid="stMetricDelta"] > div {
+        font-size: 13px !important;
+    }
+    div[data-testid="stColumn"]:has(button[kind="tertiary"]) button[kind="tertiary"] {
         position: absolute !important;
-        top: 6px !important;
-        right: 8px !important;
+        top: 10px !important;
+        right: 12px !important;
         padding: 0 !important;
         min-height: 0 !important;
-        height: 22px !important;
-        width: 22px !important;
-        z-index: 10 !important;
-        opacity: 0.70;
-    }
-    div[data-testid="stVerticalBlockBorderWrapper"] button[kind="tertiary"]:hover {
-        opacity: 1.0;
-    }
-    div[data-testid="stVerticalBlockBorderWrapper"] [data-testid="stMetric"] {
+        height: 24px !important;
+        width: 24px !important;
+        z-index: 20 !important;
         background: transparent !important;
-        border: none !important;
-        padding: 0 !important;
-        box-shadow: none !important;
+        opacity: 0.75;
+    }
+    div[data-testid="stColumn"]:has(button[kind="tertiary"]) button[kind="tertiary"]:hover {
+        opacity: 1.0;
+        transform: scale(1.15);
     }
     </style>
     """, unsafe_allow_html=True)
 
     def _render_card_macro_lente(tk_sym, lbl_titolo, val_str, delta_str, is_positive, key_suffix, is_vix=False):
-        with st.container(border=True):
-            if val_str != "N/D":
-                st.metric(
-                    lbl_titolo,
-                    val_str,
-                    delta_str,
-                    delta_color="inverse" if is_vix else "normal"
-                )
-            else:
-                st.metric(lbl_titolo, "N/D", "Dati non disp.", delta_color="off")
-            if st.button("🔍", key=f"lente_{key_suffix}_{tk_sym}", type="tertiary", help=f"Analizza {lbl_titolo}"):
-                _apri_scheda_macro_rapida(tk_sym, lbl_titolo)
+        if val_str != "N/D":
+            st.metric(
+                lbl_titolo,
+                val_str,
+                delta_str,
+                delta_color="inverse" if is_vix else "normal"
+            )
+        else:
+            st.metric(lbl_titolo, "N/D", "Dati non disp.", delta_color="off")
+        if st.button("🔍", key=f"lente_{key_suffix}_{tk_sym}", type="tertiary", help=f"Analizza {lbl_titolo}"):
+            _apri_scheda_macro_rapida(tk_sym, lbl_titolo)
 
-    # 1A. FASCIA MACRO: 4 INDICI CHIAVE (LENTE COMPATTA IN ALTO A DESTRA)
+    # 1A. FASCIA MACRO: 4 INDICI CHIAVE
     st.markdown("##### 🌍 1. Termometro Macro & Volatilità Globale")
     m_specs = [
         ("^GSPC", "🇺🇸 S&P 500", False),
@@ -2115,7 +2121,7 @@ if scelta_modulo == "🏠 Home Page":
             else:
                 _render_card_macro_lente(tk_m, lbl_m, "N/D", "", True, "mc", is_vix=is_vix)
 
-    # 1B. MATRICE VALUTE SPECULARI (LENTE COMPATTA IN ALTO A DESTRA SU OGNI CARD)
+    # 1B. MATRICE VALUTE SPECULARI
     st.markdown("##### 💱 Matrice Valute & Correlazioni Speculari (Sopra: USD Denominatore / DXY — Sotto: USD Numeratore / Euro)")
 
     fx_riga_sopra = [
@@ -2152,6 +2158,8 @@ if scelta_modulo == "🏠 Home Page":
             else:
                 _render_card_macro_lente(tk_fb, lbl_fb, "N/D", "", True, "fxb")
 
+    st.markdown(---)
+    
     # 2. FASCIA CENTRALE: CENTRO ALLARMI PRIORITARI & RADAR ROTAZIONE SETTORIALE
     col_left_home, col_right_home = st.columns([1.25, 1.0])
 
