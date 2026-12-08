@@ -4,11 +4,12 @@ import requests
 import numpy as np
 import pandas as pd
 import yfinance as yf
+from urllib.parse import quote
 
 FILE_ALERTS = "alerts_geometrici_v2.json"
 BOT_TOKEN = os.getenv("TELEGRAM_TOKEN")
 CHAT_ID = os.getenv("TELEGRAM_CHAT_ID", "2072895073")
-APP_URL = "https://streamlit.app"
+APP_URL = os.getenv("STREAMLIT_APP_URL", "https://streamlit.app").rstrip("/")
 
 
 def invia_telegram(testo):
@@ -30,7 +31,31 @@ def invia_telegram(testo):
         return False
 
 
+def scarica_candela_tf(tk, tf):
+    per_dl = "60d" if tf in ["15m", "1h", "4h"] else "2y"
+    int_dl = "1h" if tf == "4h" else tf
+    df = yf.download(tickers=tk, period=per_dl, interval=int_dl, auto_adjust=False, multi_level_index=False, progress=False)
+    if df is None or df.empty:
+        return pd.DataFrame()
+    df.columns = [str(c).strip() for c in df.columns]
+    df = df.dropna(subset=["Open", "High", "Low", "Close"])
+    if tf == "4h":
+        df = df.resample("4h").agg({
+            "Open": "first",
+            "High": "max",
+            "Low": "min",
+            "Close": "last",
+            "Volume": "sum",
+        }).dropna()
+    return df
+
+
 def main():
+    # Messaggio di test immediato se avviato manualmente da GitHub Actions
+    if os.getenv("TEST_TELEGRAM", "").strip().lower() == "true":
+        ora_it = pd.Timestamp.now(tz="Europe/Rome").strftime("%d/%m/%Y %H:%M:%S")
+        invia_telegram(f"🧪 <b>TEST COLLEGAMENTO OK!</b>\nScript: <code>check_alerts_pro.py</code>\n⏰ {ora_it}")
+
     if not os.path.exists(FILE_ALERTS):
         print("Nessun file alerts_geometrici_v2.json trovato.")
         return
@@ -65,7 +90,7 @@ def main():
                     f"🎯 <b>Asset:</b> #{tk.replace('-USD', '').replace('.MI', '')}\n"
                     f"📅 <b>Data Target:</b> {data_target}\n"
                     f"📌 <b>Nota:</b> {regola}\n\n"
-                    f"🔗 <a href='{APP_URL}/?ticker={tk}'>APRI GRAFICO NELLA DASHBOARD</a>"
+                    f"🔗 <a href='{APP_URL}/?ticker={quote(tk)}'>APRI GRAFICO NELLA DASHBOARD</a>"
                 )
                 if invia_telegram(msg):
                     del db[k_id]
@@ -73,29 +98,28 @@ def main():
             continue
 
         # Download dati per controlli di prezzo e indicatori
-        per_dl = "60d" if tf in ["15m", "1h", "4h"] else "2y"
-        df = yf.download(tickers=tk, period=per_dl, interval=tf, auto_adjust=False, multi_level_index=False, progress=False)
-        if df is None or len(df) < 30:
+        df = scarica_candela_tf(tk, tf)
+        if len(df) < 30:
             continue
 
-        df.columns = [str(c).strip() for c in df.columns]
         c_open = float(df["Open"].to_numpy()[-1])
         c_high = float(df["High"].to_numpy()[-1])
         c_low = float(df["Low"].to_numpy()[-1])
         c_close = float(df["Close"].to_numpy()[-1])
+        c_prev_close = float(df["Close"].to_numpy()[-2])
         r_tot = c_high - c_low
         pct_corpo = (abs(c_close - c_open) / r_tot * 100.0) if r_tot > 0 else 0.0
 
         scattato = False
         dettaglio = ""
 
-        # 2. LIVELLO ORIZZONTALE
+        # 2. LIVELLO ORIZZONTALE (cattura anche eventuali aperture in gap)
         if tipo == "horizontal":
             lvl = float(cfg.get("y0", 0.0))
-            rottura = (c_open <= lvl < c_close) or (c_open >= lvl > c_close)
+            rottura = (c_prev_close < lvl <= c_close) or (c_prev_close > lvl >= c_close)
             if rottura and pct_corpo >= soglia_corpo:
                 scattato = True
-                direz = "RIALZISTA 🟢" if c_close > lvl else "RIBASSISTA 🔴"
+                direz = "RIALZISTA 🟢" if c_close >= lvl else "RIBASSISTA 🔴"
                 dettaglio = f"Rottura {direz} livello {lvl:.2f} $ (Corpo: {pct_corpo:.1f}%)"
 
         # 3. TRENDLINE DIAGONALE
@@ -103,10 +127,12 @@ def main():
             t0_s = pd.to_datetime(cfg["x0"]).timestamp()
             t1_s = pd.to_datetime(cfg["x1"]).timestamp()
             t_last_s = pd.to_datetime(df.index[-1]).timestamp()
+            t_prev_s = pd.to_datetime(df.index[-2]).timestamp()
             if t1_s != t0_s:
                 m = (float(cfg["y1"]) - float(cfg["y0"])) / (t1_s - t0_s)
                 lvl_oggi = float(cfg["y0"]) + m * (t_last_s - t0_s)
-                rottura = (c_open <= lvl_oggi < c_close) or (c_open >= lvl_oggi > c_close)
+                lvl_ieri = float(cfg["y0"]) + m * (t_prev_s - t0_s)
+                rottura = (c_prev_close < lvl_ieri and c_close >= lvl_oggi) or (c_prev_close > lvl_ieri and c_close <= lvl_oggi)
                 if rottura and pct_corpo >= soglia_corpo:
                     scattato = True
                     dettaglio = f"Breakout Trendline a {lvl_oggi:.2f} $ (Corpo: {pct_corpo:.1f}%)"
@@ -115,8 +141,8 @@ def main():
         elif tipo == "rectangle":
             y_top = max(float(cfg["y0"]), float(cfg["y1"]))
             y_bot = min(float(cfg["y0"]), float(cfg["y1"]))
-            up = (c_open <= y_top < c_close)
-            dn = (c_open >= y_bot > c_close)
+            up = (c_prev_close <= y_top < c_close)
+            dn = (c_prev_close >= y_bot > c_close)
             if (up or dn) and pct_corpo >= soglia_corpo:
                 scattato = True
                 dettaglio = f"Breakout Rettangolo {'SOPRA ' + str(round(y_top, 2)) if up else 'SOTTO ' + str(round(y_bot, 2))} $"
@@ -136,16 +162,14 @@ def main():
             elif "EMA 200" in regola and len(close_s) >= 200:
                 ema200 = close_s.ewm(span=200, adjust=False).mean()
                 e_prev, e_now = float(ema200.to_numpy()[-2]), float(ema200.to_numpy()[-1])
-                c_prev = float(close_s.to_numpy()[-2])
-                if (c_prev <= e_prev and c_close > e_now) or (c_prev >= e_prev and c_close < e_now):
+                if (c_prev_close <= e_prev and c_close > e_now) or (c_prev_close >= e_prev and c_close < e_now):
                     scattato = True
                     dettaglio = f"Incrocio EMA 200 ({e_now:.2f} $) — Chiusura: {c_close:.2f} $"
 
             elif "Forza Relativa" in regola:
                 bench = "QQQ" if "QQQ" in regola else ("FTSEMIB.MI" if "FTSEMIB" in regola else "SPY")
-                df_b = yf.download(tickers=bench, period=per_dl, interval=tf, auto_adjust=False, multi_level_index=False, progress=False)
-                if df_b is not None and not df_b.empty:
-                    df_b.columns = [str(c).strip() for c in df_b.columns]
+                df_b = scarica_candela_tf(bench, tf)
+                if not df_b.empty:
                     b_c = df_b["Close"].astype(float).reindex(df.index).ffill().bfill()
                     rs = (close_s / b_c.replace(0, np.nan)).ffill()
                     rs_ema = rs.ewm(span=20, adjust=False).mean()
@@ -168,7 +192,7 @@ def main():
                 f"🎯 <b>Asset:</b> #{tk.replace('-USD', '').replace('.MI', '')} ({tf_lbl})\n"
                 f"⚡ <b>Evento:</b> {dettaglio}\n"
                 f"📊 <b>Chiusura Candela:</b> {c_close:.2f} $\n\n"
-                f"🔗 <a href='{APP_URL}/?ticker={tk}'>APRI IL GRAFICO NELLA DASHBOARD</a>"
+                f"🔗 <a href='{APP_URL}/?ticker={quote(tk)}'>APRI IL GRAFICO NELLA DASHBOARD</a>"
             )
             if invia_telegram(msg):
                 del db[k_id]
