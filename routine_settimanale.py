@@ -151,6 +151,7 @@ def check_earnings_gap(tk: str) -> tuple[int, str]:
     except Exception:
         pass
     return 999, "N/D"
+    
 def stima_prob_ai(df_in: pd.DataFrame, tipo_setup: str, macro_bull: bool) -> float:
     c_s = df_in["Close"].astype(float)
     h_s = df_in["High"].astype(float)
@@ -215,15 +216,15 @@ def esegui_routine_settimanale():
         ora_it = pd.Timestamp.now(tz="Europe/Rome").strftime("%d/%m/%Y %H:%M:%S")
         invia_telegram(f"🧪 <b>TEST COLLEGAMENTO OK!</b>\nScript: <code>routine_settimanale.py</code>\n⏰ {ora_it}")
 
-    df_mac = yf.download(["^GSPC", "^VIX"], period="1y", interval="1d", auto_adjust=True, progress=False)
+    df_mac = yf.download(["^GSPC", "^VIX"], period="1y", interval="1d", auto_adjust=True, threads=False, progress=False)
     macro_bull, vix_now = True, 18.0
     if df_mac is not None and not df_mac.empty and isinstance(df_mac.columns, pd.MultiIndex):
-        c_mac = df_mac["Close"].dropna()
-        if "^GSPC" in c_mac.columns and len(c_mac["^GSPC"]) >= 200:
-            spx_now = float(c_mac["^GSPC"].iloc[-1])
-            macro_bull = spx_now >= float(c_mac["^GSPC"].rolling(200).mean().iloc[-1])
-        if "^VIX" in c_mac.columns:
-            vix_now = float(c_mac["^VIX"].iloc[-1])
+        c_mac = df_mac["Close"]
+        if "^GSPC" in c_mac.columns and len(c_mac["^GSPC"].dropna()) >= 200:
+            spx_s = c_mac["^GSPC"].dropna()
+            macro_bull = float(spx_s.iloc[-1]) >= float(spx_s.rolling(200).mean().iloc[-1])
+        if "^VIX" in c_mac.columns and not c_mac["^VIX"].dropna().empty:
+            vix_now = float(c_mac["^VIX"].dropna().iloc[-1])
 
     stato_macro_txt = "🟢 RISK-ON (S&P > SMA200)" if macro_bull else "🔴 RISK-OFF (Difensivo)"
     rischio_usd = CAPITALE_OPERATIVO * (RISCHIO_PCT / 100.0)
