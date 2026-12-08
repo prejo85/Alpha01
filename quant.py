@@ -1305,8 +1305,8 @@ def carica_dati_home_live(lista_tickers_alert):
     df_settori_home = pd.DataFrame(settori_rows).sort_values(by="Score", ascending=False).reset_index(drop=True) if settori_rows else pd.DataFrame()
     return macro_out, prezzi_alert, df_settori_home
 
-@st.cache_data(ttl=1800, show_spinner=False)
-def carica_calendario_macro_3stelle(v_cache=4):
+@st.cache_data(ttl=900, show_spinner=False)
+def carica_calendario_macro_3stelle(v_cache=5):
     import xml.etree.ElementTree as ET
 
     giorni_it = {0: "Lunedì", 1: "Martedì", 2: "Mercoledì", 3: "Giovedì", 4: "Venerdì", 5: "Sabato", 6: "Domenica"}
@@ -1327,6 +1327,23 @@ def carica_calendario_macro_3stelle(v_cache=4):
     }
     paesi_major_consentiti = set(bandiere.keys())
 
+    def _pulisci_valore_macro(val):
+        if val is None or pd.isna(val):
+            return "—"
+        s = str(val).strip()
+        if s.lower() in ("", "nan", "<na>", "none", "null", "nat", "-"):
+            return "—"
+        return s
+
+    def _estrai_campo_riga(row_obj, parole_chiave):
+        for col_name in row_obj.index:
+            c_low = str(col_name).lower()
+            if any(pk in c_low for pk in parole_chiave):
+                v_clean = _pulisci_valore_macro(row_obj[col_name])
+                if v_clean != "—":
+                    return v_clean
+        return "—"
+
     ora_it = pd.Timestamp.now(tz="Europe/Rome")
     oggi_it = ora_it.normalize()
     lunedi_corrente = oggi_it - pd.Timedelta(days=oggi_it.weekday())
@@ -1339,10 +1356,14 @@ def carica_calendario_macro_3stelle(v_cache=4):
 
     righe_3s = []
 
-    # FONTE 1: Feed XML Ufficiale (ha già il tag nativo impact == High = 3 Stelle)
+    # FONTE 1: Feed XML Ufficiale Settimana Corrente & Prossima
     for url_x in ["https://faireconomy.media", "https://faireconomy.media"]:
         try:
-            res_ff = requests.get(url_x, headers={"User-Agent": "Mozilla/5.0"}, timeout=8)
+            res_ff = requests.get(
+                url_x,
+                headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36", "Accept": "application/xml,text/xml"},
+                timeout=8
+            )
             if res_ff.status_code == 200 and "<event>" in res_ff.text:
                 root = ET.fromstring(res_ff.text)
                 for ev in root.findall("event"):
@@ -1355,9 +1376,9 @@ def carica_calendario_macro_3stelle(v_cache=4):
 
                     data_raw = (ev.findtext("date") or "").strip()
                     ora_raw = (ev.findtext("time") or "").strip().lower()
-                    attuale = (ev.findtext("actual") or "").strip() or "—"
-                    previsto = (ev.findtext("forecast") or "").strip() or "—"
-                    precedente = (ev.findtext("previous") or "").strip() or "—"
+                    attuale = _pulisci_valore_macro(ev.findtext("actual"))
+                    previsto = _pulisci_valore_macro(ev.findtext("forecast"))
+                    precedente = _pulisci_valore_macro(ev.findtext("previous"))
 
                     dt_base = pd.to_datetime(data_raw, format="%m-%d-%Y", errors="coerce")
                     if pd.isna(dt_base):
@@ -1397,16 +1418,16 @@ def carica_calendario_macro_3stelle(v_cache=4):
         except Exception:
             continue
 
-    # FONTE 2: Yahoo Finance filtrato rigorosamente solo sui Paesi Major e Market Mover 3 Stelle
+    # FONTE 2: Yahoo Finance giorno per giorno con lettura dinamica di Actual / Estimate / Prior
     if not righe_3s:
         kw_3stelle_strict = (
             "nonfarm", "non-farm", "payroll", "cpi", "consumer price", "inflation", "pce",
-            "gdp", "gross domestic", "fomc", "federal funds", "interest rate", "rate decision",
+            "gdp", "gross domestic", "fomc", "fed", "interest rate", "rate decision",
             "ecb", "boe", "boj", "snb", "rba", "rbnz", "boc", "pmi", "ism",
             "retail sales", "unemployment rate", "jobless claims", "ppi", "producer price",
             "jolts", "adp", "powell", "lagarde", "bailey", "ueda", "zew", "ifo"
         )
-        for g_day in giorni_lavorativi[:7]:
+        for g_day in giorni_lavorativi[:8]:
             try:
                 s_day = g_day.strftime("%Y-%m-%d")
                 e_day = (g_day + pd.Timedelta(days=1)).strftime("%Y-%m-%d")
@@ -1416,19 +1437,19 @@ def carica_calendario_macro_3stelle(v_cache=4):
                     continue
                 df_reset = df_eco_yf.reset_index()
                 for _, row_y in df_reset.iterrows():
-                    paese = str(row_y.get("Country") or row_y.get("Region") or "").strip().upper()
+                    paese = _estrai_campo_riga(row_y, ("country", "region")).upper()
                     if paese not in paesi_major_consentiti:
                         continue
 
-                    titolo_ev = str(row_y.get("Event") or row_y.get("Title") or row_y.iloc[0] or "").strip()
-                    if not titolo_ev or titolo_ev.lower() == "nan":
-                        continue
-                    if not any(k in titolo_ev.lower() for k in kw_3stelle_strict):
+                    titolo_ev = _estrai_campo_riga(row_y, ("event", "title", "index"))
+                    if titolo_ev == "—":
+                        titolo_ev = _pulisci_valore_macro(row_y.iloc[0])
+                    if titolo_ev == "—" or not any(k in titolo_ev.lower() for k in kw_3stelle_strict):
                         continue
 
                     dt_raw = None
-                    for col_dt in ("Event Time", "Date", "Datetime", "index"):
-                        if col_dt in row_y and pd.notna(row_y[col_dt]):
+                    for col_dt in row_y.index:
+                        if any(k_d in str(col_dt).lower() for k_d in ("time", "date", "index")):
                             cand_dt = pd.to_datetime(row_y[col_dt], utc=True, errors="coerce")
                             if pd.notna(cand_dt):
                                 dt_raw = cand_dt
@@ -1437,9 +1458,9 @@ def carica_calendario_macro_3stelle(v_cache=4):
                     if dt_it.weekday() >= 5:
                         continue
 
-                    att_v = str(row_y.get("Actual") or row_y.get("Reported") or "").strip()
-                    prev_v = str(row_y.get("Estimate") or row_y.get("Consensus") or "").strip()
-                    prec_v = str(row_y.get("Prior") or row_y.get("Previous") or "").strip()
+                    att_v = _estrai_campo_riga(row_y, ("actual", "reported", "value"))
+                    prev_v = _estrai_campo_riga(row_y, ("estimate", "consensus", "forecast", "expected"))
+                    prec_v = _estrai_campo_riga(row_y, ("prior", "previous", "last"))
 
                     is_oggi = dt_it.normalize() == oggi_it
                     nome_g = giorni_it.get(dt_it.weekday(), "")
@@ -1451,9 +1472,9 @@ def carica_calendario_macro_3stelle(v_cache=4):
                         "Impatto": "⭐⭐⭐ ALTO",
                         "Area / Valuta": bandiere[paese],
                         "Evento Macroeconomico (3 Stelle)": titolo_ev,
-                        "Attuale": att_v if att_v not in ("", "nan", "None", "NaN") else "—",
-                        "Previsto": prev_v if prev_v not in ("", "nan", "None", "NaN") else "—",
-                        "Precedente": prec_v if prec_v not in ("", "nan", "None", "NaN") else "—",
+                        "Attuale": att_v,
+                        "Previsto": prev_v,
+                        "Precedente": prec_v,
                     })
             except Exception:
                 continue
@@ -1463,7 +1484,6 @@ def carica_calendario_macro_3stelle(v_cache=4):
 
     df_cal = pd.DataFrame(righe_3s).drop_duplicates(subset=["Data_Ord", "Area / Valuta", "Evento Macroeconomico (3 Stelle)"])
     return df_cal.sort_values(by=["Data_Ord", "Ora (IT)"], ascending=True).reset_index(drop=True)
-
 
 # ==============================================================================
 # GESTIONE NAVIGAZIONE MODULI (CON CRONOLOGIA & TASTO INDIETRO INTELLIGENTE)
