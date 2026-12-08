@@ -2050,13 +2050,20 @@ if scelta_modulo == "🏠 Home Page":
             st.button("🧭 Analizza negli 8 Pilastri", use_container_width=True, on_click=_go_8p_pop, key=f"pop_8p_{simbolo_m}")
 
     def _render_card_macro_lente(tk_sym, lbl_titolo, val_str, delta_str, is_positive, key_suffix, is_vix=False):
-        with st.container(border=True):
-            c_txt, c_lente = st.columns([5.2, 1.0])
-            with c_txt:
-                st.markdown(f"<div style='font-size:12.5px; color:#94a3b8; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;'>{lbl_titolo}</div>", unsafe_allow_html=True)
-            with c_lente:
-                if st.button("🔍", key=f"lente_{key_suffix}_{tk_sym}", type="tertiary", help=f"Apri radiografia quantitativa {lbl_titolo}"):
-                    _apri_scheda_macro_rapida(tk_sym, lbl_titolo)
+        c_met, c_ico = st.columns([6.0, 1.0], gap="small")
+        with c_met:
+            if val_str != "N/D":
+                st.metric(
+                    lbl_titolo,
+                    val_str,
+                    delta_str,
+                    delta_color="inverse" if is_vix else "normal"
+                )
+            else:
+                st.metric(lbl_titolo, "N/D", "Dati non disp.", delta_color="off")
+        with c_ico:
+            if st.button("🔍", key=f"lente_{key_suffix}_{tk_sym}", type="tertiary", help=f"Analizza {lbl_titolo}"):
+                _apri_scheda_macro_rapida(tk_sym, lbl_titolo)
 
             if val_str != "N/D":
                 if is_vix:
