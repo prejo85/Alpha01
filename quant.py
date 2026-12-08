@@ -1327,15 +1327,22 @@ def carica_calendario_macro_3stelle():
     ora_it = pd.Timestamp.now(tz="Europe/Rome")
     oggi_it = ora_it.normalize()
 
-    if (ora_it.weekday() == 4 and ora_it.hour >= 21) or ora_it.weekday() >= 5:
-        giorni_a_lun = (7 - ora_it.weekday()) % 7
-        start_dt = oggi_it + pd.Timedelta(days=1 if giorni_a_lun == 0 else giorni_a_lun)
-    else:
-        start_dt = oggi_it
+    # Finestra completa: da Lunedì della settimana scorsa/corrente fino a Venerdì prossimo
+    lunedi_corrente = oggi_it - pd.Timedelta(days=oggi_it.weekday())
+    inizio_finestra = lunedi_corrente - pd.Timedelta(days=7)
+    fine_finestra = lunedi_corrente + pd.Timedelta(days=13)
+
+    # Parole chiave strette dei veri eventi 3 Stelle (Market Mover)
+    kw_3stelle_rigide = (
+        "non-farm", "nonfarm", "payroll", "cpi", "consumer price", "inflation", "pce",
+        "gdp", "gross domestic", "fomc", "federal funds", "interest rate", "rate decision",
+        "monetary policy", "ecb", "boe", "boj", "snb", "rba", "rbnz", "boc",
+        "pmi", "ism", "retail sales", "unemployment rate", "ppi", "producer price",
+        "jolts", "adp", "powell", "lagarde", "bailey", "ueda", "zew", "ifo"
+    )
 
     righe_3s = []
 
-    # FONTE 1: Feed XML Settimana Corrente & Prossima (ForexFactory / FairEconomy)
     urls_xml = [
         "https://faireconomy.media",
         "https://faireconomy.media"
@@ -1351,9 +1358,13 @@ def carica_calendario_macro_3stelle():
                         continue
 
                     titolo_ev = (ev.findtext("title") or "").strip()
+                    if not titolo_ev or not any(k in titolo_ev.lower() for k in kw_3stelle_rigide):
+                        continue
+
                     valuta = (ev.findtext("country") or "").strip().upper()
                     data_raw = (ev.findtext("date") or "").strip()
                     ora_raw = (ev.findtext("time") or "").strip().lower()
+                    attuale = (ev.findtext("actual") or "").strip() or "—"
                     previsto = (ev.findtext("forecast") or "").strip() or "—"
                     precedente = (ev.findtext("previous") or "").strip() or "—"
 
@@ -1375,7 +1386,7 @@ def carica_calendario_macro_3stelle():
                         dt_it = dt_base.tz_localize("Europe/Rome")
                         ora_str_it = "Giornata"
 
-                    if dt_it.normalize() < start_dt or dt_it.weekday() >= 5:
+                    if dt_it.weekday() >= 5 or not (inizio_finestra <= dt_it.normalize() <= fine_finestra):
                         continue
 
                     is_oggi = dt_it.normalize() == oggi_it
@@ -1389,59 +1400,12 @@ def carica_calendario_macro_3stelle():
                         "Impatto": "⭐⭐⭐ ALTO",
                         "Area / Valuta": bandiere.get(valuta, f"🌐 {valuta}"),
                         "Evento Macroeconomico (3 Stelle)": titolo_ev,
+                        "Attuale": attuale,
                         "Previsto": previsto,
                         "Precedente": precedente,
                     })
         except Exception:
             continue
-
-    # FONTE 2 (Fallback): Yahoo Finance Economic Calendar
-    if not righe_3s:
-        try:
-            end_dt = start_dt + pd.Timedelta(days=7)
-            cal_yf = yf.Calendars(start=start_dt.strftime("%Y-%m-%d"), end=end_dt.strftime("%Y-%m-%d"))
-            df_eco_yf = cal_yf.get_economic_events_calendar(limit=250)
-            if df_eco_yf is not None and not df_eco_yf.empty:
-                df_reset = df_eco_yf.reset_index()
-                for _, row_y in df_reset.iterrows():
-                    titolo_ev = str(row_y.get("Event") or row_y.get("Title") or row_y.iloc[0] or "").strip()
-                    if not titolo_ev or titolo_ev.lower() == "nan":
-                        continue
-
-                    dt_raw = None
-                    for col_dt in ("Event Time", "Date", "Datetime", "index"):
-                        if col_dt in row_y and pd.notna(row_y[col_dt]):
-                            cand_dt = pd.to_datetime(row_y[col_dt], utc=True, errors="coerce")
-                            if pd.notna(cand_dt):
-                                dt_raw = cand_dt
-                                break
-                    if dt_raw is None:
-                        continue
-
-                    dt_it = dt_raw.tz_convert("Europe/Rome")
-                    if dt_it.normalize() < start_dt or dt_it.weekday() >= 5:
-                        continue
-
-                    paese = str(row_y.get("Country") or row_y.get("Region") or "US").strip().upper()
-                    prev_v = str(row_y.get("Estimate") or row_y.get("Consensus") or "").strip()
-                    prec_v = str(row_y.get("Prior") or row_y.get("Previous") or "").strip()
-
-                    is_oggi = dt_it.normalize() == oggi_it
-                    nome_g = giorni_it.get(dt_it.weekday(), "")
-                    tab_giorno = f"🔥 OGGI ({dt_it.strftime('%d/%m')})" if is_oggi else f"📅 {nome_g} {dt_it.strftime('%d/%m')}"
-
-                    righe_3s.append({
-                        "Tab_Giorno": tab_giorno,
-                        "Data_Ord": dt_it.strftime("%Y-%m-%d"),
-                        "Ora (IT)": dt_it.strftime("%H:%M"),
-                        "Impatto": "⭐⭐⭐ ALTO",
-                        "Area / Valuta": bandiere.get(paese, f"🌐 {paese}"),
-                        "Evento Macroeconomico (3 Stelle)": titolo_ev,
-                        "Previsto": prev_v if prev_v not in ("", "nan", "None", "NaN") else "—",
-                        "Precedente": prec_v if prec_v not in ("", "nan", "None", "NaN") else "—",
-                    })
-        except Exception:
-            pass
 
     if not righe_3s:
         return pd.DataFrame()
@@ -2133,7 +2097,6 @@ if scelta_modulo == "🏠 Home Page":
     df_macro_3s = carica_calendario_macro_3stelle()
 
     if not df_macro_3s.empty:
-        # Estrae l'elenco ordinato dei giorni lavorativi disponibili (es. OGGI, Lunedì, Martedì...)
         giorni_disponibili = list(dict.fromkeys(df_macro_3s["Tab_Giorno"].tolist()))
         st.caption("💡 Clicca sulle linguette dei giorni lavorativi per scorrere tutte le notizie macro ad alto impatto (3 Stelle) in orario italiano.")
 
@@ -2141,7 +2104,7 @@ if scelta_modulo == "🏠 Home Page":
         for tab_g, nome_tab_g in zip(tabs_giorni, giorni_disponibili):
             with tab_g:
                 df_g_sel = df_macro_3s[df_macro_3s["Tab_Giorno"] == nome_tab_g][
-                    ["Ora (IT)", "Impatto", "Area / Valuta", "Evento Macroeconomico (3 Stelle)", "Previsto", "Precedente"]
+                    ["Ora (IT)", "Impatto", "Area / Valuta", "Evento Macroeconomico (3 Stelle)", "Attuale", "Previsto", "Precedente"]
                 ].reset_index(drop=True)
 
                 if "OGGI" in nome_tab_g:
@@ -2154,9 +2117,7 @@ if scelta_modulo == "🏠 Home Page":
                     height=min(300, 42 + len(df_g_sel) * 36)
                 )
     else:
-        st.info("✅ Nessun evento macroeconomico a 3 Stelle trovato per i prossimi giorni lavorativi.")
-
-    st.markdown("---")
+        st.info("✅ Nessun evento macroeconomico a 3 Stelle trovato per la finestra selezionata.")
 
     # 5. HUB STUDI DIVISI PER CATEGORIA (PANNELLI INTERATTIVI)
     st.markdown("##### 🗂️ 5. Esplora i Laboratori Quantitativi per Categoria")
