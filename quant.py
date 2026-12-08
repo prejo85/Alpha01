@@ -2051,45 +2051,33 @@ if scelta_modulo == "🏠 Home Page":
 
     st.markdown("""
     <style>
-    div[class*="st-key-lente_"] {
-        position: relative !important;
-        z-index: 99 !important;
-        margin-top: -115px !important;
-        margin-bottom: 88px !important;
-        margin-left: 145px !important;
-        width: 28px !important;
-    }
     div[class*="st-key-lente_"] button {
         background: transparent !important;
         border: none !important;
         box-shadow: none !important;
-        padding: 0 !important;
+        padding: 0 4px !important;
         min-height: 0 !important;
         height: 22px !important;
-        width: 24px !important;
-        font-size: 13px !important;
-        opacity: 0.85 !important;
-    }
-    div[class*="st-key-lente_"] button:hover {
-        opacity: 1.0 !important;
-        transform: scale(1.2) !important;
+        line-height: 1 !important;
+        font-size: 14px !important;
     }
     </style>
     """, unsafe_allow_html=True)
 
     def _render_card_macro_lente(tk_sym, lbl_titolo, val_str, delta_str, is_positive, key_suffix, is_vix=False):
         key_pulita = re.sub(r"[^a-zA-Z0-9]", "", f"{key_suffix}_{tk_sym}")
+        if st.button(f"{lbl_titolo}  🔍", key=f"lente_{key_pulita}", help=f"Apri radiografia quantitativa {lbl_titolo}"):
+            _apri_scheda_macro_rapida(tk_sym, lbl_titolo)
         if val_str != "N/D":
             st.metric(
-                lbl_titolo,
-                val_str,
-                delta_str,
+                label=lbl_titolo,
+                label_visibility="collapsed",
+                value=val_str,
+                delta=delta_str,
                 delta_color="inverse" if is_vix else "normal"
             )
         else:
-            st.metric(lbl_titolo, "N/D", "Dati non disp.", delta_color="off")
-        if st.button("🔍", key=f"lente_{key_pulita}", help=f"Analizza {lbl_titolo}"):
-            _apri_scheda_macro_rapida(tk_sym, lbl_titolo)
+            st.metric(label=lbl_titolo, label_visibility="collapsed", value="N/D", delta="Dati non disp.", delta_color="off")
 
     # 1A. FASCIA MACRO: 4 INDICI CHIAVE
     st.markdown("##### 🌍 1. Termometro Macro & Volatilità Globale")
