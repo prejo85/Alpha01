@@ -1847,14 +1847,76 @@ if scelta_modulo in descrizioni_moduli:
 # ==============================================================================
 if scelta_modulo == "🏠 Home Page":
 
-    h_top1, h_top2 = st.columns([3.2, 1.0])
+    @st.dialog("🤖 Palinsesto & Funzioni Scanner Automatici (Telegram)", width="large")
+    def _mostra_info_scanner():
+        st.markdown("""
+        Tutti i bot girano automaticamente nel cloud tramite **GitHub Actions** e inviano notifiche al tuo bot Telegram secondo questo calendario (**ora solare italiana CET**; con l'ora legale estiva gli orari slittano avanti di **+1 ora**):
+        """)
+        df_bot_info = pd.DataFrame([
+            {
+                "Workflow GitHub": "Vigilante Alert TradingView Pro",
+                "Script": "vigilante_alert_tv.py",
+                "Orario (IT)": "Ogni 30 min (08:00–22:30)",
+                "Giorni": "Lun–Ven",
+                "Invio Telegram": "Solo su segnale",
+                "Cosa controlla / Funzione": "Rottura linee orizzontali, trendline, rettangoli, scadenze verticali, EMA 200 e Z-Score su alerts_geometrici_v2.json"
+            },
+            {
+                "Workflow GitHub": "Sentinella Portafoglio Live & VIX",
+                "Script": "sentinella_portafoglio_vix.py",
+                "Orario (IT)": "Al min :15 (09:15–22:15)",
+                "Giorni": "Lun–Ven",
+                "Invio Telegram": "Solo su allarme",
+                "Cosa controlla / Funzione": "Monitora posizioni_z.json (distanza ≤ 1.5% da SL/TP), correlazione > 0.75, spike VIX (≥ 25 o +15%) e segnali ETF Fineco"
+            },
+            {
+                "Workflow GitHub": "Radar POC Storico & Audit AI",
+                "Script": "radar_poc_serale.py",
+                "Orario (IT)": "17:45 (EU/ITA) | 22:15 (USA/Crypto)",
+                "Giorni": "Lun–Ven",
+                "Invio Telegram": "Solo su segnale",
+                "Cosa controlla / Funzione": "Rimbalzi sul POC Storico (±2.5%) con Score ≥ 70 nell'Audit AI a 6 filtri + candela Marubozu/Engulfing"
+            },
+            {
+                "Workflow GitHub": "Scanner Breakout Swing & 8-Pilastri",
+                "Script": "scanner_breakout_8p.py",
+                "Orario (IT)": "17:55 (EU/ITA) | 22:25 (USA/Crypto)",
+                "Giorni": "Lun–Ven",
+                "Invio Telegram": "Solo su segnale",
+                "Cosa controlla / Funzione": "Rottura Swing High con candela Marubozu (≥ 75%), picco RVOL (≥ 1.3x), CMF > 0 e Score 8-Pilastri ≥ 75"
+            },
+            {
+                "Workflow GitHub": "Routine Giornaliera Serale",
+                "Script": "routine_giornaliera.py",
+                "Orario (IT)": "22:30",
+                "Giorni": "Lun–Ven",
+                "Invio Telegram": "SEMPRE (Report)",
+                "Cosa controlla / Funzione": "Controlla chiusura 1d/1wk su Canvas, target Z-Score su posizioni_z.json ed esposizione Gross/Net del portafoglio"
+            },
+            {
+                "Workflow GitHub": "Routine Settimanale Weekend",
+                "Script": "routine_settimanale.py",
+                "Orario (IT)": "10:00",
+                "Giorni": "Sabato",
+                "Invio Telegram": "SEMPRE (Report)",
+                "Cosa controlla / Funzione": "Pianificazione settimanale con regime S&P 500/VIX e Top 3 setup Breakout/Bottom filtrati da Random Forest AI"
+            }
+        ])
+        st.dataframe(df_bot_info, use_container_width=True, hide_index=True)
+        st.caption("⏱️ Nota: nei momenti di punta GitHub Actions può impiegare 3–10 minuti per avviare il job dalla coda.")
+
+    h_top1, h_top2, h_top3 = st.columns([2.7, 0.75, 0.85])
     with h_top1:
         st.subheader("🧭 Panoramica Mercati, Cross Major, Alert & Calendario Macro")
     with h_top2:
+        if st.button("🤖 Info Scanner", use_container_width=True, key="btn_info_scanner_home"):
+            _mostra_info_scanner()
+    with h_top3:
         if st.button("🔄 Aggiorna Dati Live", use_container_width=True, key="btn_refresh_home"):
             carica_dati_home_live.clear()
             carica_calendario_macro_3stelle.clear()
             st.rerun()
+
             
     db_alert_home, _, _ = gestisci_alert_cloud(azione="leggi")
     db_pf_home = carica_json_cloud("posizioni_z.json")
