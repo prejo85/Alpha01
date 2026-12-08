@@ -212,10 +212,6 @@ def stima_prob_ai(df_in: pd.DataFrame, tipo_setup: str, macro_bull: bool) -> flo
 def esegui_routine_settimanale():
     yf.set_tz_cache_location("/tmp/yf_cache")
 
-    if os.getenv("TEST_TELEGRAM", "").strip().lower() == "true":
-        ora_it = pd.Timestamp.now(tz="Europe/Rome").strftime("%d/%m/%Y %H:%M:%S")
-        invia_telegram(f"🧪 <b>TEST COLLEGAMENTO OK!</b>\nScript: <code>routine_settimanale.py</code>\n⏰ {ora_it}")
-
     df_mac = yf.download(["^GSPC", "^VIX"], period="1y", interval="1d", auto_adjust=True, threads=False, progress=False)
     macro_bull, vix_now = True, 18.0
     if df_mac is not None and not df_mac.empty and isinstance(df_mac.columns, pd.MultiIndex):
@@ -237,11 +233,16 @@ def esegui_routine_settimanale():
         f"<i>Avvio scansione AI dinamica su {len(panieri_live)} panieri live...</i>"
     )
 
+    tot_analizzati = 0
+    tot_promossi = 0
+    riepilogo_panieri = []
+
     for nome_pan, tickers in panieri_live.items():
         if not tickers:
             continue
         print(f"🔍 Scansione {nome_pan} ({len(tickers)} titoli)...")
         candidati = []
+        analizzati_pan = 0
 
         for i in range(0, len(tickers), 40):
             blocco = tickers[i : i + 40]
@@ -252,7 +253,7 @@ def esegui_routine_settimanale():
                     interval="1d",
                     group_by="ticker",
                     auto_adjust=False,
-                    threads=True,
+                    threads=False,
                     progress=False
                 )
             except Exception:
@@ -270,6 +271,7 @@ def esegui_routine_settimanale():
                     if len(df_t) < 260:
                         continue
 
+                    analizzati_pan += 1
                     c_s = df_t["Close"].astype(float)
                     h_s = df_t["High"].astype(float)
                     l_s = df_t["Low"].astype(float)
@@ -324,8 +326,11 @@ def esegui_routine_settimanale():
                 except Exception:
                     continue
 
+        tot_analizzati += analizzati_pan
         candidati.sort(key=lambda x: (x["score"], x["ai"]), reverse=True)
         top3 = candidati[:3]
+        tot_promossi += len(top3)
+        riepilogo_panieri.append(f"• {nome_pan}: <b>{len(top3)}</b> setup su {analizzati_pan} titoli")
 
         if top3:
             righe_pan = [f"🏆 <b>TOP SETUP {nome_pan}:</b>\n"]
@@ -339,6 +344,13 @@ def esegui_routine_settimanale():
                 )
             invia_telegram("\n".join(righe_pan))
 
+    ora_fine = pd.Timestamp.now(tz="Europe/Rome").strftime("%H:%M:%S")
+    msg_chiusura = (
+        f"✅ <b>SCANSIONE SETTIMANALE COMPLETATA</b> ({ora_fine})\n\n"
+        f"📊 <b>Totale analizzati:</b> {tot_analizzati} titoli | <b>Setup validi:</b> {tot_promossi}\n"
+        + "\n".join(riepilogo_panieri)
+    )
+    invia_telegram(msg_chiusura)
     print("✅ Routine settimanale completata.")
 
 
