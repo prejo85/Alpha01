@@ -9,15 +9,15 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-BOT_TOKEN = os.getenv("TELEGRAM_TOKEN")
-CHAT_ID = os.getenv("TELEGRAM_CHAT_ID")
-APP_URL = os.getenv("STREAMLIT_APP_URL", "").rstrip("/")
+BOT_TOKEN = (os.getenv("TELEGRAM_TOKEN") or "").strip()
+CHAT_ID = (os.getenv("TELEGRAM_CHAT_ID") or "2072895073").strip()
+APP_URL = (os.getenv("STREAMLIT_APP_URL") or "").strip().rstrip("/")
 FILE_ALERTS = "alerts_geometrici_v2.json"
 
 
 def invia_telegram(testo):
     if not BOT_TOKEN or not CHAT_ID:
-        print("⚠️ TELEGRAM_TOKEN o TELEGRAM_CHAT_ID mancanti.")
+        print("⚠️ ERRORE SECRETS: TELEGRAM_TOKEN o TELEGRAM_CHAT_ID non letti!")
         return False
     url = f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage"
     payload = {
@@ -28,9 +28,14 @@ def invia_telegram(testo):
     }
     try:
         res = requests.post(url, json=payload, timeout=12)
-        return res.status_code == 200
+        if res.status_code == 200:
+            print("✅ Messaggio inviato correttamente su Telegram!")
+            return True
+        else:
+            print(f"❌ Telegram API Error {res.status_code}: {res.text}")
+            return False
     except Exception as e:
-        print(f"Errore invio Telegram: {e}")
+        print(f"❌ Eccezione connessione Telegram: {e}")
         return False
 
 
@@ -43,6 +48,7 @@ def scarica_dati_tf(ticker, tf):
         interval=intervallo_dl,
         auto_adjust=False,
         multi_level_index=False,
+        threads=False,
         progress=False,
     )
     if df is None or df.empty:
@@ -69,28 +75,31 @@ def verifica_corpo_candela(row_last, soglia_pct):
     corpo = abs(float(row_last["Close"]) - float(row_last["Open"]))
     pct = (corpo / rng) * 100.0
     return (pct >= soglia_pct), round(pct, 1)
-
-
 def esegui_vigilante():
+    yf.set_tz_cache_location("/tmp/yf_cache")
+
     if not os.path.exists(FILE_ALERTS):
         print("Nessun file alerts_geometrici_v2.json trovato.")
-        return
+        return 0, 0
 
     with open(FILE_ALERTS, "r", encoding="utf-8") as f:
         db_alerts = json.load(f)
 
     if not isinstance(db_alerts, dict) or not db_alerts:
         print("Database alert vuoto.")
-        return
+        return 0, 0
 
     modificato = False
     oggi = pd.Timestamp.now(tz="Europe/Rome").normalize().tz_localize(None)
     cache_dati = {}
+    attivi_cnt = 0
+    scattati_cnt = 0
 
     for k_id, cfg in db_alerts.items():
         if not isinstance(cfg, dict) or cfg.get("Stato") != "ATTIVO":
             continue
 
+        attivi_cnt += 1
         ticker = str(cfg.get("Ticker", "")).strip().upper()
         tf = str(cfg.get("Timeframe", "1d")).strip()
         tf_label = str(cfg.get("Timeframe_Label", tf))
@@ -192,14 +201,23 @@ def esegui_vigilante():
                 db_alerts[k_id]["Stato"] = "SCATTATO"
                 db_alerts[k_id]["Data_Scatto"] = pd.Timestamp.now(tz="Europe/Rome").strftime("%Y-%m-%d %H:%M")
                 modificato = True
+                scattati_cnt += 1
                 print(f"✅ Alert inviato per {ticker} ({k_id})")
 
     if modificato:
         with open(FILE_ALERTS, "w", encoding="utf-8") as f:
             json.dump(db_alerts, f, indent=4)
 
+    return attivi_cnt, scattati_cnt
+
 
 if __name__ == "__main__":
-    esegui_vigilante()
-if os.getenv("TEST_TELEGRAM", "").lower() == "true":
-    invia_telegram(f"🧪 <b>TEST COLLEGAMENTO OK!</b>\nModulo attivo: <code>{os.path.basename(__file__)}</code>\n⏰ Orario server: {pd.Timestamp.now(tz='Europe/Rome').strftime('%d/%m/%Y %H:%M:%S')}")
+    n_attivi, n_scattati = esegui_vigilante()
+    if os.getenv("TEST_TELEGRAM", "").strip().lower() == "true":
+        ora_it = pd.Timestamp.now(tz="Europe/Rome").strftime("%d/%m/%Y %H:%M:%S")
+        invia_telegram(
+            f"🧪 <b>TEST COLLEGAMENTO OK!</b>\n"
+            f"Modulo: <code>{os.path.basename(__file__)}</code>\n"
+            f"📌 <b>Alert attivi controllati:</b> {n_attivi} | <b>Scattati ora:</b> {n_scattati}\n"
+            f"⏰ {ora_it}"
+        )
