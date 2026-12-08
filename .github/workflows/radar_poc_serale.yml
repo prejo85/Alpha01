@@ -26,5 +26,6 @@ jobs:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           STREAMLIT_APP_URL: ${{ secrets.STREAMLIT_APP_URL }}
+          TEST_TELEGRAM: ${{ github.event_name == 'workflow_dispatch' && 'true' || 'false' }}
           MERCATO_TARGET: ${{ github.event.schedule == '45 16 * * 1-5' && 'EU' || 'ALL' }}
         run: python radar_poc_serale.py
