@@ -19,7 +19,7 @@ RISCHIO_PCT = float(os.getenv("RISCHIO_TRADE_PCT", "1.0"))
 
 def invia_telegram(testo):
     if not BOT_TOKEN or not CHAT_ID:
-        print("⚠️ TELEGRAM_TOKEN o TELEGRAM_CHAT_ID mancanti.")
+        print("⚠️ ERRORE SECRETS: TELEGRAM_TOKEN o TELEGRAM_CHAT_ID non letti!")
         return False
     url = f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage"
     payload = {
@@ -30,56 +30,38 @@ def invia_telegram(testo):
     }
     try:
         res = requests.post(url, json=payload, timeout=12)
-        return res.status_code == 200
+        if res.status_code == 200:
+            print("✅ Messaggio inviato correttamente su Telegram!")
+            return True
+        else:
+            print(f"❌ Telegram API Error {res.status_code}: {res.text}")
+            return False
     except Exception as e:
-        print(f"Errore Telegram: {e}")
+        print(f"❌ Eccezione connessione Telegram: {e}")
         return False
-
-
-def _parse_mc(val):
-    try:
-        s = str(val).replace("$", "").replace(",", "").strip().upper()
-        if s.endswith("T"):
-            return float(s[:-1]) * 1e12
-        if s.endswith("B"):
-            return float(s[:-1]) * 1e9
-        if s.endswith("M"):
-            return float(s[:-1]) * 1e6
-        return float(s)
-    except Exception:
-        return 0.0
 
 
 def ottieni_tutti_i_panieri(mercato="ALL"):
     panieri = {}
-    headers_nq = {
-        "User-Agent": "Mozilla/5.0",
-        "Accept": "application/json, text/plain, */*",
-        "Origin": "https://nasdaq.com",
-        "Referer": "https://nasdaq.com"
-    }
 
-    # 1. PANIERI USA (S&P 500 completo)
+    # 1. PANIERI USA (Top 500 per Market Cap via Yahoo Screener)
     if mercato in ("USA", "ALL"):
         try:
-            res = requests.get(
-                "https://nasdaq.com",
-                headers=headers_nq,
-                timeout=15
-            )
-            if res.status_code == 200:
-                rows = res.json().get("data", {}).get("rows", [])
-                cand = []
-                for r in rows:
-                    sym = str(r.get("symbol", "")).strip()
-                    if sym and sym.isalpha() and len(sym) <= 5:
-                        mc = _parse_mc(r.get("marketCap", "0"))
-                        if mc > 0:
-                            cand.append((sym, mc))
-                cand.sort(key=lambda x: x[1], reverse=True)
-                panieri["🇺🇸 USA — S&P 500 (Top 500)"] = ("SPY", [s for s, _ in cand[:500]])
+            q_us = yf.EquityQuery("and", [
+                yf.EquityQuery("eq", ["region", "us"]),
+                yf.EquityQuery("is-in", ["exchange", "NMS", "NYQ"])
+            ])
+            usa_syms = []
+            for offset in (0, 250):
+                res_us = yf.screen(q_us, size=250, offset=offset, sortField="intradaymarketcap", sortAsc=False)
+                for q in res_us.get("quotes", []):
+                    sym = str(q.get("symbol", "")).strip()
+                    if sym and "." not in sym and "-" not in sym:
+                        usa_syms.append(sym)
+            if usa_syms:
+                panieri["🇺🇸 USA — S&P 500 (Top 500)"] = ("SPY", list(dict.fromkeys(usa_syms))[:500])
         except Exception as e:
-            print(f"Errore download S&P 500: {e}")
+            print(f"Errore download USA: {e}")
 
     # 2. PANIERE ITALIA (FTSE MIB + Mid Cap .MI)
     if mercato in ("EU", "ITA", "ALL"):
@@ -105,15 +87,22 @@ def ottieni_tutti_i_panieri(mercato="ALL"):
         if eu_list:
             panieri["🇪🇺 EUROPA — DAX, CAC, IBEX & AEX"] = ("^STOXX50E", list(dict.fromkeys(eu_list)))
 
-    # 4. PANIERE CRYPTO (Top 50 Capitalizzazione via CoinPaprika)
+    # 4. PANIERE CRYPTO (Top Capitalizzazione via Yahoo Screener Crypto)
     if mercato in ("CRYPTO", "ALL"):
-        stable = {"USDT", "USDC", "DAI", "FDUSD", "TUSD", "USDE", "BUSD", "USDS", "PYUSD", "WBTC", "STETH"}
         try:
-            res_cp = requests.get("https://coinpaprika.com", timeout=15)
-            if res_cp.status_code == 200:
-                dati_cp = sorted(res_cp.json(), key=lambda x: int(x.get("rank") or 999999))
-                coins = [f"{str(c.get('symbol', '')).upper()}-USD" for c in dati_cp if str(c.get("symbol", "")).upper() not in stable and str(c.get("symbol", "")).isalnum()]
-                panieri["🪙 CRYPTO — Top 50 Market Cap"] = ("BTC-USD", list(dict.fromkeys(coins))[:50])
+            q_cr = yf.EquityQuery("and", [
+                yf.EquityQuery("eq", ["currency", "USD"]),
+                yf.EquityQuery("gt", ["intradaymarketcap", 500000000])
+            ])
+            res_cr = yf.screen(q_cr, size=60, sortField="intradaymarketcap", sortAsc=False, predefined="all_cryptocurrencies_us")
+            stable_pref = ("USDT-", "USDC-", "DAI-", "FDUSD-", "TUSD-", "USDE-", "BUSD-", "USDS-", "PYUSD-", "WBTC-", "STETH-", "WSTETH-")
+            coins = [
+                str(q.get("symbol", "")).strip()
+                for q in res_cr.get("quotes", [])
+                if str(q.get("symbol", "")).endswith("-USD") and not str(q.get("symbol", "")).startswith(stable_pref)
+            ]
+            if coins:
+                panieri["🪙 CRYPTO — Top Market Cap"] = ("BTC-USD", list(dict.fromkeys(coins))[:45])
         except Exception as e:
             print(f"Errore download Crypto: {e}")
 
@@ -192,10 +181,6 @@ def valuta_breakout_8_pilastri(ticker, df_t, bm_close, benchmark_tk, rng_mc):
 
     p_now = float(c_s.iloc[-1])
 
-    # Filtro 0: Anti-Gap Earnings (> 12 giorni)
-    if check_earnings_antigap(ticker) <= 12:
-        return None
-
     # --- CONTROLLO TRIGGER TECNICO: ROTTURA SWING HIGH + MARUBOZU + RVOL ---
     ord_sw = 5
     sh_indices = argrelextrema(h_s.values[:-1], np.greater_equal, order=ord_sw)[0]
@@ -222,12 +207,10 @@ def valuta_breakout_8_pilastri(ticker, df_t, bm_close, benchmark_tk, rng_mc):
     if np.isnan(cmf_20):
         cmf_20 = 0.0
 
-    # Breakout convalidato: Close > Swing High + Marubozu >= 75% + RVOL >= 1.3x + CMF > 0
     if not (p_now > livello_sh and body_last > 0 and pct_maru >= 75.0 and rvol_now >= 1.30 and cmf_20 > 0.0):
         return None
 
     # --- CALCOLO SCORE 8 PILASTRI (0 - 100) ---
-    # 1. ATH 1Y & RS 3M (15 pt)
     c_1y = c_s.tail(252)
     nuovi_max_1y = int(((c_1y >= c_1y.cummax()) & (c_1y > c_1y.shift(1).fillna(0))).sum())
     rs_3m = 0.0
@@ -237,27 +220,22 @@ def valuta_breakout_8_pilastri(ticker, df_t, bm_close, benchmark_tk, rng_mc):
             rs_3m = float(((c_s.iloc[-1] / c_s.iloc[-64] - 1.0) - (bm_al.iloc[-1] / bm_al.iloc[-64] - 1.0)) * 100.0)
     pt_1 = (9 if nuovi_max_1y >= 15 else (5 if nuovi_max_1y >= 5 else 0)) + (6 if rs_3m > 0 else 0)
 
-    # 2. PAC 36 Mesi (10 pt)
     irr_pac = calcola_irr_pac(c_s.resample("ME").last().dropna().tail(36).values)
     pt_2 = 10 if irr_pac >= 10.0 else (6 if irr_pac > 0.0 else 0)
 
-    # 3. Distanza SMA 200 (10 pt)
     sma200 = float(c_s.rolling(200).mean().iloc[-1])
     dist_sma200 = ((p_now - sma200) / sma200) * 100.0 if sma200 > 0 else 0.0
     pt_3 = 10 if 0.0 <= dist_sma200 <= 35.0 else (5 if dist_sma200 > 35.0 else 0)
 
-    # 4. Triple-POC Storico & Recente 90g (15 pt)
     poc_st = calcola_poc(df_t, div=80)
     poc_90 = calcola_poc(df_t.tail(90), div=60)
     sopra_st = (poc_st is not None) and (p_now >= poc_st)
     sopra_90 = (poc_90 is not None) and (p_now >= poc_90)
     pt_4 = 15 if (sopra_st and sopra_90) else (8 if (sopra_st or sopra_90) else 0)
 
-    # 5. Hurst 126g (15 pt)
     hurst_v = calcola_hurst(np.log(c_s.tail(126).values))
     pt_5 = 15 if hurst_v > 0.55 else (12 if hurst_v < 0.45 else 5)
 
-    # 6. Shuffle Drift & Ergodicità (15 pt)
     lr_arr = np.log(c_s / c_s.shift(1)).dropna().values
     cagr_ann = ((p_now / float(c_s.iloc[0])) ** (252.0 / len(lr_arr)) - 1.0) * 100.0
     _, pv_drift = stats.ttest_1samp(lr_arr, 0.0)
@@ -266,12 +244,10 @@ def valuta_breakout_8_pilastri(ticker, df_t, bm_close, benchmark_tk, rng_mc):
     erg_idx = (g_erg / (mu_a * 100.0)) if mu_a > 0 else 0.0
     pt_6 = (8 if (cagr_ann > 0 and pv_drift < 0.05) else (4 if cagr_ann > 0 else 0)) + (7 if (erg_idx >= 0.50 and g_erg > 0) else (3 if g_erg > 0 else 0))
 
-    # 7. Volatilità 30g & Drawdown (10 pt)
     vol_30d = pd.Series(lr_arr).rolling(30).std() * np.sqrt(252) * 100.0
     dd_ath = ((p_now - float(h_s.max())) / float(h_s.max())) * 100.0
     pt_7 = (5 if dd_ath >= -50.0 else 0) + (5 if (float(vol_30d.diff(7).iloc[-1]) < 0 or float(vol_30d.iloc[-1]) < 45.0) else 0)
 
-    # 8. Monte Carlo VaR 95% vs Stop Loss Swing Low (10 pt)
     sl_swing = float(l_s.iloc[ultimo_sh_idx:].min())
     dist_sl = max(0.0001, p_now - sl_swing)
     dist_sl_pct = (dist_sl / p_now) * 100.0
@@ -285,6 +261,10 @@ def valuta_breakout_8_pilastri(ticker, df_t, bm_close, benchmark_tk, rng_mc):
 
     score_tot = pt_1 + pt_2 + pt_3 + pt_4 + pt_5 + pt_6 + pt_7 + pt_8
     if score_tot < 75:
+        return None
+
+    # Controllo trimestrale solo sui titoli già promossi dall'8-Pilastri
+    if check_earnings_antigap(ticker) <= 12:
         return None
 
     dec = 4 if ("-USD" in ticker or "=X" in ticker) else 2
@@ -304,12 +284,15 @@ def valuta_breakout_8_pilastri(ticker, df_t, bm_close, benchmark_tk, rng_mc):
         "hurst": round(hurst_v, 2),
         "rs_3m": round(rs_3m, 1),
     }
+
+
 def scansiona_breakout_paniere(nome_paniere, benchmark_tk, lista_tickers):
     print(f"🚀 Avvio scansione Breakout 8P su {nome_paniere} ({len(lista_tickers)} strumenti)...")
     rng_mc = np.random.default_rng(seed=42)
     segnali = []
+    analizzati = 0
 
-    df_bm = yf.download(tickers=benchmark_tk, period="3y", interval="1d", auto_adjust=True, multi_level_index=False, progress=False)
+    df_bm = yf.download(tickers=benchmark_tk, period="3y", interval="1d", auto_adjust=True, multi_level_index=False, threads=False, progress=False)
     bm_close = df_bm["Close"].astype(float).dropna() if (df_bm is not None and not df_bm.empty) else pd.Series(dtype=float)
 
     for i in range(0, len(lista_tickers), 40):
@@ -321,7 +304,7 @@ def scansiona_breakout_paniere(nome_paniere, benchmark_tk, lista_tickers):
                 interval="1d",
                 group_by="ticker",
                 auto_adjust=False,
-                threads=True,
+                threads=False,
                 progress=False,
             )
         except Exception:
@@ -339,6 +322,7 @@ def scansiona_breakout_paniere(nome_paniere, benchmark_tk, lista_tickers):
                 if len(df_t) < 260:
                     continue
 
+                analizzati += 1
                 res = valuta_breakout_8_pilastri(tk, df_t, bm_close, benchmark_tk, rng_mc)
                 if res:
                     segnali.append(res)
@@ -364,12 +348,32 @@ def scansiona_breakout_paniere(nome_paniere, benchmark_tk, lista_tickers):
     else:
         print(f"⚪ Nessun Breakout 8-Pilastri rilevato oggi su {nome_paniere}")
 
+    return analizzati, len(segnali)
+
 
 if __name__ == "__main__":
+    yf.set_tz_cache_location("/tmp/yf_cache")
+
+    if os.getenv("TEST_TELEGRAM", "").strip().lower() == "true":
+        ora_it = pd.Timestamp.now(tz="Europe/Rome").strftime("%d/%m/%Y %H:%M:%S")
+        invia_telegram(f"🧪 <b>TEST COLLEGAMENTO OK!</b>\nModulo: <code>{os.path.basename(__file__)}</code>\n⏰ {ora_it}")
+
     mercato_target = os.getenv("MERCATO_TARGET", "ALL").upper()
     tutti_panieri = ottieni_tutti_i_panieri(mercato_target)
+
+    tot_an, tot_seg = 0, 0
+    riepilogo = []
     for nome_p, (bench_tk, lista_tk) in tutti_panieri.items():
         if lista_tk:
-            scansiona_breakout_paniere(nome_p, bench_tk, lista_tk)
-if os.getenv("TEST_TELEGRAM", "").lower() == "true":
-    invia_telegram(f"🧪 <b>TEST COLLEGAMENTO OK!</b>\nModulo attivo: <code>{os.path.basename(__file__)}</code>\n⏰ Orario server: {pd.Timestamp.now(tz='Europe/Rome').strftime('%d/%m/%Y %H:%M:%S')}")
+            an_p, seg_p = scansiona_breakout_paniere(nome_p, bench_tk, lista_tk)
+            tot_an += an_p
+            tot_seg += seg_p
+            riepilogo.append(f"• {nome_p}: <b>{seg_p}</b> breakout su {an_p} titoli")
+
+    if os.getenv("TEST_TELEGRAM", "").strip().lower() == "true" or tot_seg > 0:
+        ora_fine = pd.Timestamp.now(tz="Europe/Rome").strftime("%H:%M:%S")
+        invia_telegram(
+            f"✅ <b>SCANNER BREAKOUT 8-PILASTRI COMPLETATO</b> ({ora_fine})\n\n"
+            f"📊 <b>Analizzati:</b> {tot_an} titoli | <b>Breakout validi:</b> {tot_seg}\n"
+            + "\n".join(riepilogo)
+        )
