@@ -1974,7 +1974,7 @@ if scelta_modulo == "🏠 Home Page":
         h_s = df_q["High"].astype(float).reindex(c_s.index).ffill()
         l_s = df_q["Low"].astype(float).reindex(c_s.index).ffill()
 
-        dec = 4 if ("=X" in simbolo_m or "-USD" in simbolo_m and float(c_s.iloc[-1]) < 10) else 2
+        dec = 4 if ("=X" in simbolo_m or ("-USD" in simbolo_m and float(c_s.iloc[-1]) < 10)) else 2
         p_now = float(c_s.iloc[-1])
         ath_5y = float(h_s.max())
         dd_5y = ((p_now - ath_5y) / ath_5y) * 100.0 if ath_5y > 0 else 0.0
@@ -2013,7 +2013,6 @@ if scelta_modulo == "🏠 Home Page":
         with k4:
             st.metric("🌀 Z-Score & RSI", f"Z: {z_now:+.2f}", f"RSI(14): {rsi_now:.1f} | ATR: {atr_now:.{dec}f}", delta_color="off")
 
-        # Sintesi operativa immediata
         trend_txt = "sopra" if p_now >= ema200_now else "sotto"
         poc_txt = "sopra" if (poc_st and p_now >= poc_st) else "sotto"
         st.info(
@@ -2021,7 +2020,6 @@ if scelta_modulo == "🏠 Home Page":
             f"Il regime statistico è **{reg_h}** (`H={hurst_v:.2f}`) con tensione **Z-Score = {z_now:+.2f}** e **RSI = {rsi_now:.1f}**."
         )
 
-        # Grafico pulito ultimo anno con EMA 200 e livelli POC
         df_p = df_q.tail(252)
         fig_pop = grp.Figure()
         fig_pop.add_trace(grp.Candlestick(
@@ -2051,7 +2049,34 @@ if scelta_modulo == "🏠 Home Page":
                 naviga_a("🧭 Scanner Quantitativo 8-Pilastri")
             st.button("🧭 Analizza negli 8 Pilastri", use_container_width=True, on_click=_go_8p_pop, key=f"pop_8p_{simbolo_m}")
 
-    # 1A. FASCIA MACRO: 4 INDICI CHIAVE (VIX invariato con delta_color="inverse")
+    def _render_card_macro_lente(tk_sym, lbl_titolo, val_str, delta_str, is_positive, key_suffix, is_vix=False):
+        with st.container(border=True):
+            c_txt, c_lente = st.columns([5.2, 1.0])
+            with c_txt:
+                st.markdown(f"<div style='font-size:12.5px; color:#94a3b8; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;'>{lbl_titolo}</div>", unsafe_allow_html=True)
+            with c_lente:
+                if st.button("🔍", key=f"lente_{key_suffix}_{tk_sym}", type="tertiary", help=f"Apri radiografia quantitativa {lbl_titolo}"):
+                    _apri_scheda_macro_rapida(tk_sym, lbl_titolo)
+
+            if val_str != "N/D":
+                if is_vix:
+                    col_badge = "#22c55e" if not is_positive else "#ef4444"
+                    bg_badge = "rgba(34, 197, 94, 0.14)" if not is_positive else "rgba(239, 68, 68, 0.14)"
+                else:
+                    col_badge = "#22c55e" if is_positive else "#ef4444"
+                    bg_badge = "rgba(34, 197, 94, 0.14)" if is_positive else "rgba(239, 68, 68, 0.14)"
+                freccia = "↑" if is_positive else "↓"
+                st.markdown(f"""
+                    <div style='font-size:1.55rem; font-weight:700; color:#f8fafc; line-height:1.15; margin:2px 0 6px 0;'>{val_str}</div>
+                    <div style='display:inline-block; background:{bg_badge}; color:{col_badge}; font-size:12px; font-weight:600; padding:2px 8px; border-radius:999px;'>{freccia} {delta_str}</div>
+                """, unsafe_allow_html=True)
+            else:
+                st.markdown("""
+                    <div style='font-size:1.55rem; font-weight:700; color:#f8fafc; line-height:1.15; margin:2px 0 6px 0;'>N/D</div>
+                    <div style='display:inline-block; background:rgba(148,163,184,0.12); color:#94a3b8; font-size:12px; padding:2px 8px; border-radius:999px;'>Dati non disp.</div>
+                """, unsafe_allow_html=True)
+
+    # 1A. FASCIA MACRO: 4 INDICI CHIAVE (LENTE COMPATTA IN ALTO A DESTRA)
     st.markdown("##### 🌍 1. Termometro Macro & Volatilità Globale")
     m_specs = [
         ("^GSPC", "🇺🇸 S&P 500", False),
@@ -2064,18 +2089,14 @@ if scelta_modulo == "🏠 Home Page":
         with cols_macro[idx_mc]:
             info_m = macro_dati.get(tk_m)
             if info_m:
-                p_m = info_m["prezzo"]
-                c_1d = info_m["chg_1d"]
-                dd_m = info_m["dd_6m"]
+                p_m, c_1d, dd_m = info_m["prezzo"], info_m["chg_1d"], info_m["dd_6m"]
                 val_str = f"{p_m:,.2f}" if p_m < 10000 else f"{p_m:,.0f}"
                 sub_str = f"{c_1d:+.2f}% oggi | DD 6M: {dd_m:.1f}%"
-                st.metric(lbl_m, val_str, sub_str, delta_color="inverse" if is_vix else "normal")
+                _render_card_macro_lente(tk_m, lbl_m, val_str, sub_str, (c_1d >= 0), "mc", is_vix=is_vix)
             else:
-                st.metric(lbl_m, "N/D", "Dati non disponibili", delta_color="off")
-            if st.button(f"🔍 Analizza {lbl_m.split(' ', 1)[1]}", key=f"btn_pop_mc_{tk_m}", use_container_width=True):
-                _apri_scheda_macro_rapida(tk_m, lbl_m)
+                _render_card_macro_lente(tk_m, lbl_m, "N/D", "", True, "mc", is_vix=is_vix)
 
-    # 1B. MATRICE VALUTE SPECULARI (2 RIGHE x 5 COLONNE + POPUP RIEPILOGATIVO)
+    # 1B. MATRICE VALUTE SPECULARI (LENTE COMPATTA IN ALTO A DESTRA SU OGNI CARD)
     st.markdown("##### 💱 Matrice Valute & Correlazioni Speculari (Sopra: USD Denominatore / DXY — Sotto: USD Numeratore / Euro)")
 
     fx_riga_sopra = [
@@ -2090,12 +2111,10 @@ if scelta_modulo == "🏠 Home Page":
         with cols_fx_top[idx_ft]:
             info_ft = macro_dati.get(tk_ft)
             if info_ft:
-                st.metric(lbl_ft, f"{info_ft['prezzo']:.{dec_ft}f}", f"{info_ft['chg_1d']:+.2f}% oggi", delta_color="normal")
+                c_1d = info_ft["chg_1d"]
+                _render_card_macro_lente(tk_ft, lbl_ft, f"{info_ft['prezzo']:.{dec_ft}f}", f"{c_1d:+.2f}% oggi", (c_1d >= 0), "fxt")
             else:
-                st.metric(lbl_ft, "N/D", "Dati non disp.", delta_color="off")
-            nome_breve_ft = lbl_ft.split(" ", 1)[1]
-            if st.button(f"🔍 {nome_breve_ft}", key=f"btn_pop_fxt_{tk_ft}", use_container_width=True):
-                _apri_scheda_macro_rapida(tk_ft, lbl_ft)
+                _render_card_macro_lente(tk_ft, lbl_ft, "N/D", "", True, "fxt")
 
     fx_riga_sotto = [
         ("CHF=X", "🇺🇸/🇨🇭 USD / CHF (Inv. EUR)", 4),
@@ -2109,13 +2128,10 @@ if scelta_modulo == "🏠 Home Page":
         with cols_fx_bot[idx_fb]:
             info_fb = macro_dati.get(tk_fb)
             if info_fb:
-                st.metric(lbl_fb, f"{info_fb['prezzo']:.{dec_fb}f}", f"{info_fb['chg_1d']:+.2f}% oggi", delta_color="normal")
+                c_1d = info_fb["chg_1d"]
+                _render_card_macro_lente(tk_fb, lbl_fb, f"{info_fb['prezzo']:.{dec_fb}f}", f"{c_1d:+.2f}% oggi", (c_1d >= 0), "fxb")
             else:
-                st.metric(lbl_fb, "N/D", "Dati non disp.", delta_color="off")
-            nome_breve_fb = lbl_fb.split(" ", 1)[1].split(" (")[0]
-            if st.button(f"🔍 {nome_breve_fb}", key=f"btn_pop_fxb_{tk_fb}", use_container_width=True):
-                _apri_scheda_macro_rapida(tk_fb, lbl_fb)
-
+                _render_card_macro_lente(tk_fb, lbl_fb, "N/D", "", True, "fxb")
 
     st.markdown("---")
 
