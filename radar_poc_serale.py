@@ -41,20 +41,70 @@ def invia_telegram(testo):
         return False
 
 
-def _parse_mc(val):
-    try:
-        s = str(val).replace("$", "").replace(",", "").strip().upper()
-        if s.endswith("T"):
-            return float(s[:-1]) * 1e12
-        if s.endswith("B"):
-            return float(s[:-1]) * 1e9
-        if s.endswith("M"):
-            return float(s[:-1]) * 1e6
-        return float(s)
-    except Exception:
-        return 0.0
+def ottieni_tutti_i_panieri(mercato="ALL"):
+    panieri = {}
 
+    # 1. PANIERI USA (Top 500 per Market Cap via Yahoo Screener)
+    if mercato in ("USA", "ALL"):
+        try:
+            q_us = yf.EquityQuery("and", [
+                yf.EquityQuery("eq", ["region", "us"]),
+                yf.EquityQuery("is-in", ["exchange", "NMS", "NYQ"])
+            ])
+            usa_syms = []
+            for offset in (0, 250):
+                res_us = yf.screen(q_us, size=250, offset=offset, sortField="intradaymarketcap", sortAsc=False)
+                for q in res_us.get("quotes", []):
+                    sym = str(q.get("symbol", "")).strip()
+                    if sym and "." not in sym and "-" not in sym:
+                        usa_syms.append(sym)
+            if usa_syms:
+                panieri["🇺🇸 USA — S&P 500 (Top 500)"] = list(dict.fromkeys(usa_syms))[:500]
+        except Exception as e:
+            print(f"Errore download USA: {e}")
 
+    # 2. PANIERE ITALIA (FTSE MIB + Mid Cap .MI)
+    if mercato in ("EU", "ITA", "ALL"):
+        try:
+            q_it = yf.EquityQuery("and", [yf.EquityQuery("eq", ["region", "it"]), yf.EquityQuery("eq", ["exchange", "MIL"])])
+            res_it = yf.screen(q_it, size=120, sortField="intradaymarketcap", sortAsc=False)
+            titoli_it = [str(q.get("symbol", "")).strip() for q in res_it.get("quotes", []) if str(q.get("symbol", "")).endswith(".MI")]
+            if titoli_it:
+                panieri["🇮🇹 ITALIA — FTSE MIB & Mid Cap (.MI)"] = list(dict.fromkeys(titoli_it))[:100]
+        except Exception as e:
+            print(f"Errore download Italia: {e}")
+
+    # 3. PANIERE EUROPA (DAX 40 + CAC 40 + IBEX 35 + AEX 25)
+    if mercato in ("EU", "ALL"):
+        eu_list = []
+        for reg, exch, suf, n_top in [("de", "GER", ".DE", 40), ("fr", "PAR", ".PA", 40), ("es", "MCE", ".MC", 25), ("nl", "AMS", ".AS", 20)]:
+            try:
+                q_eu = yf.EquityQuery("and", [yf.EquityQuery("eq", ["region", reg]), yf.EquityQuery("eq", ["exchange", exch])])
+                res_eu = yf.screen(q_eu, size=n_top + 10, sortField="intradaymarketcap", sortAsc=False)
+                eu_list.extend([str(q.get("symbol", "")).strip() for q in res_eu.get("quotes", []) if str(q.get("symbol", "")).endswith(suf)][:n_top])
+            except Exception:
+                continue
+        if eu_list:
+            panieri["🇪🇺 EUROPA — DAX, CAC, IBEX & AEX"] = list(dict.fromkeys(eu_list))
+
+    # 4. PANIERE CRYPTO (Top 35 Liquidità)
+    if mercato in ("CRYPTO", "ALL"):
+        panieri["🪙 CRYPTO — Top Market Cap"] = [
+            "BTC-USD", "ETH-USD", "XRP-USD", "BNB-USD", "SOL-USD", "DOGE-USD", "ADA-USD",
+            "TRX-USD", "AVAX-USD", "SHIB-USD", "TON-USD", "LINK-USD", "DOT-USD", "XLM-USD",
+            "BCH-USD", "SUI-USD", "LTC-USD", "PEPE-USD", "NEAR-USD", "UNI-USD", "APT-USD",
+            "ICP-USD", "ETC-USD", "POL-USD", "RENDER-USD", "FET-USD", "VET-USD", "ARB-USD",
+            "FIL-USD", "ATOM-USD", "OP-USD", "INJ-USD", "IMX-USD", "STX-USD", "AAVE-USD"
+        ]
+
+    # 5. SETTORI USA & FUTURES MACRO
+    if mercato in ("USA", "MACRO", "ALL"):
+        panieri["📊 ETF SETTORIALI & FUTURES MACRO"] = [
+            "XLK", "XLF", "XLC", "XLV", "XLY", "XLP", "XLE", "XLI", "XLB", "XLU", "XLRE",
+            "SMH", "XBI", "ITA", "GLD", "SLV", "TLT", "GC=F", "SI=F", "CL=F", "ES=F", "NQ=F"
+        ]
+
+    return panieri
 
 
 def calcola_poc_storico(df, div=100):
@@ -95,23 +145,19 @@ def audit_ai_6_filtri(ticker, df_det, poc_st, tolleranza_pct=2.5):
     p_now = float(c_det.iloc[-1])
     dist_poc = ((p_now - poc_st) / poc_st) * 100.0 if poc_st > 0 else 999.0
 
-    # Filtro preliminare: prezzo entro +-2.5% dal POC Storico
     if abs(dist_poc) > tolleranza_pct:
         return None
 
-    # 1. Earnings Anti-Gap (> 12 giorni)
     gg_earn = check_earnings_antigap(ticker)
     if gg_earn <= 12:
         return None
 
-    # 2. ATR & Livelli Operativi (SL 1.5x ATR | TP 3.0x ATR)
     tr = pd.concat([h_det - l_det, (h_det - c_det.shift(1)).abs(), (l_det - c_det.shift(1)).abs()], axis=1).max(axis=1)
     atr_14 = float(tr.rolling(14).mean().bfill().iloc[-1])
     sl_p = p_now - (1.5 * atr_14)
     tp_p = p_now + (3.0 * atr_14)
     res_10g = float(h_det.iloc[-11:-1].max())
 
-    # 3. Trigger Strutturale (10g) + Candela Marubozu (>= 70%) o Bullish Engulfing
     o_last, h_last, l_last = float(o_det.iloc[-1]), float(h_det.iloc[-1]), float(l_det.iloc[-1])
     o_prev, c_prev = float(o_det.iloc[-2]), float(c_det.iloc[-2])
     rng = max(1e-6, h_last - l_last)
@@ -123,13 +169,11 @@ def audit_ai_6_filtri(ticker, df_det, poc_st, tolleranza_pct=2.5):
     rottura_ok = (p_now > res_10g) and (is_maru or is_engulf)
     nome_candela = f"Marubozu ({pct_body:.0f}%)" if is_maru else ("Bullish Engulfing" if is_engulf else "Standard")
 
-    # 4. Esponente di Hurst (126g)
     lp = np.log(c_det.tail(126).values)
     lags = range(10, 40)
     tau = [max(1e-8, float(np.std(lp[lg:] - lp[:-lg]))) for lg in lags]
     hurst = float(np.clip(np.polyfit(np.log(list(lags)), np.log(tau), 1)[0] * 2.0, 0.05, 0.95))
 
-    # 5. Volatilità 30g, Cluster Poisson, Z-Score (50) & RSI (14)
     lr = np.log(c_det / c_det.shift(1)).dropna()
     vol30 = lr.rolling(30).std() * np.sqrt(252) * 100.0
     vol_calo = float(vol30.diff(7).iloc[-1]) < 0
@@ -147,7 +191,6 @@ def audit_ai_6_filtri(ticker, df_det, poc_st, tolleranza_pct=2.5):
     rsi_s = 100.0 - (100.0 / (1.0 + dc.where(dc > 0, 0).rolling(14).mean() / (-dc.where(dc < 0, 0)).rolling(14).mean().replace(0, 1e-5)))
     rsi_now = float(rsi_s.iloc[-1])
 
-    # 6. Classificatore Random Forest AI
     prob_ai = 50.0
     try:
         sma200 = c_det.rolling(200).mean()
@@ -177,7 +220,6 @@ def audit_ai_6_filtri(ticker, df_det, poc_st, tolleranza_pct=2.5):
     except Exception:
         prob_ai = 50.0
 
-    # Punteggio Finale (0 - 100)
     score = 15
     score += 20 if (vol_calo and pval_pois < 0.10) else (15 if vol_calo else 0)
     score += 15 if hurst <= 0.50 else 8
@@ -202,7 +244,8 @@ def audit_ai_6_filtri(ticker, df_det, poc_st, tolleranza_pct=2.5):
             "hurst": round(hurst, 2),
         }
     return None
-  
+
+
 def scansiona_paniere_completo(nome_paniere, lista_tickers):
     print(f"🔍 Avvio scansione {nome_paniere} ({len(lista_tickers)} strumenti)...")
     segnali_trovati = []
@@ -243,7 +286,6 @@ def scansiona_paniere_completo(nome_paniere, lista_tickers):
 
     if segnali_trovati:
         segnali_trovati.sort(key=lambda x: x["score"], reverse=True)
-        # Suddivide in messaggi da max 10 titoli per non superare il limite caratteri di Telegram
         for chunk_idx in range(0, len(segnali_trovati), 10):
             sotto_lista = segnali_trovati[chunk_idx : chunk_idx + 10]
             righe_msg = [f"🎯 <b>RADAR POC &amp; AUDIT AI — {nome_paniere}</b>\n"]
