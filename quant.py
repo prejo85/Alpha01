@@ -2051,39 +2051,29 @@ if scelta_modulo == "🏠 Home Page":
 
     st.markdown("""
     <style>
-    div[data-testid="stColumn"]:has(button[kind="tertiary"]) {
+    [class*="st-key-lente_"] {
         position: relative !important;
+        z-index: 50 !important;
+        margin-top: -104px !important;
+        margin-bottom: 74px !important;
+        margin-right: 8px !important;
+        display: flex !important;
+        justify-content: flex-end !important;
     }
-    div[data-testid="stColumn"]:has(button[kind="tertiary"]) [data-testid="stMetric"] {
-        padding: 14px 16px !important;
-    }
-    div[data-testid="stColumn"]:has(button[kind="tertiary"]) [data-testid="stMetricLabel"] p {
-        font-size: 14px !important;
-        font-weight: 600 !important;
-        color: #cbd5e1 !important;
-    }
-    div[data-testid="stColumn"]:has(button[kind="tertiary"]) [data-testid="stMetricValue"] > div {
-        font-size: 1.75rem !important;
-        font-weight: 700 !important;
-    }
-    div[data-testid="stColumn"]:has(button[kind="tertiary"]) [data-testid="stMetricDelta"] > div {
-        font-size: 13px !important;
-    }
-    div[data-testid="stColumn"]:has(button[kind="tertiary"]) button[kind="tertiary"] {
-        position: absolute !important;
-        top: 10px !important;
-        right: 12px !important;
-        padding: 0 !important;
-        min-height: 0 !important;
-        height: 24px !important;
-        width: 24px !important;
-        z-index: 20 !important;
+    [class*="st-key-lente_"] button {
         background: transparent !important;
-        opacity: 0.75;
+        border: none !important;
+        box-shadow: none !important;
+        padding: 2px 6px !important;
+        min-height: 0 !important;
+        height: 26px !important;
+        width: 28px !important;
+        font-size: 15px !important;
+        opacity: 0.78 !important;
     }
-    div[data-testid="stColumn"]:has(button[kind="tertiary"]) button[kind="tertiary"]:hover {
-        opacity: 1.0;
-        transform: scale(1.15);
+    [class*="st-key-lente_"] button:hover {
+        opacity: 1.0 !important;
+        transform: scale(1.18) !important;
     }
     </style>
     """, unsafe_allow_html=True)
@@ -2098,7 +2088,7 @@ if scelta_modulo == "🏠 Home Page":
             )
         else:
             st.metric(lbl_titolo, "N/D", "Dati non disp.", delta_color="off")
-        if st.button("🔍", key=f"lente_{key_suffix}_{tk_sym}", type="tertiary", help=f"Analizza {lbl_titolo}"):
+        if st.button("🔍", key=f"lente_{key_suffix}_{tk_sym}", help=f"Analizza {lbl_titolo}"):
             _apri_scheda_macro_rapida(tk_sym, lbl_titolo)
 
     # 1A. FASCIA MACRO: 4 INDICI CHIAVE
