@@ -1306,39 +1306,33 @@ def carica_dati_home_live(lista_tickers_alert):
     return macro_out, prezzi_alert, df_settori_home
 
 
-@st.cache_data(ttl=1800, show_spinner=False)
+@st.cache_data(ttl=300, show_spinner=False)
 def carica_calendario_macro_3stelle():
+    import xml.etree.ElementTree as ET
+
     giorni_it = {0: "Lunedì", 1: "Martedì", 2: "Mercoledì", 3: "Giovedì", 4: "Venerdì", 5: "Sabato", 6: "Domenica"}
     bandiere = {
-        "UNITED STATES": "🇺🇸 USA (USD)", "US": "🇺🇸 USA (USD)",
-        "EURO AREA": "🇪🇺 Eurozona (EUR)", "EUROPEAN UNION": "🇪🇺 Eurozona (EUR)",
+        "UNITED STATES": "🇺🇸 USA (USD)", "US": "🇺🇸 USA (USD)", "USD": "🇺🇸 USA (USD)",
+        "EURO AREA": "🇪🇺 Eurozona (EUR)", "EUROPEAN UNION": "🇪🇺 Eurozona (EUR)", "EUR": "🇪🇺 Eurozona (EUR)",
         "GERMANY": "🇩🇪 Germania (EUR)", "ITALY": "🇮🇹 Italia (EUR)", "FRANCE": "🇫🇷 Francia (EUR)", "SPAIN": "🇪🇸 Spagna (EUR)",
-        "UNITED KINGDOM": "🇬🇧 UK (GBP)", "UK": "🇬🇧 UK (GBP)",
-        "JAPAN": "🇯🇵 Giappone (JPY)", "SWITZERLAND": "🇨🇭 Svizzera (CHF)",
-        "CANADA": "🇨🇦 Canada (CAD)", "AUSTRALIA": "🇦🇺 Australia (AUD)",
-        "NEW ZEALAND": "🇳🇿 Nuova Zelanda (NZD)", "CHINA": "🇨🇳 Cina (CNY)"
-    }
-
-    headers_nq_cal = {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-        "Accept": "application/json, text/plain, */*",
-        "Origin": "https://nasdaq.com",
-        "Referer": "https://nasdaq.com/"
+        "UNITED KINGDOM": "🇬🇧 UK (GBP)", "UK": "🇬🇧 UK (GBP)", "GBP": "🇬🇧 UK (GBP)",
+        "JAPAN": "🇯🇵 Giappone (JPY)", "JPY": "🇯🇵 Giappone (JPY)",
+        "SWITZERLAND": "🇨🇭 Svizzera (CHF)", "CHF": "🇨🇭 Svizzera (CHF)",
+        "CANADA": "🇨🇦 Canada (CAD)", "CAD": "🇨🇦 Canada (CAD)",
+        "AUSTRALIA": "🇦🇺 Australia (AUD)", "AUD": "🇦🇺 Australia (AUD)",
+        "NEW ZEALAND": "🇳🇿 Nuova Zelanda (NZD)", "NZD": "🇳🇿 Nuova Zelanda (NZD)",
+        "CHINA": "🇨🇳 Cina (CNY)", "CNY": "🇨🇳 Cina (CNY)"
     }
 
     ora_it = pd.Timestamp.now(tz="Europe/Rome")
     oggi_it = ora_it.normalize()
 
-    # Se è venerdì sera (>20:00) o weekend, parte dal lunedì prossimo; altrimenti da oggi
     if (ora_it.weekday() == 4 and ora_it.hour >= 20) or ora_it.weekday() >= 5:
         giorni_a_lun = (7 - ora_it.weekday()) % 7
-        if giorni_a_lun == 0:
-            giorni_a_lun = 1
-        start_dt = oggi_it + pd.Timedelta(days=giorni_a_lun)
+        start_dt = oggi_it + pd.Timedelta(days=1 if giorni_a_lun == 0 else giorni_a_lun)
     else:
         start_dt = oggi_it
 
-    # Genera i prossimi 5 giorni lavorativi (Lunedì-Venerdì)
     giorni_target = []
     cur_d = start_dt
     while len(giorni_target) < 5:
@@ -1347,113 +1341,88 @@ def carica_calendario_macro_3stelle():
         cur_d += pd.Timedelta(days=1)
 
     righe_3s = []
-    # Parole chiave degli eventi macroeconomici ad Alto Impatto (3 Stelle)
     kw_3stelle = (
         "nonfarm", "non-farm", "payroll", "cpi", "consumer price", "inflation", "pce",
         "gdp", "gross domestic", "fomc", "fed", "interest rate", "rate decision",
-        "ecb", "boe", "boj", "snb", "pmi", "ism", "retail sales", "unemployment",
-        "ppi", "producer price", "jolts", "adp", "powell", "lagarde", "cci", "consumer confidence"
+        "ecb", "boe", "boj", "snb", "rba", "rbnz", "boc", "pmi", "ism",
+        "retail sales", "unemployment", "jobless", "claims", "ppi", "producer price",
+        "jolts", "adp", "powell", "lagarde", "bailey", "ueda", "cci", "consumer confidence",
+        "zew", "ifo", "trade balance", "industrial production", "speech", "press conference"
     )
 
-    for g_dt in giorni_target:
-        date_str = g_dt.strftime("%Y-%m-%d")
-        url_nq_eco = f"https://nasdaq.com/api/calendar/economicevents?date={date_str}"
-        try:
-            res = requests.get(url_nq_eco, headers=headers_nq_cal, timeout=10)
-            if res.status_code != 200:
-                continue
-            rows_eco = res.json().get("data", {}).get("rows", [])
-            if not rows_eco:
-                continue
-
-            for ev in rows_eco:
-                titolo_ev = str(ev.get("eventName", "")).strip()
-                if not titolo_ev:
+    # TENTATIVO 1: Feed XML Ufficiale Calendario Settimanale (Veloci, Zero Blocchi Cloud)
+    try:
+        res_ff = requests.get("https://faireconomy.media", headers={"User-Agent": "Mozilla/5.0"}, timeout=10)
+        if res_ff.status_code == 200 and res_ff.text.strip().startswith("<"):
+            root = ET.fromstring(res_ff.text)
+            for ev in root.findall("event"):
+                imp = (ev.findtext("impact") or "").strip().lower()
+                if imp != "high":
                     continue
+                titolo_ev = (ev.findtext("title") or "").strip()
+                valuta = (ev.findtext("country") or "").strip().upper()
+                data_raw = (ev.findtext("date") or "").strip()
+                ora_raw = (ev.findtext("time") or "").strip()
+                previsto = (ev.findtext("forecast") or "").strip() or "—"
+                precedente = (ev.findtext("previous") or "").strip() or "—"
 
-                # Filtra gli eventi ad alto impatto (3 Stelle)
-                tit_low = titolo_ev.lower()
-                if not any(k in tit_low for k in kw_3stelle):
-                    continue
+                dt_ev = pd.to_datetime(f"{data_raw} {ora_raw}", errors="coerce")
+                if pd.isna(dt_ev):
+                    dt_ev = pd.to_datetime(data_raw, errors="coerce")
+                if pd.notna(dt_ev):
+                    dt_it = dt_ev.tz_localize("UTC").tz_convert("Europe/Rome")
+                    if dt_it.normalize() < start_dt or dt_it.weekday() >= 5:
+                        continue
+                    is_oggi = dt_it.normalize() == oggi_it
+                    nome_g = giorni_it.get(dt_it.weekday(), "")
+                    tab_giorno = f"🔥 OGGI ({dt_it.strftime('%d/%m')})" if is_oggi else f"📅 {nome_g} {dt_it.strftime('%d/%m')}"
+                    righe_3s.append({
+                        "Tab_Giorno": tab_giorno,
+                        "Data_Ord": dt_it.strftime("%Y-%m-%d"),
+                        "Ora (IT)": dt_it.strftime("%H:%M") if ":" in ora_raw else "Giornata",
+                        "Impatto": "⭐⭐⭐ ALTO",
+                        "Area / Valuta": bandiere.get(valuta, f"🌐 {valuta}"),
+                        "Evento Macroeconomico (3 Stelle)": titolo_ev,
+                        "Previsto": previsto,
+                        "Precedente": precedente,
+                    })
+    except Exception:
+        pass
 
-                paese = str(ev.get("country", "")).strip().upper()
-                area_lbl = bandiere.get(paese, f"🌐 {paese.title()}" if paese else "🌍 Globale")
-
-                # Orario USA (ET) convertito in orario italiano (+6h)
-                gmt_txt = str(ev.get("gmt", "")).strip()
-                ora_it_str = gmt_txt
-                try:
-                    if ":" in gmt_txt:
-                        dt_utc = pd.to_datetime(f"{date_str} {gmt_txt}", utc=True, errors="coerce")
-                        if pd.notna(dt_utc):
-                            ora_it_str = dt_utc.tz_convert("Europe/Rome").strftime("%H:%M")
-                except Exception:
-                    pass
-
-                previsto = str(ev.get("consensus", "")).strip() or "—"
-                precedente = str(ev.get("previous", "")).strip() or "—"
-
-                is_oggi = g_dt.normalize() == oggi_it
-                nome_g = giorni_it.get(g_dt.weekday(), "")
-                tab_giorno = f"🔥 OGGI ({g_dt.strftime('%d/%m')})" if is_oggi else f"📅 {nome_g} {g_dt.strftime('%d/%m')}"
-
-                righe_3s.append({
-                    "Tab_Giorno": tab_giorno,
-                    "Data_Ord": date_str,
-                    "Ora (IT)": ora_it_str,
-                    "Impatto": "⭐⭐⭐ ALTO",
-                    "Area / Valuta": area_lbl,
-                    "Evento Macroeconomico (3 Stelle)": titolo_ev,
-                    "Previsto": previsto,
-                    "Precedente": precedente,
-                })
-        except Exception:
-            continue
-
-    # TENTATIVO 2: Yahoo Finance Economic Events Calendar (se NASDAQ non restituisce eventi futuri nel weekend)
+    # TENTATIVO 2: Yahoo Finance Economic Events Calendar
     if not righe_3s:
         try:
             cal_yf = yf.Calendars(
                 start=giorni_target[0].strftime("%Y-%m-%d"),
                 end=(giorni_target[-1] + pd.Timedelta(days=1)).strftime("%Y-%m-%d")
             )
-            df_eco_yf = cal_yf.get_economic_events_calendar(limit=150)
+            df_eco_yf = cal_yf.get_economic_events_calendar(limit=200)
             if df_eco_yf is not None and not df_eco_yf.empty:
                 for idx_r, row_y in df_eco_yf.iterrows():
                     titolo_ev = str(row_y.get("Event") or row_y.get("Title") or idx_r or "").strip()
-                    if not titolo_ev:
+                    if not titolo_ev or not any(k in titolo_ev.lower() for k in kw_3stelle):
                         continue
-                    tit_low = titolo_ev.lower()
-                    if not any(k in tit_low for k in kw_3stelle):
-                        continue
-
                     dt_ev = pd.to_datetime(row_y.get("Event Time") or row_y.get("Date") or idx_r, utc=True, errors="coerce")
                     if pd.isna(dt_ev):
                         continue
                     dt_it = dt_ev.tz_convert("Europe/Rome")
                     if dt_it.weekday() >= 5:
                         continue
-
                     paese = str(row_y.get("Country") or row_y.get("Region") or "US").strip().upper()
-                    area_lbl = bandiere.get(paese, f"🌐 {paese}")
                     prev_v = str(row_y.get("Estimate") or row_y.get("Consensus") or "").strip()
                     prec_v = str(row_y.get("Prior") or row_y.get("Previous") or "").strip()
-                    previsto = prev_v if prev_v not in ("", "nan", "None", "NaN") else "—"
-                    precedente = prec_v if prec_v not in ("", "nan", "None", "NaN") else "—"
-
                     is_oggi = dt_it.normalize() == oggi_it
                     nome_g = giorni_it.get(dt_it.weekday(), "")
                     tab_giorno = f"🔥 OGGI ({dt_it.strftime('%d/%m')})" if is_oggi else f"📅 {nome_g} {dt_it.strftime('%d/%m')}"
-
                     righe_3s.append({
                         "Tab_Giorno": tab_giorno,
                         "Data_Ord": dt_it.strftime("%Y-%m-%d"),
                         "Ora (IT)": dt_it.strftime("%H:%M"),
                         "Impatto": "⭐⭐⭐ ALTO",
-                        "Area / Valuta": area_lbl,
+                        "Area / Valuta": bandiere.get(paese, f"🌐 {paese}"),
                         "Evento Macroeconomico (3 Stelle)": titolo_ev,
-                        "Previsto": previsto,
-                        "Precedente": precedente,
+                        "Previsto": prev_v if prev_v not in ("", "nan", "None", "NaN") else "—",
+                        "Precedente": prec_v if prec_v not in ("", "nan", "None", "NaN") else "—",
                     })
         except Exception:
             pass
@@ -1463,6 +1432,7 @@ def carica_calendario_macro_3stelle():
 
     df_cal = pd.DataFrame(righe_3s).drop_duplicates(subset=["Data_Ord", "Evento Macroeconomico (3 Stelle)"])
     return df_cal.sort_values(by=["Data_Ord", "Ora (IT)"], ascending=True).reset_index(drop=True)
+
 
 # ==============================================================================
 # GESTIONE NAVIGAZIONE MODULI (CON CRONOLOGIA & TASTO INDIETRO INTELLIGENTE)
