@@ -1959,7 +1959,99 @@ if scelta_modulo == "🏠 Home Page":
     with st.spinner("Sincronizzazione indici macro, cross valutari, portafoglio live e flussi settoriali..."):
         macro_dati, prezzi_al_map, df_settori_h = carica_dati_home_live(tutti_tickers_home)
 
-    # 1A. FASCIA MACRO: 4 INDICI CHIAVE
+    @st.dialog("📊 Radiografia Quantitativa Rapida", width="large")
+    def _apri_scheda_macro_rapida(simbolo_m, titolo_m):
+        st.markdown(f"### {titolo_m} (`{simbolo_m}`)")
+        with st.spinner(f"Elaborazione studi quantitativi su {titolo_m}..."):
+            df_q = yf.download(tickers=simbolo_m, period="5y", interval="1d", auto_adjust=False, multi_level_index=False, progress=False)
+
+        if df_q is None or df_q.empty or len(df_q) < 60:
+            st.error("❌ Dati storici non sufficienti per questo strumento.")
+            return
+
+        df_q.columns = [str(c).strip() for c in df_q.columns]
+        c_s = df_q["Close"].astype(float).dropna()
+        h_s = df_q["High"].astype(float).reindex(c_s.index).ffill()
+        l_s = df_q["Low"].astype(float).reindex(c_s.index).ffill()
+
+        dec = 4 if ("=X" in simbolo_m or "-USD" in simbolo_m and float(c_s.iloc[-1]) < 10) else 2
+        p_now = float(c_s.iloc[-1])
+        ath_5y = float(h_s.max())
+        dd_5y = ((p_now - ath_5y) / ath_5y) * 100.0 if ath_5y > 0 else 0.0
+
+        # 1. Esponente di Hurst (126g)
+        lp = np.log(c_s.tail(126).values)
+        lgs = range(10, min(35, len(lp) // 2))
+        tau = [max(1e-8, float(np.std(lp[lg:] - lp[:-lg]))) for lg in lgs]
+        hurst_v = float(np.clip(np.polyfit(np.log(list(lgs)), np.log(tau), 1)[0] * 2.0, 0.05, 0.95)) if len(tau) >= 5 else 0.50
+        reg_h = "🚀 Trend-Following" if hurst_v > 0.55 else ("🔄 Mean-Reverting" if hurst_v < 0.45 else "🎲 Random Walk")
+
+        # 2. Triple-POC (Storico 5Y & Recente 90g)
+        poc_st, _, _, _, _ = calc_vp(df_q, div=80)
+        poc_90, _, _, _, _ = calc_vp(df_q.tail(90), div=60)
+        dist_poc = ((p_now - poc_st) / poc_st * 100.0) if poc_st else 0.0
+
+        # 3. Z-Score (50) & RSI (14)
+        ma50, sd50 = c_s.rolling(50).mean(), c_s.rolling(50).std().replace(0, 1e-6)
+        z_now = float(((c_s - ma50) / sd50).iloc[-1])
+        dc = c_s.diff()
+        rsi_now = float((100.0 - (100.0 / (1.0 + dc.where(dc > 0, 0).rolling(14).mean() / (-dc.where(dc < 0, 0)).rolling(14).mean().replace(0, 1e-5)))).iloc[-1])
+
+        # 4. EMA 200 & ATR(14)
+        ema200 = c_s.ewm(span=200, adjust=False).mean()
+        ema200_now = float(ema200.iloc[-1])
+        tr = pd.concat([h_s - l_s, (h_s - c_s.shift(1)).abs(), (l_s - c_s.shift(1)).abs()], axis=1).max(axis=1)
+        atr_now = float(tr.rolling(14).mean().bfill().iloc[-1])
+
+        k1, k2, k3, k4 = st.columns(4)
+        with k1:
+            st.metric("Prezzo & DD 5Y", f"{p_now:.{dec}f}", f"DD Max 5Y: {dd_5y:.1f}%", delta_color="off")
+        with k2:
+            st.metric("🧭 Regime Hurst", f"H = {hurst_v:.2f}", reg_h, delta_color="off")
+        with k3:
+            st.metric("📊 POC Storico (5Y)", f"{poc_st:.{dec}f}" if poc_st else "N/D", f"Dist: {dist_poc:+.2f}% | 90g: {poc_90:.{dec}f}" if poc_90 else "N/D")
+        with k4:
+            st.metric("🌀 Z-Score & RSI", f"Z: {z_now:+.2f}", f"RSI(14): {rsi_now:.1f} | ATR: {atr_now:.{dec}f}", delta_color="off")
+
+        # Sintesi operativa immediata
+        trend_txt = "sopra" if p_now >= ema200_now else "sotto"
+        poc_txt = "sopra" if (poc_st and p_now >= poc_st) else "sotto"
+        st.info(
+            f"💡 **Diagnosi al Volo:** Il prezzo quota **{trend_txt} la EMA 200** (`{ema200_now:.{dec}f}`) e **{poc_txt} il POC Storico** (`{poc_st:.{dec}f}`). "
+            f"Il regime statistico è **{reg_h}** (`H={hurst_v:.2f}`) con tensione **Z-Score = {z_now:+.2f}** e **RSI = {rsi_now:.1f}**."
+        )
+
+        # Grafico pulito ultimo anno con EMA 200 e livelli POC
+        df_p = df_q.tail(252)
+        fig_pop = grp.Figure()
+        fig_pop.add_trace(grp.Candlestick(
+            x=df_p.index, open=df_p["Open"].astype(float), high=df_p["High"].astype(float),
+            low=df_p["Low"].astype(float), close=df_p["Close"].astype(float), name=simbolo_m
+        ))
+        fig_pop.add_trace(grp.Scatter(x=df_p.index, y=ema200.reindex(df_p.index), mode="lines", name="EMA 200", line=dict(color="#f59e0b", width=1.6)))
+        if poc_st:
+            fig_pop.add_hline(y=poc_st, line_color="#ef4444", line_width=1.8, annotation_text=f"POC 5Y: {poc_st:.{dec}f}")
+        if poc_90:
+            fig_pop.add_hline(y=poc_90, line_color="#38bdf8", line_dash="dash", line_width=1.6, annotation_text=f"POC 90g: {poc_90:.{dec}f}")
+
+        fig_pop.update_layout(template="plotly_dark", height=390, margin=dict(l=15, r=15, t=15, b=15), xaxis_rangeslider_visible=False, showlegend=False)
+        st.plotly_chart(fig_pop, use_container_width=True, key=f"pop_chart_{simbolo_m}")
+
+        b1, b2 = st.columns(2)
+        with b1:
+            def _go_tv_pop():
+                st.session_state["tv_test_tk"] = simbolo_m
+                st.session_state["menu_navigazione_moduli"] = "🧪 TradingView Pro"
+                naviga_a("🧪 TradingView Pro")
+            st.button("🧪 Apri Grafico Completo in TradingView Pro", type="primary", use_container_width=True, on_click=_go_tv_pop, key=f"pop_tv_{simbolo_m}")
+        with b2:
+            def _go_8p_pop():
+                st.session_state["s8_custom_tk_in"] = simbolo_m
+                st.session_state["menu_navigazione_moduli"] = "🧭 Scanner Quantitativo 8-Pilastri"
+                naviga_a("🧭 Scanner Quantitativo 8-Pilastri")
+            st.button("🧭 Analizza negli 8 Pilastri", use_container_width=True, on_click=_go_8p_pop, key=f"pop_8p_{simbolo_m}")
+
+    # 1A. FASCIA MACRO: 4 INDICI CHIAVE (VIX invariato con delta_color="inverse")
     st.markdown("##### 🌍 1. Termometro Macro & Volatilità Globale")
     m_specs = [
         ("^GSPC", "🇺🇸 S&P 500", False),
@@ -1980,11 +2072,12 @@ if scelta_modulo == "🏠 Home Page":
                 st.metric(lbl_m, val_str, sub_str, delta_color="inverse" if is_vix else "normal")
             else:
                 st.metric(lbl_m, "N/D", "Dati non disponibili", delta_color="off")
+            if st.button(f"🔍 Analizza {lbl_m.split(' ', 1)[1]}", key=f"btn_pop_mc_{tk_m}", use_container_width=True):
+                _apri_scheda_macro_rapida(tk_m, lbl_m)
 
-    # 1B. MATRICE VALUTE SPECULARI (2 RIGHE x 5 COLONNE: 4 MAJOR + 4 INVERSE + DXY / EURO)
+    # 1B. MATRICE VALUTE SPECULARI (2 RIGHE x 5 COLONNE + POPUP RIEPILOGATIVO)
     st.markdown("##### 💱 Matrice Valute & Correlazioni Speculari (Sopra: USD Denominatore / DXY — Sotto: USD Numeratore / Euro)")
 
-    # Riga 1 (Sopra): 4 Coppie con USD al denominatore + Dollar Index (DXY) in Colonna 5
     fx_riga_sopra = [
         ("EURUSD=X", "🇪🇺/🇺🇸 EUR / USD", 4),
         ("GBPUSD=X", "🇬🇧/🇺🇸 GBP / USD", 4),
@@ -2000,8 +2093,10 @@ if scelta_modulo == "🏠 Home Page":
                 st.metric(lbl_ft, f"{info_ft['prezzo']:.{dec_ft}f}", f"{info_ft['chg_1d']:+.2f}% oggi", delta_color="normal")
             else:
                 st.metric(lbl_ft, "N/D", "Dati non disp.", delta_color="off")
+            nome_breve_ft = lbl_ft.split(" ", 1)[1]
+            if st.button(f"🔍 {nome_breve_ft}", key=f"btn_pop_fxt_{tk_ft}", use_container_width=True):
+                _apri_scheda_macro_rapida(tk_ft, lbl_ft)
 
-    # Riga 2 (Sotto): 4 Coppie inverse correlate (USD al numeratore / Cross) + Indice Euro (FXE) in Colonna 5
     fx_riga_sotto = [
         ("CHF=X", "🇺🇸/🇨🇭 USD / CHF (Inv. EUR)", 4),
         ("JPY=X", "🇺🇸/🇯🇵 USD / JPY", 2),
@@ -2017,6 +2112,10 @@ if scelta_modulo == "🏠 Home Page":
                 st.metric(lbl_fb, f"{info_fb['prezzo']:.{dec_fb}f}", f"{info_fb['chg_1d']:+.2f}% oggi", delta_color="normal")
             else:
                 st.metric(lbl_fb, "N/D", "Dati non disp.", delta_color="off")
+            nome_breve_fb = lbl_fb.split(" ", 1)[1].split(" (")[0]
+            if st.button(f"🔍 {nome_breve_fb}", key=f"btn_pop_fxb_{tk_fb}", use_container_width=True):
+                _apri_scheda_macro_rapida(tk_fb, lbl_fb)
+
 
     st.markdown("---")
 
