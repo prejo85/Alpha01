@@ -1306,7 +1306,7 @@ def carica_dati_home_live(lista_tickers_alert):
     return macro_out, prezzi_alert, df_settori_home
 
 
-@st.cache_data(ttl=300, show_spinner=False)
+@st.cache_data(ttl=600, show_spinner=False)
 def carica_calendario_macro_3stelle():
     import xml.etree.ElementTree as ET
 
@@ -1327,93 +1327,109 @@ def carica_calendario_macro_3stelle():
     ora_it = pd.Timestamp.now(tz="Europe/Rome")
     oggi_it = ora_it.normalize()
 
-    if (ora_it.weekday() == 4 and ora_it.hour >= 20) or ora_it.weekday() >= 5:
+    if (ora_it.weekday() == 4 and ora_it.hour >= 21) or ora_it.weekday() >= 5:
         giorni_a_lun = (7 - ora_it.weekday()) % 7
         start_dt = oggi_it + pd.Timedelta(days=1 if giorni_a_lun == 0 else giorni_a_lun)
     else:
         start_dt = oggi_it
 
-    giorni_target = []
-    cur_d = start_dt
-    while len(giorni_target) < 5:
-        if cur_d.weekday() < 5:
-            giorni_target.append(cur_d)
-        cur_d += pd.Timedelta(days=1)
-
     righe_3s = []
-    kw_3stelle = (
-        "nonfarm", "non-farm", "payroll", "cpi", "consumer price", "inflation", "pce",
-        "gdp", "gross domestic", "fomc", "fed", "interest rate", "rate decision",
-        "ecb", "boe", "boj", "snb", "rba", "rbnz", "boc", "pmi", "ism",
-        "retail sales", "unemployment", "jobless", "claims", "ppi", "producer price",
-        "jolts", "adp", "powell", "lagarde", "bailey", "ueda", "cci", "consumer confidence",
-        "zew", "ifo", "trade balance", "industrial production", "speech", "press conference"
-    )
 
-    # TENTATIVO 1: Feed XML Ufficiale Calendario Settimanale (Veloci, Zero Blocchi Cloud)
-    try:
-        res_ff = requests.get("https://faireconomy.media", headers={"User-Agent": "Mozilla/5.0"}, timeout=10)
-        if res_ff.status_code == 200 and res_ff.text.strip().startswith("<"):
-            root = ET.fromstring(res_ff.text)
-            for ev in root.findall("event"):
-                imp = (ev.findtext("impact") or "").strip().lower()
-                if imp != "high":
-                    continue
-                titolo_ev = (ev.findtext("title") or "").strip()
-                valuta = (ev.findtext("country") or "").strip().upper()
-                data_raw = (ev.findtext("date") or "").strip()
-                ora_raw = (ev.findtext("time") or "").strip()
-                previsto = (ev.findtext("forecast") or "").strip() or "—"
-                precedente = (ev.findtext("previous") or "").strip() or "—"
+    # FONTE 1: Feed XML Settimana Corrente & Prossima (ForexFactory / FairEconomy)
+    urls_xml = [
+        "https://faireconomy.media",
+        "https://faireconomy.media"
+    ]
+    for url_x in urls_xml:
+        try:
+            res_ff = requests.get(url_x, headers={"User-Agent": "Mozilla/5.0"}, timeout=10)
+            if res_ff.status_code == 200 and "<event>" in res_ff.text:
+                root = ET.fromstring(res_ff.text)
+                for ev in root.findall("event"):
+                    imp = (ev.findtext("impact") or "").strip().lower()
+                    if imp not in ("high", "red"):
+                        continue
 
-                dt_ev = pd.to_datetime(f"{data_raw} {ora_raw}", errors="coerce")
-                if pd.isna(dt_ev):
-                    dt_ev = pd.to_datetime(data_raw, errors="coerce")
-                if pd.notna(dt_ev):
-                    dt_it = dt_ev.tz_localize("UTC").tz_convert("Europe/Rome")
+                    titolo_ev = (ev.findtext("title") or "").strip()
+                    valuta = (ev.findtext("country") or "").strip().upper()
+                    data_raw = (ev.findtext("date") or "").strip()
+                    ora_raw = (ev.findtext("time") or "").strip().lower()
+                    previsto = (ev.findtext("forecast") or "").strip() or "—"
+                    precedente = (ev.findtext("previous") or "").strip() or "—"
+
+                    dt_base = pd.to_datetime(data_raw, format="%m-%d-%Y", errors="coerce")
+                    if pd.isna(dt_base):
+                        dt_base = pd.to_datetime(data_raw, errors="coerce")
+                    if pd.isna(dt_base):
+                        continue
+
+                    if ":" in ora_raw and ("am" in ora_raw or "pm" in ora_raw):
+                        dt_full = pd.to_datetime(f"{dt_base.strftime('%Y-%m-%d')} {ora_raw}", errors="coerce")
+                        if pd.notna(dt_full):
+                            dt_it = dt_full.tz_localize("America/New_York").tz_convert("Europe/Rome")
+                            ora_str_it = dt_it.strftime("%H:%M")
+                        else:
+                            dt_it = dt_base.tz_localize("Europe/Rome")
+                            ora_str_it = ora_raw
+                    else:
+                        dt_it = dt_base.tz_localize("Europe/Rome")
+                        ora_str_it = "Giornata"
+
                     if dt_it.normalize() < start_dt or dt_it.weekday() >= 5:
                         continue
+
                     is_oggi = dt_it.normalize() == oggi_it
                     nome_g = giorni_it.get(dt_it.weekday(), "")
                     tab_giorno = f"🔥 OGGI ({dt_it.strftime('%d/%m')})" if is_oggi else f"📅 {nome_g} {dt_it.strftime('%d/%m')}"
+
                     righe_3s.append({
                         "Tab_Giorno": tab_giorno,
                         "Data_Ord": dt_it.strftime("%Y-%m-%d"),
-                        "Ora (IT)": dt_it.strftime("%H:%M") if ":" in ora_raw else "Giornata",
+                        "Ora (IT)": ora_str_it,
                         "Impatto": "⭐⭐⭐ ALTO",
                         "Area / Valuta": bandiere.get(valuta, f"🌐 {valuta}"),
                         "Evento Macroeconomico (3 Stelle)": titolo_ev,
                         "Previsto": previsto,
                         "Precedente": precedente,
                     })
-    except Exception:
-        pass
+        except Exception:
+            continue
 
-    # TENTATIVO 2: Yahoo Finance Economic Events Calendar
+    # FONTE 2 (Fallback): Yahoo Finance Economic Calendar
     if not righe_3s:
         try:
-            cal_yf = yf.Calendars(
-                start=giorni_target[0].strftime("%Y-%m-%d"),
-                end=(giorni_target[-1] + pd.Timedelta(days=1)).strftime("%Y-%m-%d")
-            )
-            df_eco_yf = cal_yf.get_economic_events_calendar(limit=200)
+            end_dt = start_dt + pd.Timedelta(days=7)
+            cal_yf = yf.Calendars(start=start_dt.strftime("%Y-%m-%d"), end=end_dt.strftime("%Y-%m-%d"))
+            df_eco_yf = cal_yf.get_economic_events_calendar(limit=250)
             if df_eco_yf is not None and not df_eco_yf.empty:
-                for idx_r, row_y in df_eco_yf.iterrows():
-                    titolo_ev = str(row_y.get("Event") or row_y.get("Title") or idx_r or "").strip()
-                    if not titolo_ev or not any(k in titolo_ev.lower() for k in kw_3stelle):
+                df_reset = df_eco_yf.reset_index()
+                for _, row_y in df_reset.iterrows():
+                    titolo_ev = str(row_y.get("Event") or row_y.get("Title") or row_y.iloc[0] or "").strip()
+                    if not titolo_ev or titolo_ev.lower() == "nan":
                         continue
-                    dt_ev = pd.to_datetime(row_y.get("Event Time") or row_y.get("Date") or idx_r, utc=True, errors="coerce")
-                    if pd.isna(dt_ev):
+
+                    dt_raw = None
+                    for col_dt in ("Event Time", "Date", "Datetime", "index"):
+                        if col_dt in row_y and pd.notna(row_y[col_dt]):
+                            cand_dt = pd.to_datetime(row_y[col_dt], utc=True, errors="coerce")
+                            if pd.notna(cand_dt):
+                                dt_raw = cand_dt
+                                break
+                    if dt_raw is None:
                         continue
-                    dt_it = dt_ev.tz_convert("Europe/Rome")
-                    if dt_it.weekday() >= 5:
+
+                    dt_it = dt_raw.tz_convert("Europe/Rome")
+                    if dt_it.normalize() < start_dt or dt_it.weekday() >= 5:
                         continue
+
                     paese = str(row_y.get("Country") or row_y.get("Region") or "US").strip().upper()
                     prev_v = str(row_y.get("Estimate") or row_y.get("Consensus") or "").strip()
                     prec_v = str(row_y.get("Prior") or row_y.get("Previous") or "").strip()
+
                     is_oggi = dt_it.normalize() == oggi_it
                     nome_g = giorni_it.get(dt_it.weekday(), "")
                     tab_giorno = f"🔥 OGGI ({dt_it.strftime('%d/%m')})" if is_oggi else f"📅 {nome_g} {dt_it.strftime('%d/%m')}"
+
                     righe_3s.append({
                         "Tab_Giorno": tab_giorno,
                         "Data_Ord": dt_it.strftime("%Y-%m-%d"),
@@ -1432,7 +1448,6 @@ def carica_calendario_macro_3stelle():
 
     df_cal = pd.DataFrame(righe_3s).drop_duplicates(subset=["Data_Ord", "Evento Macroeconomico (3 Stelle)"])
     return df_cal.sort_values(by=["Data_Ord", "Ora (IT)"], ascending=True).reset_index(drop=True)
-
 
 # ==============================================================================
 # GESTIONE NAVIGAZIONE MODULI (CON CRONOLOGIA & TASTO INDIETRO INTELLIGENTE)
