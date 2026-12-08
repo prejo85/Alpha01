@@ -1,5 +1,4 @@
 import os
-import time
 import json
 import requests
 import numpy as np
@@ -7,68 +6,11 @@ import pandas as pd
 import yfinance as yf
 from scipy import stats
 from sklearn.ensemble import RandomForestClassifier
+from urllib.parse import quote
 
-# Configurazione sicura da Secrets di GitHub
 T_ID = (os.getenv("TELEGRAM_CHAT_ID") or "2072895073").strip()
 BOT_TOKEN = (os.getenv("TELEGRAM_TOKEN") or "").strip()
-
-TOTAL1_LEADERS = "BTC-USD,ETH-USD,USDT-USD,USDC-USD"
-TOTAL2_MAJORS = "SOL-USD,BNB-USD,XRP-USD,ADA-USD,TRX-USD,DOT-USD,LINK-USD,AVAX-USD,TON-USD,SHIB-USD,SUI-USD"
-TOTAL3_ALTS = (
-    "MATIC-USD,LTC-USD,UNI-USD,NEAR-USD,APT-USD,ICP-USD,STX-USD,FIL-USD,ATOM-USD,"
-    "IMX-USD,RNDR-USD,GRT-USD,FTM-USD,OP-USD,ARB-USD,INJ-USD,LDO-USD,TIA-USD,"
-    "SEI-USD,AAVE-USD,MKR-USD,RUNE-USD,EGLD-USD,THETA-USD,ALGO-USD,XLM-USD,VET-USD,"
-    "FLOW-USD,AXS-USD,SAND-USD,MANA-USD,GALA-USD,CHZ-USD,DYDX-USD,CRV-USD,ENS-USD,"
-    "LRC-USD,ANKR-USD,WOO-USD,GMX-USD,JUP-USD,FET-USD,TAO-USD,WLD-USD,ONDO-USD,PYTH-USD,JTO-USD"
-)
-
-PANIERI_WEEKEND = {
-    "SP500": (
-        "MMM,AOS,ABT,ABBV,ACN,ADBE,AMD,AES,AFL,A,APD,ABNB,AKAM,ALB,ARE,ALGN,ALLE,LNT,ALL,GOOGL,GOOG,MO,AMZN,AMCR,AEE,"
-        "AEP,AXP,AIG,AMT,AWK,AMP,AME,AMGN,APH,ADI,AON,APA,APO,AAPL,AMAT,APP,APTV,ACGL,ADM,ARES,ANET,AJG,AIZ,T,ATO,ADSK,"
-        "ADP,AZO,AVY,AXON,BKR,BALL,BAC,BAX,BDX,BRK-B,BBY,TECH,BIIB,BLK,BX,BE,BNY,BA,BKNG,BSX,BMY,AVGO,BR,BRO,BF-B,BG,"
-        "BXP,CHRW,CDNS,CPT,COF,CAH,CCL,CARR,CVNA,CASY,CAT,CBOE,CBRE,CDW,COR,CNC,CNP,CF,CRL,SCHW,CHTR,CVX,CMG,CB,CHD,"
-        "CIEN,CI,CINF,CTAS,CSCO,C,CFG,CLX,CME,CMS,KO,CTSH,COHR,COIN,CL,CMCSA,FIX,COP,ED,STZ,CEG,COO,CPRT,GLW,CPAY,CTVA,"
-        "CSGP,COST,CRH,CRWD,CCI,CSX,CMI,CVS,DHR,DRI,DDOG,DVA,DECK,DE,DELL,DAL,DVN,DXCM,FANG,DLR,DG,DLTR,D,DPZ,DASH,DOV,"
-        "DOW,DHI,DTE,DUK,DD,ETN,EBAY,ECHO,ECL,EIX,EW,ELV,EME,EMR,ETR,EOG,EQT,EFX,EQIX,ERIE,ESS,EL,EG,EVRG,P,ES,EXC,EXE,"
-        "EXPE,EXPD,EXR,XOM,FFIV,FDS,FICO,FAST,FRT,FDX,FDXF,FERG,FIS,FITB,FSLR,FE,FISV,FLEX,F,FTNT,FTV,FOXA,FOX,BEN,FCX,"
-        "GRMN,IT,GE,GEHC,GEV,GEN,GNRC,GD,GIS,GM,GPC,GILD,GPN,GL,GDDY,GS,HAL,HIG,HAS,HCA,DOC,HSIC,HSY,HPE,HLT,HD,HON,HRL,"
-        "HST,HWM,HUBB,HUM,HBAN,HII,IBM,IEX,IDXX,ITW,ILMN,INCY,IR,PODD,INTC,IBKR,ICE,IFF,IP,INTU,ISRG,IVZ,INVH,IQV,"
-        "IRM,JBHT,JBL,JKHY,J,JNJ,JCI,JPM,KVUE,KDP,KEY,KEYS,KMB,KIM,KMI,KKR,KLAC,KHC,KR,LHX,LH,LRCX,LVS,LDOS,LEN,LII,LLY,"
-        "LIN,LYV,LMT,L,LOW,LULU,LITE,LYB,MTB,MPC,MAR,MRSH,MLM,MRVL,MAS,MA,MKC,MCD,MCK,MDT,MRK,META,MET,MTD,MGM,MCHP,MU,"
-        "MSFT,MAA,MRNA,MDLZ,MPWR,MNST,MCO,MS,MOS,MSI,MSCI,NDAQ,NTAP,NFLX,NEM,NWSA,NWS,NEE,NKE,NI,NDSN,NSC,NTRS,NOC,NCLH,"
-        "NRG,NUE,NVDA,NVR,NXPI,ORLY,OXY,ODFL,OMC,ON,OKE,ORCL,OTIS,PCAR,PKG,PLTR,PANW,PSKY,PH,PAYX,PYPL,PNR,PEP,PFE,PCG,"
-        "PM,PSX,PNW,PNC,PPG,PPL,PFG,PG,PGR,PLD,PRU,PEG,PTC,PSA,PHM,PWR,QCOM,DGX,Q,RL,RJF,RDDT,RTX,O,REG,REGN,RF,RSG,"
-        "RMD,RVTY,HOOD,ROK,ROL,ROP,ROST,RCL,SPGI,CRM,SBAC,SLB,STX,SRE,NOW,SHW,SPG,SWKS,SJM,SW,SNA,SOLV,SO,LUV,SWK,SBUX,"
-        "STT,STLD,STE,SYK,SMCI,SYF,SNPS,SYY,TMUS,TROW,TTWO,TPR,TRGP,TGT,TEL,TDY,TER,TSLA,TXN,TPL,TXT,TMO,TJX,TKO,TSCO,"
-        "TT,TDG,TRV,TRMB,TFC,TYL,TSN,USB,UBER,UDR,ULTA,UNP,UAL,UPS,URI,UNH,UHS,VLO,VEEV,VTR,VLTO,VRSN,VRSK,VZ,VRTX,VRT,"
-        "VTRS,VICI,V,VST,VMC,WRB,GWW,WAB,WMT,DIS,WBD,WM,WAT,WEC,WFC,WELL,WST,WDC,WY,WSM,WMB,WTW,WDAY,WYNN,XEL,XYL,YUM,"
-        "ZBRA,ZBH,ZTS,VYLR"
-    ),
-    "NASDAQ": (
-        "MDLZ,ADI,ADP,ADSK,AAL,ALGN,AMAT,AMD,AMGN,AMZN,ANSS,ASML,TEAM,ADBE,BIIB,BMRN,BKNG,AVGO,CDNS,CDW,CHTR,"
-        "CHKP,CTAS,CSCO,CTSH,CMCSA,CPRT,COST,CRWD,DLTR,DXCM,EBAY,EA,EXPE,FAST,META,FISV,FOXA,FOX,GILD,GOOGL,GOOG,"
-        "IDXX,ILMN,INCY,INTC,INTU,ISRG,JBHT,JD,KDP,KLAC,KHC,LRCX,MELI,MAR,MTCH,MCHP,MU,MSFT,MRNA,MNST,"
-        "NTES,NFLX,NVDA,NXPI,ORLY,OKTA,ODFL,PCAR,PAYX,PYPL,PEP,PDD,REGN,ROST,SIRI,SWKS,SBUX,SNPS,TMUS,TSLA,"
-        "TXN,TCOM,VRSN,VRTX,WBA,WDAY,XEL,ZM,ALAB,CRWV,RKLB,NBIS,STX,MPWR,TER"
-    ),
-    "FTSEMIB": (
-        "A2A.MI,AMP.MI,AZM.MI,BAMI.MI,BCA.MI,BMED.MI,BPER.MI,CPR.MI,DIA.MI,ENI.MI,ERG.MI,EVO.MI,FBK.MI,G.MI,"
-        "HER.MI,INW.MI,ISP.MI,LDO.MI,MB.MI,MONC.MI,NEXI.MI,PIRC.MI,PRY.MI,PST.MI,RACE.MI,REC.MI,SGO.MI,SRG.MI,"
-        "STLAM.MI,STMPA.MI,TEN.MI,TRN.MI,UCG.MI,UNI.MI,YSVP.MI,BMPS.MI,BPSO.MI,BC.MI,AVIO.MI,IP.MI"
-    ),
-    "CRYPTO_FULL": f"{TOTAL1_LEADERS},{TOTAL2_MAJORS},{TOTAL3_ALTS}",
-    "MIDCAP_US": (
-        "ONDS,RGTI,AGIO,AIRS,ALG,HUBS,CLX,IREN,RIVN,MARA,JAN,LIFE,MXL,IESC,HALO,TXRH,DKS,WFR,DT,"
-        "SMR,XPO,GFL,FLEX,JBL,AA,MTDR,CHX,OVV,STNG,WBS,DINO,AMR,SF,LANC,PNR,XOM,AAL"
-    ),
-    "CRYPTO_STOCKS": "COIN,MARA,IREN,CLSK,WULF,MSTR,HUT,CORZ,RIOT,CIFR,BTBT,BOOM",
-    "EUROSTOXX": (
-        "ADS.DE,ALV.DE,BAS.DE,BAYN.DE,BMW.DE,DB1.DE,DBK.DE,DHL.DE,DTE.DE,EOAN.DE,IFX.DE,MBG.DE,MUV2.DE,RWE.DE,SAP.DE,SIE.DE,"
-        "AI.PA,AIR.PA,ALO.PA,CS.PA,BNP.PA,CA.PA,DG.PA,EL.PA,ERF.PA,OR.PA,MC.PA,ML.PA,ORA.PA,RI.PA,RMS.PA,SAN.PA,SGO.PA,"
-        "SU.PA,TTE.PA,VIE.PA,VIV.PA,ASML.AS,ADYEN.AS,INGA.AS,KPN.AS,PRX.AS,BBVA.MC,SAN.MC,ITX.MC,REP.MC,ENI.MI,ISP.MI,UCG.MI"
-    )
-}
+APP_URL = (os.getenv("STREAMLIT_APP_URL") or "").strip().rstrip("/")
 
 CAPITALE_OPERATIVO = 10000.0
 RISCHIO_PCT = 1.0
@@ -78,7 +20,7 @@ RR_MINIMO = 2.0
 
 def invia_telegram(testo: str) -> bool:
     if not BOT_TOKEN:
-        print("TELEGRAM_TOKEN mancante.")
+        print("❌ TELEGRAM_TOKEN mancante.")
         return False
     url = f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage"
     payload = {
@@ -87,8 +29,93 @@ def invia_telegram(testo: str) -> bool:
         "parse_mode": "HTML",
         "disable_web_page_preview": True
     }
-    res = requests.post(url, data=json.dumps(payload), headers={"Content-Type": "application/json"}, timeout=15)
-    return res.status_code == 200
+    try:
+        res = requests.post(url, data=json.dumps(payload), headers={"Content-Type": "application/json"}, timeout=15)
+        if res.status_code == 200:
+            print("✅ Messaggio inviato su Telegram!")
+            return True
+        else:
+            print(f"❌ Errore API Telegram ({res.status_code}): {res.text}")
+            return False
+    except Exception as e:
+        print(f"❌ Eccezione Telegram: {e}")
+        return False
+
+
+def ottieni_tutti_i_panieri():
+    panieri = {}
+
+    # 1. USA — S&P 500 (Top 500 per Market Cap via Yahoo Screener)
+    try:
+        q_us = yf.EquityQuery("and", [
+            yf.EquityQuery("eq", ["region", "us"]),
+            yf.EquityQuery("is-in", ["exchange", "NMS", "NYQ"])
+        ])
+        usa_syms = []
+        for offset in (0, 250):
+            res_us = yf.screen(q_us, size=250, offset=offset, sortField="intradaymarketcap", sortAsc=False)
+            for q in res_us.get("quotes", []):
+                sym = str(q.get("symbol", "")).strip()
+                if sym and "." not in sym and "-" not in sym:
+                    usa_syms.append(sym)
+        if usa_syms:
+            panieri["🇺🇸 USA — S&P 500 (Top 500)"] = list(dict.fromkeys(usa_syms))[:500]
+    except Exception as e:
+        print(f"Errore download USA: {e}")
+
+    # 2. ITALIA — FTSE MIB & Mid Cap (.MI)
+    try:
+        q_it = yf.EquityQuery("and", [
+            yf.EquityQuery("eq", ["region", "it"]),
+            yf.EquityQuery("eq", ["exchange", "MIL"])
+        ])
+        res_it = yf.screen(q_it, size=120, sortField="intradaymarketcap", sortAsc=False)
+        titoli_it = [str(q.get("symbol", "")).strip() for q in res_it.get("quotes", []) if str(q.get("symbol", "")).endswith(".MI")]
+        if titoli_it:
+            panieri["🇮🇹 ITALIA — FTSE MIB & Mid Cap (.MI)"] = list(dict.fromkeys(titoli_it))[:100]
+    except Exception as e:
+        print(f"Errore download Italia: {e}")
+
+    # 3. EUROPA — DAX 40, CAC 40, IBEX 35 & AEX 25
+    eu_list = []
+    for reg, exch, suf, n_top in [("de", "GER", ".DE", 40), ("fr", "PAR", ".PA", 40), ("es", "MCE", ".MC", 25), ("nl", "AMS", ".AS", 20)]:
+        try:
+            q_eu = yf.EquityQuery("and", [
+                yf.EquityQuery("eq", ["region", reg]),
+                yf.EquityQuery("eq", ["exchange", exch])
+            ])
+            res_eu = yf.screen(q_eu, size=n_top + 10, sortField="intradaymarketcap", sortAsc=False)
+            eu_list.extend([str(q.get("symbol", "")).strip() for q in res_eu.get("quotes", []) if str(q.get("symbol", "")).endswith(suf)][:n_top])
+        except Exception:
+            continue
+    if eu_list:
+        panieri["🇪🇺 EUROPA — DAX, CAC, IBEX & AEX"] = list(dict.fromkeys(eu_list))
+
+    # 4. CRYPTO — Top Capitalizzazione via Yahoo Screener Crypto
+    try:
+        q_cr = yf.EquityQuery("and", [
+            yf.EquityQuery("eq", ["currency", "USD"]),
+            yf.EquityQuery("gt", ["intradaymarketcap", 500000000])
+        ])
+        res_cr = yf.screen(q_cr, size=60, sortField="intradaymarketcap", sortAsc=False, predefined="all_cryptocurrencies_us")
+        stable_pref = ("USDT-", "USDC-", "DAI-", "FDUSD-", "TUSD-", "USDE-", "BUSD-", "USDS-", "PYUSD-", "WBTC-", "STETH-", "WSTETH-")
+        coins = [
+            str(q.get("symbol", "")).strip()
+            for q in res_cr.get("quotes", [])
+            if str(q.get("symbol", "")).endswith("-USD") and not str(q.get("symbol", "")).startswith(stable_pref)
+        ]
+        if coins:
+            panieri["🪙 CRYPTO — Top Market Cap"] = list(dict.fromkeys(coins))[:45]
+    except Exception as e:
+        print(f"Errore download Crypto: {e}")
+
+    # 5. SETTORI USA & FUTURES MACRO
+    panieri["📊 ETF SETTORIALI & FUTURES MACRO"] = [
+        "XLK", "XLF", "XLC", "XLV", "XLY", "XLP", "XLE", "XLI", "XLB", "XLU", "XLRE",
+        "SMH", "XBI", "ITA", "GLD", "SLV", "TLT", "GC=F", "SI=F", "CL=F", "ES=F", "NQ=F"
+    ]
+
+    return panieri
 
 
 def calc_poc(df: pd.DataFrame, div: int = 80):
@@ -109,7 +136,7 @@ def calc_poc(df: pd.DataFrame, div: int = 80):
 
 
 def check_earnings_gap(tk: str) -> tuple[int, str]:
-    if tk.endswith("-USD"):
+    if any(x in tk for x in ["-USD", "=F", "=X", "^"]):
         return 999, "N/A"
     try:
         ed = yf.Ticker(tk).get_earnings_dates(limit=6)
@@ -183,110 +210,135 @@ def stima_prob_ai(df_in: pd.DataFrame, tipo_setup: str, macro_bull: bool) -> flo
 
 def esegui_routine_settimanale():
     yf.set_tz_cache_location("/tmp/yf_cache")
-    df_mac = yf.download(["^GSPC", "^VIX"], period="1y", interval="1d", auto_adjust=True, threads=False, progress=False)
+
+    if os.getenv("TEST_TELEGRAM", "").strip().lower() == "true":
+        ora_it = pd.Timestamp.now(tz="Europe/Rome").strftime("%d/%m/%Y %H:%M:%S")
+        invia_telegram(f"🧪 <b>TEST COLLEGAMENTO OK!</b>\nScript: <code>routine_settimanale.py</code>\n⏰ {ora_it}")
+
+    df_mac = yf.download(["^GSPC", "^VIX"], period="1y", interval="1d", auto_adjust=True, progress=False)
     macro_bull, vix_now = True, 18.0
     if df_mac is not None and not df_mac.empty and isinstance(df_mac.columns, pd.MultiIndex):
-        c_mac = df_mac["Close"]
-        if "^GSPC" in c_mac.columns:
-            spx_s = c_mac["^GSPC"].dropna()
-            if len(spx_s) >= 200:
-                spx_now = float(spx_s.iloc[-1])
-                macro_bull = spx_now >= float(spx_s.rolling(200).mean().iloc[-1])
+        c_mac = df_mac["Close"].dropna()
+        if "^GSPC" in c_mac.columns and len(c_mac["^GSPC"]) >= 200:
+            spx_now = float(c_mac["^GSPC"].iloc[-1])
+            macro_bull = spx_now >= float(c_mac["^GSPC"].rolling(200).mean().iloc[-1])
         if "^VIX" in c_mac.columns:
-            vix_s = c_mac["^VIX"].dropna()
-            if not vix_s.empty:
-                vix_now = float(vix_s.iloc[-1])
+            vix_now = float(c_mac["^VIX"].iloc[-1])
 
     stato_macro_txt = "🟢 RISK-ON (S&P > SMA200)" if macro_bull else "🔴 RISK-OFF (Difensivo)"
     rischio_usd = CAPITALE_OPERATIVO * (RISCHIO_PCT / 100.0)
 
-    messaggio = [
-        "📅 <b>ROUTINE SETTIMANALE QUANTANALISYS PRO</b>",
-        f"🌐 <b>Regime Macro:</b> {stato_macro_txt} | VIX: <code>{vix_now:.1f}</code>\n"
-    ]
+    panieri_live = ottieni_tutti_i_panieri()
 
-    for nome_pan, stringa_tk in PANIERI_WEEKEND.items():
-        tickers = [t.strip() for t in stringa_tk.split(",") if t.strip()]
+    invia_telegram(
+        f"📅 <b>ROUTINE SETTIMANALE QUANTANALISYS PRO</b>\n"
+        f"🌐 <b>Regime Macro:</b> {stato_macro_txt} | VIX: <code>{vix_now:.1f}</code>\n"
+        f"<i>Avvio scansione AI dinamica su {len(panieri_live)} panieri live...</i>"
+    )
+
+    for nome_pan, tickers in panieri_live.items():
+        if not tickers:
+            continue
+        print(f"🔍 Scansione {nome_pan} ({len(tickers)} titoli)...")
         candidati = []
 
-        for tk in tickers:
-            time.sleep(0.25)
+        for i in range(0, len(tickers), 40):
+            blocco = tickers[i : i + 40]
             try:
-                gg_earn, lbl_earn = check_earnings_gap(tk)
-                if gg_earn <= 12:
-                    continue
-
-                df_t = yf.download(tk, period="5y", interval="1d", auto_adjust=False, multi_level_index=False, threads=False, progress=False, timeout=8)
-                if df_t is None or len(df_t) < 260:
-                    continue
-
-                df_t.columns = [str(c).strip() for c in df_t.columns]
-                c_s = df_t["Close"].astype(float).dropna()
-                h_s = df_t["High"].astype(float).dropna()
-                l_s = df_t["Low"].astype(float).dropna()
-                p_now = float(c_s.iloc[-1])
-
-                lr = np.log(c_s / c_s.shift(1)).dropna().values
-                cagr = ((p_now / float(c_s.iloc)) ** (252.0 / len(lr)) - 1.0) * 100.0
-                _, pv_d = stats.ttest_1samp(lr, 0.0)
-
-                lp_126 = np.log(c_s.tail(126).values)
-                lgs = range(10, 40)
-                tau = [max(1e-8, np.std(lp_126[lg:] - lp_126[:-lg])) for lg in lgs]
-                hurst_v = float(np.clip(np.polyfit(np.log(list(lgs)), np.log(tau), 1) * 2.0, 0.05, 0.95))
-
-                sma200_now = float(c_s.rolling(200).mean().iloc[-1])
-                dist_sma_now = ((p_now - sma200_now) / sma200_now) * 100.0
-                poc_90 = calc_poc(df_t.tail(90), div=60)
-
-                tr = pd.concat([h_s - l_s, (h_s - c_s.shift(1)).abs(), (l_s - c_s.shift(1)).abs()], axis=1).max(axis=1)
-                atr_now = float(tr.rolling(14).mean().iloc[-1])
-
-                sc_brk = (25 if (cagr > 0 and pv_d < 0.05) else 0) + (20 if hurst_v >= 0.52 else 0) + (30 if (p_now > sma200_now and poc_90 and p_now >= poc_90) else 0)
-                sc_bot = (35 if dist_sma_now <= -15.0 else 0) + (25 if hurst_v <= 0.48 else 0) + (15 if p_now > float(c_s.iloc[-2]) else 0)
-
-                tipo_setup = "🚀 BREAKOUT" if sc_brk >= sc_bot else "🔄 BOTTOM"
-                prob_ai = stima_prob_ai(df_t, tipo_setup, macro_bull)
-                if prob_ai < MIN_PROB_AI:
-                    continue
-
-                score_tot = min(100, max(sc_brk, sc_bot) + (20 if prob_ai >= 65 else 10))
-                if score_tot < 65:
-                    continue
-
-                if tipo_setup == "🚀 BREAKOUT":
-                    entry_p = round(float(h_s.tail(20).max()) * 1.001, 2)
-                else:
-                    entry_p = round(float(h_s.iloc[-1]) * 1.001, 2)
-
-                sl_p = round(entry_p - 1.5 * atr_now, 2)
-                tp_p = round(entry_p + RR_MINIMO * (entry_p - sl_p), 2)
-                taglia_pz = round(rischio_usd / max(0.01, entry_p - sl_p), 2)
-
-                candidati.append({
-                    "tk": tk, "setup": tipo_setup, "score": score_tot, "ai": prob_ai,
-                    "entry": entry_p, "sl": sl_p, "tp": tp_p, "pz": taglia_pz, "earn": lbl_earn
-                })
+                df_batch = yf.download(
+                    tickers=blocco,
+                    period="5y",
+                    interval="1d",
+                    group_by="ticker",
+                    auto_adjust=False,
+                    threads=True,
+                    progress=False
+                )
             except Exception:
                 continue
+
+            for tk in blocco:
+                try:
+                    if isinstance(df_batch.columns, pd.MultiIndex):
+                        if tk not in df_batch.columns.get_level_values(0):
+                            continue
+                        df_t = df_batch[tk].dropna(subset=["Open", "High", "Low", "Close", "Volume"])
+                    else:
+                        df_t = df_batch.dropna(subset=["Open", "High", "Low", "Close", "Volume"])
+
+                    if len(df_t) < 260:
+                        continue
+
+                    c_s = df_t["Close"].astype(float)
+                    h_s = df_t["High"].astype(float)
+                    l_s = df_t["Low"].astype(float)
+                    p_now = float(c_s.iloc[-1])
+
+                    lr = np.log(c_s / c_s.shift(1)).dropna().values
+                    cagr = ((p_now / float(c_s.iloc[0])) ** (252.0 / len(lr)) - 1.0) * 100.0
+                    _, pv_d = stats.ttest_1samp(lr, 0.0)
+
+                    lp_126 = np.log(c_s.tail(126).values)
+                    lgs = range(10, 40)
+                    tau = [max(1e-8, np.std(lp_126[lg:] - lp_126[:-lg])) for lg in lgs]
+                    hurst_v = float(np.clip(np.polyfit(np.log(list(lgs)), np.log(tau), 1)[0] * 2.0, 0.05, 0.95))
+
+                    sma200_now = float(c_s.rolling(200).mean().iloc[-1])
+                    dist_sma_now = ((p_now - sma200_now) / sma200_now) * 100.0
+                    poc_90 = calc_poc(df_t.tail(90), div=60)
+
+                    tr = pd.concat([h_s - l_s, (h_s - c_s.shift(1)).abs(), (l_s - c_s.shift(1)).abs()], axis=1).max(axis=1)
+                    atr_now = float(tr.rolling(14).mean().iloc[-1])
+
+                    sc_brk = (25 if (cagr > 0 and pv_d < 0.05) else 0) + (20 if hurst_v >= 0.52 else 0) + (30 if (p_now > sma200_now and poc_90 and p_now >= poc_90) else 0)
+                    sc_bot = (35 if dist_sma_now <= -15.0 else 0) + (25 if hurst_v <= 0.48 else 0) + (15 if p_now > float(c_s.iloc[-2]) else 0)
+
+                    tipo_setup = "🚀 BREAKOUT" if sc_brk >= sc_bot else "🔄 BOTTOM"
+                    prob_ai = stima_prob_ai(df_t, tipo_setup, macro_bull)
+                    if prob_ai < MIN_PROB_AI:
+                        continue
+
+                    score_tot = min(100, max(sc_brk, sc_bot) + (20 if prob_ai >= 65 else 10))
+                    if score_tot < 65:
+                        continue
+
+                    gg_earn, lbl_earn = check_earnings_gap(tk)
+                    if gg_earn <= 12:
+                        continue
+
+                    dec = 4 if ("-USD" in tk or "=X" in tk) else 2
+                    if tipo_setup == "🚀 BREAKOUT":
+                        entry_p = round(float(h_s.tail(20).max()) * 1.001, dec)
+                    else:
+                        entry_p = round(float(h_s.iloc[-1]) * 1.001, dec)
+
+                    sl_p = round(entry_p - 1.5 * atr_now, dec)
+                    tp_p = round(entry_p + RR_MINIMO * (entry_p - sl_p), dec)
+                    taglia_pz = round(rischio_usd / max(0.0001, entry_p - sl_p), 2)
+
+                    candidati.append({
+                        "tk": tk, "setup": tipo_setup, "score": score_tot, "ai": prob_ai,
+                        "entry": entry_p, "sl": sl_p, "tp": tp_p, "pz": taglia_pz, "earn": lbl_earn
+                    })
+                except Exception:
+                    continue
 
         candidati.sort(key=lambda x: (x["score"], x["ai"]), reverse=True)
         top3 = candidati[:3]
 
-        messaggio.append(f"🏆 <b>TOP SETUP {nome_pan}:</b>")
-        if not top3:
-            messaggio.append("   ⚪ <i>Nessun titolo supera i filtri AI/Score questa settimana.</i>\n")
-        else:
+        if top3:
+            righe_pan = [f"🏆 <b>TOP SETUP {nome_pan}:</b>\n"]
             for c in top3:
                 tk_clean = c["tk"].replace(".MI", "").replace("-USD", "")
-                messaggio.append(
-                    f"{c['setup']} <b>#{tk_clean}</b> (Score: {c['score']}/100 | AI: {c['ai']}%)\n"
+                link_txt = f" | <a href='{APP_URL}/?ticker={quote(c['tk'])}'>Grafico</a>" if APP_URL else ""
+                righe_pan.append(
+                    f"{c['setup']} <b>#{tk_clean}</b> (Score: {c['score']}/100 | AI: {c['ai']}%){link_txt}\n"
                     f"   ▪️ Entry: <code>{c['entry']}</code> | SL: <code>{c['sl']}</code> | TP: <code>{c['tp']}</code>\n"
                     f"   ▪️ Taglia: <b>{c['pz']} Pz</b> | Earnings: {c['earn']}\n"
                 )
+            invia_telegram("\n".join(righe_pan))
 
-    invia_telegram("\n".join(messaggio))
-    print("Routine settimanale completata.")
+    print("✅ Routine settimanale completata.")
 
 
 if __name__ == "__main__":
