@@ -2049,9 +2049,40 @@ if scelta_modulo == "🏠 Home Page":
                 naviga_a("🧭 Scanner Quantitativo 8-Pilastri")
             st.button("🧭 Analizza negli 8 Pilastri", use_container_width=True, on_click=_go_8p_pop, key=f"pop_8p_{simbolo_m}")
 
+    st.markdown("""
+    <style>
+    div[data-testid="stVerticalBlockBorderWrapper"] {
+        position: relative;
+        background: rgba(13, 17, 28, 0.7) !important;
+        border: 1px solid rgba(56, 189, 248, 0.12) !important;
+        border-radius: 12px !important;
+        padding: 10px 14px !important;
+    }
+    div[data-testid="stVerticalBlockBorderWrapper"] button[kind="tertiary"] {
+        position: absolute !important;
+        top: 6px !important;
+        right: 8px !important;
+        padding: 0 !important;
+        min-height: 0 !important;
+        height: 22px !important;
+        width: 22px !important;
+        z-index: 10 !important;
+        opacity: 0.70;
+    }
+    div[data-testid="stVerticalBlockBorderWrapper"] button[kind="tertiary"]:hover {
+        opacity: 1.0;
+    }
+    div[data-testid="stVerticalBlockBorderWrapper"] [data-testid="stMetric"] {
+        background: transparent !important;
+        border: none !important;
+        padding: 0 !important;
+        box-shadow: none !important;
+    }
+    </style>
+    """, unsafe_allow_html=True)
+
     def _render_card_macro_lente(tk_sym, lbl_titolo, val_str, delta_str, is_positive, key_suffix, is_vix=False):
-        c_met, c_ico = st.columns([6.0, 1.0], gap="small")
-        with c_met:
+        with st.container(border=True):
             if val_str != "N/D":
                 st.metric(
                     lbl_titolo,
@@ -2061,27 +2092,8 @@ if scelta_modulo == "🏠 Home Page":
                 )
             else:
                 st.metric(lbl_titolo, "N/D", "Dati non disp.", delta_color="off")
-        with c_ico:
             if st.button("🔍", key=f"lente_{key_suffix}_{tk_sym}", type="tertiary", help=f"Analizza {lbl_titolo}"):
                 _apri_scheda_macro_rapida(tk_sym, lbl_titolo)
-
-            if val_str != "N/D":
-                if is_vix:
-                    col_badge = "#22c55e" if not is_positive else "#ef4444"
-                    bg_badge = "rgba(34, 197, 94, 0.14)" if not is_positive else "rgba(239, 68, 68, 0.14)"
-                else:
-                    col_badge = "#22c55e" if is_positive else "#ef4444"
-                    bg_badge = "rgba(34, 197, 94, 0.14)" if is_positive else "rgba(239, 68, 68, 0.14)"
-                freccia = "↑" if is_positive else "↓"
-                st.markdown(f"""
-                    <div style='font-size:1.55rem; font-weight:700; color:#f8fafc; line-height:1.15; margin:2px 0 6px 0;'>{val_str}</div>
-                    <div style='display:inline-block; background:{bg_badge}; color:{col_badge}; font-size:12px; font-weight:600; padding:2px 8px; border-radius:999px;'>{freccia} {delta_str}</div>
-                """, unsafe_allow_html=True)
-            else:
-                st.markdown("""
-                    <div style='font-size:1.55rem; font-weight:700; color:#f8fafc; line-height:1.15; margin:2px 0 6px 0;'>N/D</div>
-                    <div style='display:inline-block; background:rgba(148,163,184,0.12); color:#94a3b8; font-size:12px; padding:2px 8px; border-radius:999px;'>Dati non disp.</div>
-                """, unsafe_allow_html=True)
 
     # 1A. FASCIA MACRO: 4 INDICI CHIAVE (LENTE COMPATTA IN ALTO A DESTRA)
     st.markdown("##### 🌍 1. Termometro Macro & Volatilità Globale")
@@ -2139,8 +2151,6 @@ if scelta_modulo == "🏠 Home Page":
                 _render_card_macro_lente(tk_fb, lbl_fb, f"{info_fb['prezzo']:.{dec_fb}f}", f"{c_1d:+.2f}% oggi", (c_1d >= 0), "fxb")
             else:
                 _render_card_macro_lente(tk_fb, lbl_fb, "N/D", "", True, "fxb")
-
-    st.markdown("---")
 
     # 2. FASCIA CENTRALE: CENTRO ALLARMI PRIORITARI & RADAR ROTAZIONE SETTORIALE
     col_left_home, col_right_home = st.columns([1.25, 1.0])
