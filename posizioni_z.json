@@ -90,7 +90,7 @@
         "Data_Apertura": "2026-12-07 21:32"
     },
     "CAP.EQ_LONG_20261207_213352": {
-        "Ticker_Puro": "CAP.EQ",
+        "Ticker_Puro": "CAP.PA",
         "Direzione": "LONG",
         "Taglia_Pz": 10.0,
         "Prezzo_Ingresso": 117.75,
