@@ -8116,52 +8116,56 @@ if scelta_modulo == "⚖️ Gestione Portafoglio Live (Gross/Net & Corr)":
             st.metric("Stato Rischio Live", stato_risk, f"{len(posizioni_attive_pf)} posizioni aperte")
 
         st.markdown("##### 📋 Dettaglio Posizioni Aperte & Suggerimenti Ribilanciamento Risk-Parity")
-        df_pf_show = pd.DataFrame(righe_pf_tab)
+        base_rib = st.radio(
+            "Base di calcolo per il ribilanciamento:",
+            ["Capitale Attualmente Investito (Gross Exposure)", "Intero NAV / Capitale Totale"],
+            horizontal=True,
+            key="t39_base_rib_sel"
+        )
+        capitale_rif_rib = gross_usd if "Investito" in base_rib else float(pf_nav)
 
+        df_pf_show = pd.DataFrame(righe_pf_tab)
         inv_vols = {k: 1.0 / v for k, v in vols_dict.items()}
         tot_inv = sum(inv_vols.values())
-        df_pf_show["Target Risk-Parity (%)"] = [round((inv_vols[r["Ticker"]] / tot_inv) * 100.0, 1) for _, r in df_pf_show.iterrows()]
-        df_pf_show["Azione Ribilanciamento"] = [
-            f"Riduci di {abs(r['Peso % NAV'] - r['Target Risk-Parity (%)']):.1f}%" if r["Peso % NAV"] > r["Target Risk-Parity (%)"] + 3.0
-            else (f"Incrementa di {abs(r['Target Risk-Parity (%)'] - r['Peso % NAV']):.1f}%" if r["Target Risk-Parity (%)"] > r["Peso % NAV"] + 3.0 else "✅ In Target")
-            for _, r in df_pf_show.iterrows()
-        ]
+
+        target_pct_list = []
+        delta_pz_list = []
+        azione_list = []
+
+        for _, r in df_pf_show.iterrows():
+            tk_r = r["Ticker"]
+            p_live_r = float(r["Prezzo Live"])
+            noz_att_r = float(r["Nozionale"])
+            target_pct = (inv_vols[tk_r] / tot_inv) * 100.0
+            noz_target = capitale_rif_rib * (target_pct / 100.0)
+            diff_noz = noz_target - noz_att_r
+            diff_pz = int(round(diff_noz / p_live_r)) if p_live_r > 0 else 0
+
+            target_pct_list.append(round(target_pct, 1))
+            delta_pz_list.append(diff_pz)
+
+            if diff_pz > 0:
+                azione_list.append(f"🟢 COMPRA +{diff_pz} pz ({diff_noz:+,.0f})")
+            elif diff_pz < 0:
+                azione_list.append(f"🔴 VENDI {diff_pz} pz ({diff_noz:+,.0f})")
+            else:
+                azione_list.append("✅ In Target (0 pz)")
+
+        df_pf_show["Target Risk-Parity (%)"] = target_pct_list
+        df_pf_show["Delta Azioni (Pz)"] = delta_pz_list
+        df_pf_show["Azione Operativa"] = azione_list
+
+        # Ordina mettendo in cima i ticker con il maggior numero di azioni da comprare
+        df_pf_show = df_pf_show.sort_values(by="Delta Azioni (Pz)", ascending=False).reset_index(drop=True)
         st.dataframe(df_pf_show, use_container_width=True, hide_index=True)
 
-        if len(tickers_pf) >= 2:
-            st.markdown("##### 🔥 Matrice di Correlazione Live tra le Posizioni già Aperte")
-            rets_live = dl_pf.pct_change().dropna(how="all")
-            corr_live = rets_live.corr(min_periods=10).fillna(0.0)
-
-            z_vals = corr_live.values.astype(float)
-            text_vals = np.round(z_vals, 2).astype(str)
-
-            fig_cp = grp.Figure(data=grp.Heatmap(
-                z=z_vals,
-                x=list(corr_live.columns),
-                y=list(corr_live.index),
-                colorscale="RdBu",
-                zmin=-1.0,
-                zmax=1.0,
-                text=text_vals,
-                texttemplate="%{text}",
-                textfont=dict(size=12, color="white"),
-                showscale=True
-            ))
-            fig_cp.update_layout(
-                template="plotly_dark",
-                height=420,
-                margin=dict(l=20, r=20, t=20, b=20),
-                yaxis=dict(autorange="reversed")
+        # Box riepilogativo immediato con i top ticker da comprare
+        da_comprare = df_pf_show[df_pf_show["Delta Azioni (Pz)"] > 0]
+        if not da_comprare.empty:
+            suggerimenti_txt = "  |  ".join(
+                [f"**{row['Ticker']}**: +{int(row['Delta Azioni (Pz)'])} pz" for _, row in da_comprare.head(5).iterrows()]
             )
-            st.plotly_chart(fig_cp, use_container_width=True, key="t39_chart_pf_live_corr", config={"scrollZoom": True})
-
-            cols_c = list(corr_live.columns)
-            for i_c in range(len(cols_c)):
-                for j_c in range(i_c + 1, len(cols_c)):
-                    val_c = float(corr_live.iloc[i_c, j_c])
-                    if abs(val_c) >= pf_corr_alert:
-                        st.warning(f"⚠️ **Concentrazione Rischio Rilevata:** `{cols_c[i_c]}` e `{cols_c[j_c]}` hanno correlazione live pari a **{val_c:.2f}** (sopra soglia {pf_corr_alert}).")
+            st.success(f"🛒 **Priorità Acquisti per Ribilanciamento Risk-Parity:** {suggerimenti_txt}")
 # ==============================================================================
 # MODULO: REGIME HURST & TEST ADF
 # ==============================================================================
