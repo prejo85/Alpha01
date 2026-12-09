@@ -60,7 +60,7 @@
         "Data_Apertura": "2026-12-07 21:30"
     },
     "TEP_LONG_20261207_213123": {
-        "Ticker_Puro": "TEP",
+        "Ticker_Puro": "TEP.PA",
         "Direzione": "LONG",
         "Taglia_Pz": 25.0,
         "Prezzo_Ingresso": 77.3,
