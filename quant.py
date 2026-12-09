@@ -8116,56 +8116,92 @@ if scelta_modulo == "⚖️ Gestione Portafoglio Live (Gross/Net & Corr)":
             st.metric("Stato Rischio Live", stato_risk, f"{len(posizioni_attive_pf)} posizioni aperte")
 
         st.markdown("##### 📋 Dettaglio Posizioni Aperte & Suggerimenti Ribilanciamento Risk-Parity")
-        base_rib = st.radio(
-            "Base di calcolo per il ribilanciamento:",
-            ["Capitale Attualmente Investito (Gross Exposure)", "Intero NAV / Capitale Totale"],
-            horizontal=True,
-            key="t39_base_rib_sel"
-        )
+        h_rib1, h_rib2 = st.columns([2.6, 1.0])
+        with h_rib1:
+            base_rib = st.radio(
+                "Base di calcolo per il ribilanciamento:",
+                ["Capitale Attualmente Investito (Gross Exposure)", "Intero NAV / Capitale Totale"],
+                horizontal=True,
+                key="t39_base_rib_sel"
+            )
+        with h_rib2:
+            @st.dialog("ℹ️ Logica Risk-Parity: Perché Comprare o Vendere?", width="large")
+            def _popup_spiegazione_rib():
+                st.markdown("""
+                ### 🎯 Principio del Ribilanciamento Risk-Parity
+                L'obiettivo del modello **Risk-Parity** è far sì che **ogni titolo contribuisca in modo equilibrato al rischio totale del portafoglio**, pesando ciascun asset sull'**inverso della sua volatilità annua** ($1 / \\sigma$):
+
+                * **🟢 Perché COMPRA (+ pz):** Il titolo ha una **volatilità più contenuta** rispetto alla media del portafoglio (quindi meriterebbe un peso maggiore, es. `G.MI` o `BGN.MI`), **oppure** oggi ha un peso attuale troppo basso rispetto al suo target ideale. Incrementandolo, stabilizzi il portafoglio senza aumentare eccessivamente il rischio.
+                * **🔴 Perché VENDI (- pz):** Il titolo ha una **volatilità molto elevata** (es. `WIIT.MI` o `TEP.PA`) **oppure** occupa già una fetta troppo grande del capitale rispetto al rischio che genera (es. `IP.MI` al `22.7%` contro un target del `10.8%`). Alleggerendolo, eviti che un singolo crollo trascini giù tutto il portafoglio.
+                """)
+                st.markdown("##### 📊 Diagnosi Titolo per Titolo:")
+                st.dataframe(
+                    df_pf_show[["Ticker", "Vol. Annua %", "Peso % Attuale", "Target Risk-Parity (%)", "Azione Operativa", "Motivo Ribilanciamento"]],
+                    use_container_width=True,
+                    hide_index=True
+                )
+
+            st.markdown("<div style='padding-top: 22px;'></div>", unsafe_allow_html=True)
+            if st.button("ℹ️ Perché comprare/vendere?", use_container_width=True, key="btn_info_rib_popup"):
+                _popup_spiegazione_rib()
+
         capitale_rif_rib = gross_usd if "Investito" in base_rib else float(pf_nav)
 
         df_pf_show = pd.DataFrame(righe_pf_tab)
         inv_vols = {k: 1.0 / v for k, v in vols_dict.items()}
         tot_inv = sum(inv_vols.values())
 
+        vol_pct_list = []
+        peso_base_list = []
         target_pct_list = []
         delta_pz_list = []
         azione_list = []
+        motivo_list = []
 
         for _, r in df_pf_show.iterrows():
             tk_r = r["Ticker"]
             p_live_r = float(r["Prezzo Live"])
             noz_att_r = float(r["Nozionale"])
+            vol_ann_r = vols_dict[tk_r] * 100.0
+
+            peso_att_base = (noz_att_r / capitale_rif_rib) * 100.0 if capitale_rif_rib > 0 else 0.0
             target_pct = (inv_vols[tk_r] / tot_inv) * 100.0
             noz_target = capitale_rif_rib * (target_pct / 100.0)
             diff_noz = noz_target - noz_att_r
             diff_pz = int(round(diff_noz / p_live_r)) if p_live_r > 0 else 0
 
+            vol_pct_list.append(round(vol_ann_r, 1))
+            peso_base_list.append(round(peso_att_base, 1))
             target_pct_list.append(round(target_pct, 1))
             delta_pz_list.append(diff_pz)
 
             if diff_pz > 0:
                 azione_list.append(f"🟢 COMPRA +{diff_pz} pz ({diff_noz:+,.0f})")
+                motivo_list.append(f"Sottopesato ({peso_att_base:.1f}% vs {target_pct:.1f}%) | Vol. {vol_ann_r:.0f}%")
             elif diff_pz < 0:
                 azione_list.append(f"🔴 VENDI {diff_pz} pz ({diff_noz:+,.0f})")
+                motivo_list.append(f"Sovraesposto ({peso_att_base:.1f}% vs {target_pct:.1f}%) | Vol. {vol_ann_r:.0f}%")
             else:
                 azione_list.append("✅ In Target (0 pz)")
+                motivo_list.append(f"Peso allineato al rischio | Vol. {vol_ann_r:.0f}%")
 
+        df_pf_show["Vol. Annua %"] = vol_pct_list
+        df_pf_show["Peso % Attuale"] = peso_base_list
         df_pf_show["Target Risk-Parity (%)"] = target_pct_list
         df_pf_show["Delta Azioni (Pz)"] = delta_pz_list
         df_pf_show["Azione Operativa"] = azione_list
+        df_pf_show["Motivo Ribilanciamento"] = motivo_list
 
-        # Ordina mettendo in cima i ticker con il maggior numero di azioni da comprare
         df_pf_show = df_pf_show.sort_values(by="Delta Azioni (Pz)", ascending=False).reset_index(drop=True)
         st.dataframe(df_pf_show, use_container_width=True, hide_index=True)
 
-        # Box riepilogativo immediato con i top ticker da comprare
         da_comprare = df_pf_show[df_pf_show["Delta Azioni (Pz)"] > 0]
         if not da_comprare.empty:
             suggerimenti_txt = "  |  ".join(
                 [f"**{row['Ticker']}**: +{int(row['Delta Azioni (Pz)'])} pz" for _, row in da_comprare.head(5).iterrows()]
             )
             st.success(f"🛒 **Priorità Acquisti per Ribilanciamento Risk-Parity:** {suggerimenti_txt}")
+
 # ==============================================================================
 # MODULO: REGIME HURST & TEST ADF
 # ==============================================================================
