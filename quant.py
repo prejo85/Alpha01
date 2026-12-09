@@ -7971,23 +7971,54 @@ if scelta_modulo == "⚖️ Gestione Portafoglio Live (Gross/Net & Corr)":
         with tab_del_p:
             chiavi_valide_pf = [k for k, v in db_live_pf.items() if isinstance(v, dict) and v.get("Direzione") in ["LONG", "SHORT"]]
             if chiavi_valide_pf:
-                del_c1, del_c2 = st.columns([2.5, 1.2])
-                with del_c1:
-                    id_pos_del = st.selectbox(
-                        "Seleziona posizione da chiudere:",
-                        options=chiavi_valide_pf,
-                        format_func=lambda k: f"{db_live_pf[k].get('Direzione')} {db_live_pf[k].get('Ticker_Puro', k)} — {db_live_pf[k].get('Taglia_Pz')} pz @ {db_live_pf[k].get('Prezzo_Ingresso')} ({db_live_pf[k].get('Strategia', 'N/D')})",
-                        label_visibility="collapsed",
-                        key="pf_sel_close_pos"
-                    )
-                with del_c2:
-                    if st.button("🗑️ Chiudi Posizione & Aggiorna Cloud", use_container_width=True, key="btn_close_pos_live"):
-                        if id_pos_del in db_live_pf:
-                            nome_chiusa = db_live_pf[id_pos_del].get("Ticker_Puro", id_pos_del)
-                            del db_live_pf[id_pos_del]
-                            salva_json_cloud(FILE_POS_LIVE, db_live_pf, f"Chiusa posizione {nome_chiusa}")
-                            st.toast(f"Posizione {nome_chiusa} chiusa e rimossa dal portafoglio!", icon="✅")
+                id_pos_sel = st.selectbox(
+                    "Seleziona posizione da modificare o chiudere:",
+                    options=chiavi_valide_pf,
+                    format_func=lambda k: f"{db_live_pf[k].get('Direzione')} {db_live_pf[k].get('Ticker_Puro', k)} — {db_live_pf[k].get('Taglia_Pz')} pz @ {db_live_pf[k].get('Prezzo_Ingresso')} ({db_live_pf[k].get('Strategia', 'N/D')})",
+                    key="pf_sel_manage_pos"
+                )
+
+                pos_curr = db_live_pf[id_pos_sel]
+                st.markdown("##### ✏️ Modifica Dati Posizione Selezionata")
+                ed1, ed2, ed3, ed4, ed5 = st.columns([1.1, 1.0, 1.0, 1.0, 1.2])
+                with ed1:
+                    edit_tk = st.text_input("Ticker:", value=str(pos_curr.get("Ticker_Puro", "")), key=f"ed_tk_{id_pos_sel}").strip().upper()
+                with ed2:
+                    dir_att = str(pos_curr.get("Direzione", "LONG"))
+                    edit_dir = st.selectbox("Direzione:", ["LONG", "SHORT"], index=0 if dir_att == "LONG" else 1, key=f"ed_dir_{id_pos_sel}")
+                with ed3:
+                    edit_pz = st.number_input("Quantità (Pz):", min_value=0.01, value=float(pos_curr.get("Taglia_Pz", 1.0)), step=1.0, key=f"ed_pz_{id_pos_sel}")
+                with ed4:
+                    edit_prz = st.number_input("Prezzo Carico:", min_value=0.0001, value=float(pos_curr.get("Prezzo_Ingresso", 1.0)), step=0.1, key=f"ed_prz_{id_pos_sel}")
+                with ed5:
+                    opz_strat = ["FinecoX Manuale", "Breakout Swing", "Triple-POC", "Scanner 8-Pilastri", "Pairs / Hedge", "Portafoglio Reale"]
+                    strat_att = str(pos_curr.get("Strategia", "FinecoX Manuale"))
+                    if strat_att not in opz_strat:
+                        opz_strat.append(strat_att)
+                    edit_strat = st.selectbox("Strategia:", opz_strat, index=opz_strat.index(strat_att), key=f"ed_st_{id_pos_sel}")
+
+                b_ed1, b_ed2 = st.columns(2)
+                with b_ed1:
+                    if st.button("💾 Salva Modifica & Aggiorna Cloud", type="primary", use_container_width=True, key=f"btn_save_edit_{id_pos_sel}"):
+                        if edit_tk:
+                            db_live_pf[id_pos_sel]["Ticker_Puro"] = edit_tk
+                            db_live_pf[id_pos_sel]["Direzione"] = edit_dir
+                            db_live_pf[id_pos_sel]["Taglia_Pz"] = round(float(edit_pz), 4)
+                            db_live_pf[id_pos_sel]["Prezzo_Ingresso"] = round(float(edit_prz), 4)
+                            db_live_pf[id_pos_sel]["Strategia"] = edit_strat
+                            ok_ed, msg_ed = salva_json_cloud(FILE_POS_LIVE, db_live_pf, f"Modificata posizione {edit_tk}")
+                            if ok_ed:
+                                st.toast(f"Posizione {edit_tk} aggiornata e sincronizzata su GitHub!", icon="✅")
+                            else:
+                                st.warning(f"⚠️ Salvata in locale, ma sync GitHub non riuscito ({msg_ed}).")
                             st.rerun()
+                with b_ed2:
+                    if st.button("🗑️ Chiudi Posizione & Rimuovi", use_container_width=True, key=f"btn_close_pos_{id_pos_sel}"):
+                        nome_chiusa = db_live_pf[id_pos_sel].get("Ticker_Puro", id_pos_sel)
+                        del db_live_pf[id_pos_sel]
+                        salva_json_cloud(FILE_POS_LIVE, db_live_pf, f"Chiusa posizione {nome_chiusa}")
+                        st.toast(f"Posizione {nome_chiusa} chiusa e rimossa dal portafoglio!", icon="🗑️")
+                        st.rerun()
             else:
                 st.info("📭 Nessuna posizione reale aperta in `posizioni_z.json`. Aggiungine una nella scheda accanto.")
 
