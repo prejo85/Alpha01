@@ -8332,6 +8332,101 @@ if scelta_modulo == "⚖️ Gestione Portafoglio Live (Gross/Net & Corr)":
 
         if st.button("⚖️ Simula Ribilanciamento, Nuovo PMC & Motivi (Apri Finestra Decisionale)", type="secondary", use_container_width=True, key="btn_open_rib_dialog"):
             _apri_simulatore_rib()
+            
+        @st.dialog("📊 Analisi Storica Multi-Asset: Ribilanciamento sì o no?", width="large")
+        def _apri_analisi_storica_pf():
+            st.caption("Confronto multi-orizzonte su tutti i titoli attualmente presenti nel tuo portafoglio.")
+            c_st1, c_st2 = st.columns([1.2, 1.8])
+            with c_st1:
+                per_st_pf = st.selectbox("Orizzonte Storico Analisi:", ["2 Anni", "5 Anni", "10 Anni", "Massimo"], index=1, key="t39_st_per_sel")
+                mappa_st_pf = {"2 Anni": "2y", "5 Anni": "5y", "10 Anni": "10y", "Massimo": "max"}
+            with c_st2:
+                roll_anni = st.radio("Finestra Rolling Returns:", ["1 Anno (252g)", "3 Anni (756g)", "5 Anni (1260g)"], horizontal=True, key="t39_st_roll_sel")
+                win_roll_gg = {"1 Anno (252g)": 252, "3 Anni (756g)": 756, "5 Anni (1260g)": 1260}[roll_anni]
+
+            with st.spinner("Scaricamento serie storiche estese e calcolo metriche underwater..."):
+                raw_st = yf.download(tickers=tickers_pf, period=mappa_st_pf[per_st_pf], interval="1d", auto_adjust=True, progress=False)
+                df_st = raw_st["Close"].copy() if isinstance(raw_st.columns, pd.MultiIndex) else raw_st[["Close"]].rename(columns={"Close": tickers_pf[0]})
+                if isinstance(df_st, pd.Series):
+                    df_st = df_st.to_frame(name=tickers_pf[0])
+                df_st = df_st.ffill().dropna(how="all")
+
+            # 1. Price Comparison (Log Scale Base 100)
+            fig_log = grp.Figure()
+            for tk_s in df_st.columns:
+                s_val = df_st[tk_s].dropna()
+                if len(s_val) > 5:
+                    fig_log.add_trace(grp.Scatter(x=s_val.index, y=(s_val / float(s_val.iloc[0])) * 100.0, mode="lines", name=tk_s))
+            fig_log.update_layout(template="plotly_dark", title="1. Price Comparison (Base 100 - Scala Logaritmica)", yaxis_type="log", height=360, margin=dict(l=15, r=15, t=40, b=15))
+            st.plotly_chart(fig_log, use_container_width=True, key="t39_dlg_log_px")
+
+            # 2. Rolling Returns & Distribuzione
+            col_g1, col_g2 = st.columns([1.4, 1.0])
+            fig_roll = grp.Figure()
+            fig_hist = grp.Figure()
+            for tk_s in df_st.columns:
+                s_val = df_st[tk_s].dropna()
+                if len(s_val) > win_roll_gg:
+                    anni_f = win_roll_gg / 252.0
+                    r_roll = (((s_val / s_val.shift(win_roll_gg)) ** (1.0 / anni_f)) - 1.0) * 100.0
+                    r_roll = r_roll.dropna()
+                    fig_roll.add_trace(grp.Scatter(x=r_roll.index, y=r_roll, mode="lines", name=tk_s))
+                    fig_hist.add_trace(grp.Histogram(x=r_roll, name=tk_s, opacity=0.55, nbinsx=30))
+
+            with col_g1:
+                fig_roll.add_hline(y=0, line_dash="dash", line_color="rgba(255,255,255,0.4)")
+                fig_roll.update_layout(template="plotly_dark", title=f"2. Rolling Returns Annui ({roll_anni})", yaxis_title="CAGR Mobile %", height=330, margin=dict(l=15, r=15, t=40, b=15))
+                st.plotly_chart(fig_roll, use_container_width=True, key="t39_dlg_roll")
+            with col_g2:
+                fig_hist.update_layout(template="plotly_dark", barmode="overlay", title="3. Distribuzione Rendimenti", xaxis_title="Rendimento %", height=330, margin=dict(l=15, r=15, t=40, b=15))
+                st.plotly_chart(fig_hist, use_container_width=True, key="t39_dlg_hist")
+            # 4. Drawdown Storico (Underwater) & Massimo Periodo Underwater (Giorni)
+            fig_uw_pf = grp.Figure()
+            righe_periodici = []
+
+            for tk_s in df_st.columns:
+                s_val = df_st[tk_s].dropna()
+                if len(s_val) < 20:
+                    continue
+                picco = s_val.cummax()
+                dd_s = ((s_val - picco) / picco) * 100.0
+                fig_uw_pf.add_trace(grp.Scatter(x=dd_s.index, y=dd_s, mode="lines", name=tk_s))
+
+                # Calcolo massimo numero di giorni consecutivi sotto il picco
+                sotto_picco = (s_val < picco).values
+                max_gg_uw, curr_gg = 0, 0
+                for flag in sotto_picco:
+                    if flag:
+                        curr_gg += 1
+                        if curr_gg > max_gg_uw:
+                            max_gg_uw = curr_gg
+                    else:
+                        curr_gg = 0
+
+                def _ret_orizzonte(gg):
+                    if len(s_val) > gg:
+                        return f"{((float(s_val.iloc[-1]) / float(s_val.iloc[-gg - 1])) - 1.0) * 100.0:+.1f}%"
+                    return "N/D"
+
+                righe_periodici.append({
+                    "Ticker": tk_s,
+                    "1 Anno": _ret_orizzonte(252),
+                    "2 Anni": _ret_orizzonte(504),
+                    "3 Anni": _ret_orizzonte(756),
+                    "5 Anni": _ret_orizzonte(1260),
+                    "Max Drawdown": f"{float(dd_s.min()):.1f}%",
+                    "Max Underwater (gg)": f"{max_gg_uw} gg"
+                })
+
+            fig_uw_pf.update_layout(template="plotly_dark", title="4. Drawdown Storico (Curva Underwater %)", yaxis_title="Drawdown %", height=320, margin=dict(l=15, r=15, t=40, b=15))
+            st.plotly_chart(fig_uw_pf, use_container_width=True, key="t39_dlg_uw")
+
+            st.markdown("##### 5. Tabella Rendimenti Periodici & Tempi Massimi di Recupero (Underwater)")
+            st.dataframe(pd.DataFrame(righe_periodici), use_container_width=True, hide_index=True)
+
+        if st.button("📊 Analisi Storica Multi-Asset (Rolling Returns, Underwater & Orizzonti)", type="secondary", use_container_width=True, key="btn_open_st_dialog"):
+            _apri_analisi_storica_pf()
+            
         if len(tickers_pf) >= 2:
             st.markdown("##### 🔥 Matrice di Correlazione Live tra le Posizioni già Aperte")
             rets_live = dl_pf.pct_change().dropna(how="all")
