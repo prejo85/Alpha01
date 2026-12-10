@@ -7924,7 +7924,7 @@ if scelta_modulo == "⚖️ Gestione Portafoglio Live (Gross/Net & Corr)":
 
     st.subheader("⚖️ Gestione Portafoglio Live: Ribilanciamento, Gross/Net Exposure & Correlazione")
 
-        with st.expander("📊 Analisi Storica Multi-Asset (Rolling Returns, Underwater & Rendimenti Periodici)", expanded=True):
+    with st.expander("📊 Analisi Storica Multi-Asset (Rolling Returns, Underwater & Rendimenti Periodici)", expanded=True):
             with st.expander("📖 Guida Dettagliata: Cosa Analizza Questo Studio e Come Leggere i 5 Grafici", expanded=False):
                 st.markdown("""
                 ### 🎯 A cosa serve questo studio nel tuo portafoglio?
