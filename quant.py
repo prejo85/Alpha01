@@ -5513,54 +5513,231 @@ if scelta_modulo == "🚀 Breakout Swing & Higher Low":
             st.error("❌ Dati storici insufficienti per elaborare l'analisi su questo orizzonte temporale.")
 
 # ==============================================================================
-# MODULO: STRATEGIA SMC — CHoCH + BOS + FIBONACCI OTE (PARTE 1/2 - SCANNER)
+# MODULO: STRATEGIA SMC — CHoCH + BOS + FIBONACCI OTE (2 SEZIONI SEPARATE)
 # ==============================================================================
 if scelta_modulo == "📐 Strategia CHoCH + BOS + Fibonacci":
 
     st.subheader("📐 Strategia Smart Money: CHoCH + BOS + Fibonacci (Zona OTE 0.618–0.786)")
 
-    with st.expander("📖 Guida Operativa: Logica CHoCH + BOS + Fibonacci & Target Strutturali", expanded=False):
+    with st.expander("📖 Guida Dettagliata: Cosa Analizza Questo Studio, Logica Operativa & Lettura Risultati", expanded=True):
         st.markdown("""
-        ### 🎯 Come funziona la strategia passo dopo passo
-        1. **Trend Ribassista & BOS (Break of Structure):** Il prezzo scende formando massimi decrescenti (trendline discendente) e rompendo i minimi precedenti (`BOS`).
-        2. **CHoCH (Change of Character):** Dopo il minimo assoluto (`1`), il prezzo rimbalza e chiude sopra l'ultimo massimo decrescente (`CHoCH`), certificando il cambio di struttura da ribassista a rialzista.
-        3. **Ingresso nella Zona OTE (0.618 – 0.786 Fibonacci):** Anziché rincorrere il breakout, si attende il ritracciamento nella fascia **0.618 – 0.786** (spesso in confluenza con il retest della trendline rotta) per entrare **LONG** con Stop Loss sotto il minimo `1`.
-        4. **Target Strutturali (`TP1`, `TP2`, `TP3`):** I livelli di presa profitto corrispondono ai precedenti massimi decrescenti della discesa.
+        ### 🎯 Cosa analizza questo modulo e a cosa serve?
+        Questo laboratorio automatizza una strategia di inversione istituzionale (*Smart Money Concepts*) progettata per **non rincorrere i breakout**, ma entrare a sconto sul primo ritracciamento strutturale dopo un cambio di trend:
+
+        1. **📉 1. Trend Ribassista & BOS (*Break of Structure* — Linee Blu Tratteggiate):**
+           * **Cosa analizza:** Identifica una sequenza di massimi e minimi decrescenti in cui il prezzo rompe al ribasso i precedenti supporti (`BOS`), confermando la spinta dei venditori e tracciando la **trendline ribassista** sui massimi.
+        2. **🔄 2. CHoCH (*Change of Character* — Linea Verde):**
+           * **Cosa analizza:** Dopo aver toccato il minimo assoluto (`1`), l'algoritmo verifica se il prezzo riesce a chiudere sopra l'ultimo massimo decrescente (`CHoCH`). Questo evento certifica che i venditori hanno perso il controllo e che la struttura sta girando al rialzo.
+        3. **🎯 3. Ritracciamento Fibonacci & Zona OTE (`0.618 – 0.786` — Area Gialla):**
+           * **Cosa analizza:** Traccia i livelli di Fibonacci dal minimo assoluto (`1`) al nuovo massimo del CHoCH (`0`). Anziché comprare sui massimi, attende che il prezzo ritracci nella **Optimal Trade Entry (`0.618 – 0.786`)** — spesso in confluenza con il retest della trendline rotta — per posizionare l'**Entry Long** con **Stop Loss stretto sotto il minimo `1`**.
+        4. **🏆 4. Target Strutturali (`TP1`, `TP2`, `TP3`) & Backtest Rolling:**
+           * **Cosa analizza:** Proietta i 3 obiettivi di profitto sui precedenti massimi decrescenti della discesa, calcolando il **Rapporto Rischio/Rendimento (`R:R`)** su `TP2` e simulando nello storico quante volte il retest del livello `0.618` ha raggiunto il target prima dello stop.
+
+        ---
+
+        ### 🚦 Come interpretare gli Stati nella Tabella Scanner
+        * **🎯 `IN ZONA ENTRY OTE (0.618–0.786)`:** Il titolo ha già confermato il `CHoCH` ed è **attualmente nella fascia ideale di ingresso** (pronto da valutare su TradingView Pro o FinecoX).
+        * **⏳ `ATTESA RITRACCIO FIB (Sopra 0.618)`:** Il cambio di struttura (`CHoCH`) è avvenuto, ma il prezzo è ancora troppo alto: imposta un alert sul livello `0.618`.
+        * **🚀 `IMPULSO SOPRA CHoCH (0.0)`:** Il titolo ha superato anche il massimo `0` senza ritracciare profondamente (forza elevata).
         """)
 
-    smc_c1, smc_c2, smc_c3, smc_c4 = st.columns([1.2, 1.1, 1.0, 1.0])
-    with smc_c1:
-        smc_ticker = st.text_input("Ticker Singolo da Analizzare:", value="NVDA", key="smc_tk_in").strip().upper()
-    with smc_c2:
-        smc_tf_lbl = st.selectbox("Timeframe:", ["Giornaliero (1D)", "Settimanale (1W)"], index=0, key="smc_tf_sel")
-        smc_tf = "1d" if "1D" in smc_tf_lbl else "1wk"
-    with smc_c3:
-        smc_swing = st.slider("Sensibilità Swing (Candele):", min_value=3, max_value=12, value=5, step=1, key="smc_sw_sl")
-    with smc_c4:
-        smc_cap = st.number_input("Capitale ($/€):", min_value=500, value=10000, step=500, key="smc_cap_in")
+    tab_smc_singolo, tab_smc_scanner = st.tabs([
+        "🔍 1. Analisi Singolo Ticker & Backtest",
+        "🌐 2. Scanner Multi-Paniere & TradingView"
+    ])
+    # ==========================================================================
+    # SEZIONE 1: ANALISI SINGOLO TICKER & BACKTEST
+    # ==========================================================================
+    with tab_smc_singolo:
+        smc_c1, smc_c2, smc_c3, smc_c4 = st.columns([1.2, 1.1, 1.0, 1.0])
+        with smc_c1:
+            smc_ticker = st.text_input("Ticker da Analizzare:", value="NVDA", key="smc_tk_in").strip().upper()
+        with smc_c2:
+            smc_tf_lbl = st.selectbox("Timeframe:", ["Giornaliero (1D)", "Settimanale (1W)"], index=0, key="smc_tf_sel")
+            smc_tf = "1d" if "1D" in smc_tf_lbl else "1wk"
+        with smc_c3:
+            smc_swing = st.slider("Sensibilità Swing (Candele):", min_value=3, max_value=12, value=5, step=1, key="smc_sw_sl")
+        with smc_c4:
+            smc_cap = st.number_input("Capitale ($/€):", min_value=500, value=10000, step=500, key="smc_cap_in")
 
-    with st.expander("🌐 Scanner Multi-Paniere: Trova Titoli in Zona OTE (0.618–0.786)", expanded=False):
+        if st.button("📐 Analizza Struttura CHoCH + BOS + Fibonacci & Esegui Backtest", type="primary", use_container_width=True, key="btn_run_smc_single") or st.session_state.pop("auto_run_smc_single", False):
+            with st.spinner(f"Analisi struttura CHoCH, BOS e ritracciamenti Fibonacci per {smc_ticker}..."):
+                df_smc = yf.download(tickers=smc_ticker, period="3y", interval=smc_tf, auto_adjust=False, multi_level_index=False, progress=False)
+
+            if df_smc is None or df_smc.empty or len(df_smc) < 60:
+                st.error("❌ Dati storici insufficienti per questo ticker.")
+            else:
+                df_smc.columns = [str(c).strip() for c in df_smc.columns]
+                df_smc = df_smc.dropna(subset=["Open", "High", "Low", "Close"]).copy()
+                smc_res = rileva_choch_bos_fib(df_smc, swing_order=smc_swing, lookback=180)
+
+                df_plot_smc = df_smc.tail(180).copy()
+                fig_smc = grp.Figure()
+                fig_smc.add_trace(grp.Candlestick(
+                    x=df_plot_smc.index, open=df_plot_smc["Open"].astype(float),
+                    high=df_plot_smc["High"].astype(float), low=df_plot_smc["Low"].astype(float),
+                    close=df_plot_smc["Close"].astype(float), name=smc_ticker
+                ))
+
+                if smc_res.get("valido", False):
+                    st.success(f"**Stato Struttura ({smc_ticker}):** {smc_res['stato']} — Rapporto Rischio/Rendimento su TP2: **1 : {smc_res['rr_tp2']}**")
+
+                    k1, k2, k3, k4, k5 = st.columns(5)
+                    with k1:
+                        st.metric("🎯 Entry Long (Fib 0.618)", f"{smc_res['entry_ote']:.2f}", f"Attuale: {smc_res['prezzo_attuale']:.2f}")
+                    with k2:
+                        st.metric("🛑 Stop Loss (Sotto 1.0)", f"{smc_res['sl_ote']:.2f}", f"{((smc_res['sl_ote'] - smc_res['entry_ote'])/smc_res['entry_ote'])*100:.1f}%")
+                    with k3:
+                        st.metric("🥇 Target TP1", f"{smc_res['tp1']:.2f}", f"+{((smc_res['tp1'] - smc_res['entry_ote'])/smc_res['entry_ote'])*100:.1f}%")
+                    with k4:
+                        st.metric("🥈 Target TP2", f"{smc_res['tp2']:.2f}", f"+{((smc_res['tp2'] - smc_res['entry_ote'])/smc_res['entry_ote'])*100:.1f}%")
+                    with k5:
+                        st.metric("🥉 Target TP3", f"{smc_res['tp3']:.2f}", f"+{((smc_res['tp3'] - smc_res['entry_ote'])/smc_res['entry_ote'])*100:.1f}%")
+
+                    fig_smc.add_trace(grp.Scatter(x=smc_res["tl_x"], y=smc_res["tl_y"], mode="lines", name="Trendline Ribassista", line=dict(color="#ffffff", width=2.0)))
+                    fig_smc.add_shape(type="line", x0=smc_res["choch_x0"], x1=smc_res["choch_x1"], y0=smc_res["choch_y"], y1=smc_res["choch_y"], line=dict(color="#22c55e", width=2.5))
+                    fig_smc.add_annotation(x=smc_res["choch_x1"], y=smc_res["choch_y"], text="CHoCH", showarrow=False, yshift=12, font=dict(color="#22c55e", size=11, weight="bold"), bgcolor="rgba(15,23,42,0.9)")
+
+                    for b_it in smc_res["bos_list"]:
+                        fig_smc.add_shape(type="line", x0=b_it["x0"], x1=b_it["x1"], y0=b_it["y"], y1=b_it["y"], line=dict(color="#3b82f6", width=1.8, dash="dot"))
+                        fig_smc.add_annotation(x=b_it["x1"], y=b_it["y"], text="BOS", showarrow=False, yshift=-11, font=dict(color="#60a5fa", size=10, weight="bold"))
+
+                    f_map = smc_res["fib_levels"]
+                    d_f_end = df_plot_smc.index[-1]
+                    fig_smc.add_shape(type="rect", x0=smc_res["fib_x0"], x1=d_f_end, y0=f_map["0.786"], y1=f_map["0.618"], fillcolor="rgba(250, 204, 21, 0.24)", line=dict(width=0))
+
+                    for lvl_k, col_f in [("0.0", "#94a3b8"), ("0.236", "#ef4444"), ("0.382", "#f59e0b"), ("0.5", "#22c55e"), ("0.618", "#facc15"), ("0.786", "#38bdf8"), ("1.0", "#94a3b8")]:
+                        fig_smc.add_shape(type="line", x0=smc_res["fib_x0"], x1=d_f_end, y0=f_map[lvl_k], y1=f_map[lvl_k], line=dict(color=col_f, width=1.3, dash="solid" if lvl_k in ("0.0", "1.0", "0.618") else "dot"))
+                        lbl_fib = f"ENTRY LONG ({lvl_k}): {f_map[lvl_k]:.2f}" if lvl_k == "0.618" else f"Fib {lvl_k}: {f_map[lvl_k]:.2f}"
+                        fig_smc.add_annotation(x=d_f_end, y=f_map[lvl_k], text=lbl_fib, showarrow=False, xanchor="right", yshift=8, font=dict(color=col_f, size=9, weight="bold" if lvl_k == "0.618" else "normal"))
+
+                    for tp_n, tp_val, tp_col in [("TP1", smc_res["tp1"], "#38bdf8"), ("TP2", smc_res["tp2"], "#22c55e"), ("TP3", smc_res["tp3"], "#a855f7")]:
+                        fig_smc.add_shape(type="line", x0=df_plot_smc.index[0], x1=d_f_end, y0=tp_val, y1=tp_val, line=dict(color=tp_col, width=1.8, dash="dash"))
+                        fig_smc.add_annotation(x=df_plot_smc.index[0], y=tp_val, text=f"{tp_n}: {tp_val:.2f}", showarrow=False, xanchor="left", yshift=9, font=dict(color=tp_col, size=10, weight="bold"), bgcolor="rgba(15,23,42,0.85)")
+
+                    fig_smc.update_layout(template="plotly_dark", height=580, margin=dict(l=20, r=20, t=25, b=20), xaxis_rangeslider_visible=False, dragmode="pan", showlegend=False)
+                    applica_crosshair_tv(fig_smc, hovermode="x", sync_all_x=False)
+                    st.plotly_chart(fig_smc, use_container_width=True, key=f"chart_smc_{smc_ticker}", config={"scrollZoom": True})
+
+                    act_s1, act_s2 = st.columns(2)
+                    with act_s1:
+                        def _go_tv_single(s_tk=smc_ticker):
+                            st.session_state["tv_test_tk"] = s_tk
+                            st.session_state["tv_choch_smc_chk"] = True
+                            st.session_state["menu_navigazione_moduli"] = "🧪 TradingView Pro"
+                            st.session_state["jump_to_modulo"] = "🧪 TradingView Pro"
+                        st.button(f"🧪 Apri {smc_ticker} su TradingView Pro", use_container_width=True, key=f"btn_smc_tv_{smc_ticker}", on_click=_go_tv_single)
+                    with act_s2:
+                        rischio_smc = float(smc_cap) * 0.01
+                        qty_smc = round(rischio_smc / max(0.01, smc_res["entry_ote"] - smc_res["sl_ote"]), 2)
+                        st.button(
+                            f"🇮🇹 Precompila Ticket FinecoX ({smc_ticker})",
+                            type="primary",
+                            use_container_width=True,
+                            key=f"btn_smc_oms_{smc_ticker}",
+                            on_click=lambda: invia_a_oms_finecox(smc_ticker, smc_res["entry_ote"], smc_res["sl_ote"], smc_res["tp2"], qty_smc, "BUY (Long)")
+                        )
+                else:
+                    st.warning(f"⚠️ Nessun pattern **CHoCH + BOS + Fibonacci** valido rilevato negli ultimi 180 periodi su `{smc_ticker}`.")
+                    fig_smc.update_layout(template="plotly_dark", height=450, xaxis_rangeslider_visible=False)
+                    st.plotly_chart(fig_smc, use_container_width=True, key=f"chart_smc_empty_{smc_ticker}")
+                # Backtest Storico Rolling della Strategia (CHoCH + Retest 0.618 -> TP2 / SL)
+                st.markdown("##### 📊 Backtest Storico Rolling (Ingressi su Retest Fib 0.618 post-CHoCH)")
+                trades_smc = []
+                i_bt = 90
+                while i_bt < len(df_smc) - 20:
+                    res_w = rileva_choch_bos_fib(df_smc.iloc[:i_bt], swing_order=smc_swing, lookback=120)
+                    if res_w.get("valido", False) and res_w["prezzo_attuale"] > res_w["entry_ote"]:
+                        ent_p, sl_p, tp_p = res_w["entry_ote"], res_w["sl_ote"], res_w["tp2"]
+                        for k_f in range(i_bt, min(len(df_smc), i_bt + 40)):
+                            if float(df_smc["Low"].iloc[k_f]) <= ent_p:
+                                esito_t, ret_t = "⏳ Aperto", 0.0
+                                for k_ex in range(k_f + 1, min(len(df_smc), k_f + 60)):
+                                    if float(df_smc["Low"].iloc[k_ex]) <= sl_p:
+                                        esito_t, ret_t = "🛑 Stop Loss", ((sl_p - ent_p) / ent_p) * 100.0
+                                        i_bt = k_ex + 5
+                                        break
+                                    if float(df_smc["High"].iloc[k_ex]) >= tp_p:
+                                        esito_t, ret_t = "🎯 Target TP2", ((tp_p - ent_p) / ent_p) * 100.0
+                                        i_bt = k_ex + 5
+                                        break
+                                if esito_t != "⏳ Aperto":
+                                    trades_smc.append({
+                                        "Data Trigger": df_smc.index[k_f].strftime("%Y-%m-%d"),
+                                        "Entry (0.618)": round(ent_p, 2),
+                                        "Stop Loss": round(sl_p, 2),
+                                        "Target TP2": round(tp_p, 2),
+                                        "Esito": esito_t,
+                                        "Rendimento %": round(ret_t, 2)
+                                    })
+                                break
+                    i_bt += 5
+
+                if trades_smc:
+                    df_bt_smc = pd.DataFrame(trades_smc)
+                    wr_smc = (df_bt_smc["Rendimento %"] > 0).mean() * 100.0
+                    st.info(f"📈 **Risultati Backtest ({len(df_bt_smc)} setup completati):** Win Rate: **{wr_smc:.1f}%** | Rendimento Medio per Trade: **{df_bt_smc['Rendimento %'].mean():+.2f}%**")
+
+                    def _stile_ret_smc(val):
+                        try:
+                            v = float(val)
+                            if v > 0:
+                                return "color: #22c55e; background-color: rgba(34, 197, 94, 0.16); font-weight: 700;"
+                            elif v < 0:
+                                return "color: #ef4444; background-color: rgba(239, 68, 68, 0.16); font-weight: 700;"
+                        except Exception:
+                            pass
+                        return ""
+
+                    styler_smc = df_bt_smc.style
+                    if hasattr(styler_smc, "map"):
+                        styler_smc = styler_smc.map(_stile_ret_smc, subset=["Rendimento %"])
+                    else:
+                        styler_smc = styler_smc.applymap(_stile_ret_smc, subset=["Rendimento %"])
+
+                    st.dataframe(styler_smc.format({"Entry (0.618)": "{:.2f}", "Stop Loss": "{:.2f}", "Target TP2": "{:.2f}", "Rendimento %": "{:+.2f}%"}), use_container_width=True, hide_index=True)
+                else:
+                    st.caption("Nessun retest completo 0.618 → TP2/SL registrato nello storico selezionato.")
+    # ==========================================================================
+    # SEZIONE 2: SCANNER MULTI-PANIERE INDIPENDENTE & APERTURA IN TRADINGVIEW PRO
+    # ==========================================================================
+    with tab_smc_scanner:
+        st.markdown("##### 🌐 Scansiona un intero listino per isolare i titoli in Zona OTE (0.618–0.786)")
+
         sc_m1, sc_m2, sc_m3 = st.columns(3)
         with sc_m1:
-            smc_macro = st.selectbox("Macro Mercato:", list(GERARCHIA_MERCATI.keys()), key="smc_mac_sel")
+            smc_macro = st.selectbox("1️⃣ Macro Mercato:", list(GERARCHIA_MERCATI.keys()), key="smc_mac_sel")
         with sc_m2:
-            smc_borsa = st.selectbox("Borsa / Indice:", list(GERARCHIA_MERCATI[smc_macro].keys()), key=f"smc_bor_{smc_macro}")
+            smc_borsa = st.selectbox("2️⃣ Borsa / Indice:", list(GERARCHIA_MERCATI[smc_macro].keys()), key=f"smc_bor_{smc_macro}")
         with sc_m3:
-            smc_cap_f = st.selectbox("Categoria:", GERARCHIA_MERCATI[smc_macro][smc_borsa], key=f"smc_cap_{smc_macro}_{smc_borsa}")
+            smc_cap_f = st.selectbox("3️⃣ Categoria:", GERARCHIA_MERCATI[smc_macro][smc_borsa], key=f"smc_cap_{smc_macro}_{smc_borsa}")
+
+        sc_p1, sc_p2, sc_p3 = st.columns([1.2, 1.0, 1.3])
+        with sc_p1:
+            smc_scan_tf_lbl = st.selectbox("Timeframe Scansione:", ["Giornaliero (1D)", "Settimanale (1W)"], index=0, key="smc_scan_tf_sel")
+            smc_scan_tf = "1d" if "1D" in smc_scan_tf_lbl else "1wk"
+        with sc_p2:
+            smc_scan_sw = st.slider("Sensibilità Swing:", min_value=3, max_value=12, value=5, step=1, key="smc_scan_sw_sl")
+        with sc_p3:
+            st.markdown("<div style='padding-top: 28px;'></div>", unsafe_allow_html=True)
+            solo_zona_ote = st.checkbox("🎯 Mostra solo titoli già IN ZONA ENTRY OTE", value=False, key="smc_chk_solo_ote")
 
         smc_pan_str, smc_pan_lbl = scarica_paniere_universale(smc_macro, smc_borsa, smc_cap_f)
-        if st.button("🔍 Scansiona Paniere per Setup CHoCH + Fib OTE", type="secondary", use_container_width=True, key="btn_smc_scan"):
-            lista_smc = [t.strip().upper() for t in smc_pan_str.split(",") if t.strip()][:60]
+        st.caption(f"📌 **{smc_macro} — {smc_borsa}** | {smc_pan_lbl}")
+
+        if st.button("🔍 Scansiona Paniere per Setup CHoCH + Fib OTE", type="primary", use_container_width=True, key="btn_smc_scan"):
+            lista_smc = [t.strip().upper() for t in smc_pan_str.split(",") if t.strip()][:80]
             righe_smc_scan = []
             with st.spinner(f"Ricerca pattern CHoCH + BOS + Fibonacci su {len(lista_smc)} titoli..."):
-                raw_smc_b = yf.download(tickers=lista_smc, period="2y", interval=smc_tf, group_by="ticker", auto_adjust=False, threads=False, progress=False)
+                raw_smc_b = yf.download(tickers=lista_smc, period="2y", interval=smc_scan_tf, group_by="ticker", auto_adjust=False, threads=False, progress=False)
                 for tk_s in lista_smc:
                     try:
                         df_s = raw_smc_b[tk_s].dropna(subset=["Open", "High", "Low", "Close"]) if isinstance(raw_smc_b.columns, pd.MultiIndex) else raw_smc_b.dropna()
-                        res_s = rileva_choch_bos_fib(df_s, swing_order=smc_swing, lookback=180)
+                        res_s = rileva_choch_bos_fib(df_s, swing_order=smc_scan_sw, lookback=180)
                         if res_s.get("valido", False) and "INVALIDATO" not in res_s["stato"]:
                             righe_smc_scan.append({
                                 "Ticker": tk_s,
+                                "Descrizione": _ottieni_descrizione_ticker(tk_s),
                                 "Stato Setup": res_s["stato"],
                                 "Prezzo Attuale": round(res_s["prezzo_attuale"], 2),
                                 "Entry OTE (0.618)": round(res_s["entry_ote"], 2),
@@ -5571,134 +5748,57 @@ if scelta_modulo == "📐 Strategia CHoCH + BOS + Fibonacci":
                             })
                     except Exception:
                         continue
-            if righe_smc_scan:
-                df_smc_out = pd.DataFrame(righe_smc_scan).sort_values(by="Stato Setup").reset_index(drop=True)
-                st.dataframe(df_smc_out, use_container_width=True, hide_index=True)
+            st.session_state["smc_scan_cache_df"] = pd.DataFrame(righe_smc_scan) if righe_smc_scan else pd.DataFrame()
+            st.session_state["smc_scan_cache_lbl"] = f"{smc_macro} — {smc_borsa} ({smc_scan_tf_lbl})"
+
+        if "smc_scan_cache_df" in st.session_state:
+            df_smc_view = st.session_state["smc_scan_cache_df"].copy()
+            if not df_smc_view.empty:
+                if solo_zona_ote:
+                    df_smc_view = df_smc_view[df_smc_view["Stato Setup"].str.contains("IN ZONA ENTRY OTE", na=False)].reset_index(drop=True)
+
+                st.success(f"✅ Trovati **{len(df_smc_view)} titoli** ({st.session_state.get('smc_scan_cache_lbl', '')}). Clicca su una riga per aprirlo su **TradingView Pro**!")
+                ev_smc_tab = st.dataframe(
+                    df_smc_view,
+                    use_container_width=True,
+                    hide_index=True,
+                    on_select="rerun",
+                    selection_mode="single-row",
+                    key="tabella_smc_interattiva"
+                )
+
+                sel_smc = ev_smc_tab.get("selection", {}).get("rows", []) if isinstance(ev_smc_tab, dict) else getattr(ev_smc_tab.selection, "rows", [])
+                if len(sel_smc) > 0 and sel_smc[0] < len(df_smc_view):
+                    tk_sel_smc = str(df_smc_view.iloc[sel_smc[0]]["Ticker"])
+                    st.markdown(f"**🎯 Titolo selezionato:** `{tk_sel_smc}`")
+                    b_sc1, b_sc2 = st.columns(2)
+                    with b_sc1:
+                        def _apri_smc_in_tv(sim_t=tk_sel_smc):
+                            st.session_state["tv_test_tk"] = sim_t
+                            st.session_state["tv_choch_smc_chk"] = True
+                            st.session_state["menu_navigazione_moduli"] = "🧪 TradingView Pro"
+                            st.session_state["jump_to_modulo"] = "🧪 TradingView Pro"
+                        st.button(f"🧪 Apri {tk_sel_smc} su TradingView Pro (con CHoCH + Fib)", type="primary", use_container_width=True, on_click=_apri_smc_in_tv, key="btn_jump_smc_tv")
+                    with b_sc2:
+                        def _carica_smc_singolo(sim_t=tk_sel_smc):
+                            st.session_state["smc_tk_in"] = sim_t
+                            st.session_state["auto_run_smc_single"] = True
+                        st.button(f"📐 Carica {tk_sel_smc} nella Scheda 1 (Analisi & Backtest)", use_container_width=True, on_click=_carica_smc_singolo, key="btn_jump_smc_single")
+
+                if st.button("📲 Invia Setup CHoCH + Fib OTE su Telegram", use_container_width=True, key="btn_smc_send_tg"):
+                    df_ote_tg = df_smc_view.head(10)
+                    righe_tg = [f"📐 <b>SETUP SMC: CHoCH + BOS + FIB ({st.session_state.get('smc_scan_cache_lbl', '')})</b>\n"]
+                    for _, r_t in df_ote_tg.iterrows():
+                        righe_tg.append(
+                            f"• <b>#{str(r_t['Ticker']).replace('.MI','').replace('-USD','')}</b> ({r_t['Stato Setup']})\n"
+                            f"   ▪️ Entry 0.618: <code>{r_t['Entry OTE (0.618)']}</code> | SL: <code>{r_t['Stop Loss (1.0)']}</code> | TP2: <code>{r_t['TP2']}</code> ({r_t['R:R (su TP2)']})"
+                        )
+                    if invia_messaggio_telegram_sbloccato(T_ID, "\n".join(righe_tg)):
+                        st.success(f"✅ Inviati {len(df_ote_tg)} setup su Telegram!")
+                    else:
+                        st.error("❌ Invio fallito: verifica TELEGRAM_TOKEN.")
             else:
                 st.info("Nessun setup CHoCH + BOS + Fibonacci attivo trovato in questo paniere.")
-    # ==========================================================================
-    # MODULO: STRATEGIA SMC — CHoCH + BOS + FIBONACCI OTE (PARTE 2/2 - GRAFICO & BACKTEST)
-    # ==========================================================================
-    if st.button("📐 Analizza Struttura CHoCH + BOS + Fibonacci & Esegui Backtest", type="primary", use_container_width=True, key="btn_run_smc_single"):
-        with st.spinner(f"Analisi struttura CHoCH, BOS e ritracciamenti Fibonacci per {smc_ticker}..."):
-            df_smc = yf.download(tickers=smc_ticker, period="3y", interval=smc_tf, auto_adjust=False, multi_level_index=False, progress=False)
-
-        if df_smc is None or df_smc.empty or len(df_smc) < 60:
-            st.error("❌ Dati storici insufficienti per questo ticker.")
-            st.stop()
-
-        df_smc.columns = [str(c).strip() for c in df_smc.columns]
-        df_smc = df_smc.dropna(subset=["Open", "High", "Low", "Close"]).copy()
-        smc_res = rileva_choch_bos_fib(df_smc, swing_order=smc_swing, lookback=180)
-
-        df_plot_smc = df_smc.tail(180).copy()
-        fig_smc = grp.Figure()
-        fig_smc.add_trace(grp.Candlestick(
-            x=df_plot_smc.index, open=df_plot_smc["Open"].astype(float),
-            high=df_plot_smc["High"].astype(float), low=df_plot_smc["Low"].astype(float),
-            close=df_plot_smc["Close"].astype(float), name=smc_ticker
-        ))
-
-        if smc_res.get("valido", False):
-            st.success(f"**Stato Struttura ({smc_ticker}):** {smc_res['stato']} — Rapporto Rischio/Rendimento su TP2: **1 : {smc_res['rr_tp2']}**")
-
-            k1, k2, k3, k4, k5 = st.columns(5)
-            with k1:
-                st.metric("🎯 Entry Long (Fib 0.618)", f"{smc_res['entry_ote']:.2f}", f"Attuale: {smc_res['prezzo_attuale']:.2f}")
-            with k2:
-                st.metric("🛑 Stop Loss (Sotto 1.0)", f"{smc_res['sl_ote']:.2f}", f"{((smc_res['sl_ote'] - smc_res['entry_ote'])/smc_res['entry_ote'])*100:.1f}%")
-            with k3:
-                st.metric("🥇 Target TP1", f"{smc_res['tp1']:.2f}", f"+{((smc_res['tp1'] - smc_res['entry_ote'])/smc_res['entry_ote'])*100:.1f}%")
-            with k4:
-                st.metric("🥈 Target TP2", f"{smc_res['tp2']:.2f}", f"+{((smc_res['tp2'] - smc_res['entry_ote'])/smc_res['entry_ote'])*100:.1f}%")
-            with k5:
-                st.metric("🥉 Target TP3", f"{smc_res['tp3']:.2f}", f"+{((smc_res['tp3'] - smc_res['entry_ote'])/smc_res['entry_ote'])*100:.1f}%")
-
-            # Trendline discendente
-            fig_smc.add_trace(grp.Scatter(x=smc_res["tl_x"], y=smc_res["tl_y"], mode="lines", name="Trendline Ribassista", line=dict(color="#ffffff", width=2.0)))
-
-            # CHoCH & BOS
-            fig_smc.add_shape(type="line", x0=smc_res["choch_x0"], x1=smc_res["choch_x1"], y0=smc_res["choch_y"], y1=smc_res["choch_y"], line=dict(color="#22c55e", width=2.5))
-            fig_smc.add_annotation(x=smc_res["choch_x1"], y=smc_res["choch_y"], text="CHoCH", showarrow=False, yshift=12, font=dict(color="#22c55e", size=11, weight="bold"), bgcolor="rgba(15,23,42,0.9)")
-
-            for b_it in smc_res["bos_list"]:
-                fig_smc.add_shape(type="line", x0=b_it["x0"], x1=b_it["x1"], y0=b_it["y"], y1=b_it["y"], line=dict(color="#3b82f6", width=1.8, dash="dot"))
-                fig_smc.add_annotation(x=b_it["x1"], y=b_it["y"], text="BOS", showarrow=False, yshift=-11, font=dict(color="#60a5fa", size=10, weight="bold"))
-
-            # Griglia Fibonacci (0 -> 1) + Zona OTE (0.618 - 0.786)
-            f_map = smc_res["fib_levels"]
-            d_f_end = df_plot_smc.index[-1]
-            fig_smc.add_shape(type="rect", x0=smc_res["fib_x0"], x1=d_f_end, y0=f_map["0.786"], y1=f_map["0.618"], fillcolor="rgba(250, 204, 21, 0.24)", line=dict(width=0))
-
-            for lvl_k, col_f in [("0.0", "#94a3b8"), ("0.236", "#ef4444"), ("0.382", "#f59e0b"), ("0.5", "#22c55e"), ("0.618", "#facc15"), ("0.786", "#38bdf8"), ("1.0", "#94a3b8")]:
-                fig_smc.add_shape(type="line", x0=smc_res["fib_x0"], x1=d_f_end, y0=f_map[lvl_k], y1=f_map[lvl_k], line=dict(color=col_f, width=1.3, dash="solid" if lvl_k in ("0.0", "1.0", "0.618") else "dot"))
-                lbl_fib = f"ENTRY LONG ({lvl_k}): {f_map[lvl_k]:.2f}" if lvl_k == "0.618" else f"Fib {lvl_k}: {f_map[lvl_k]:.2f}"
-                fig_smc.add_annotation(x=d_f_end, y=f_map[lvl_k], text=lbl_fib, showarrow=False, xanchor="right", yshift=8, font=dict(color=col_f, size=9, weight="bold" if lvl_k == "0.618" else "normal"))
-
-            # Linee Target TP1, TP2, TP3
-            for tp_n, tp_val, tp_col in [("TP1", smc_res["tp1"], "#38bdf8"), ("TP2", smc_res["tp2"], "#22c55e"), ("TP3", smc_res["tp3"], "#a855f7")]:
-                fig_smc.add_shape(type="line", x0=df_plot_smc.index[0], x1=d_f_end, y0=tp_val, y1=tp_val, line=dict(color=tp_col, width=1.8, dash="dash"))
-                fig_smc.add_annotation(x=df_plot_smc.index[0], y=tp_val, text=f"{tp_n}: {tp_val:.2f}", showarrow=False, xanchor="left", yshift=9, font=dict(color=tp_col, size=10, weight="bold"), bgcolor="rgba(15,23,42,0.85)")
-
-            fig_smc.update_layout(template="plotly_dark", height=580, margin=dict(l=20, r=20, t=25, b=20), xaxis_rangeslider_visible=False, dragmode="pan", showlegend=False)
-            applica_crosshair_tv(fig_smc, hovermode="x", sync_all_x=False)
-            st.plotly_chart(fig_smc, use_container_width=True, key=f"chart_smc_{smc_ticker}", config={"scrollZoom": True})
-
-            # Pulsante invio diretto al Ticket FinecoX (OMS)
-            rischio_smc = float(smc_cap) * 0.01
-            qty_smc = round(rischio_smc / max(0.01, smc_res["entry_ote"] - smc_res["sl_ote"]), 2)
-            st.button(
-                f"🇮🇹 Precompila Ticket FinecoX ({smc_ticker} — Entry {smc_res['entry_ote']:.2f} | SL {smc_res['sl_ote']:.2f} | TP2 {smc_res['tp2']:.2f})",
-                type="primary",
-                use_container_width=True,
-                key=f"btn_smc_oms_{smc_ticker}",
-                on_click=lambda: invia_a_oms_finecox(smc_ticker, smc_res["entry_ote"], smc_res["sl_ote"], smc_res["tp2"], qty_smc, "BUY (Long)")
-            )
-        else:
-            st.warning(f"⚠️ Nessun pattern **CHoCH + BOS + Fibonacci** valido rilevato negli ultimi 180 periodi su `{smc_ticker}`. Prova ad aumentare la sensibilità degli Swing o a cambiare timeframe.")
-            fig_smc.update_layout(template="plotly_dark", height=450, xaxis_rangeslider_visible=False)
-            st.plotly_chart(fig_smc, use_container_width=True, key=f"chart_smc_empty_{smc_ticker}")
-
-        # Backtest Storico Rolling della Strategia (CHoCH + Retest 0.618 -> TP2 / SL)
-        st.markdown("##### 📊 Backtest Storico Rolling (Ingressi su Retest Fib 0.618 post-CHoCH)")
-        trades_smc = []
-        i_bt = 90
-        while i_bt < len(df_smc) - 20:
-            res_w = rileva_choch_bos_fib(df_smc.iloc[:i_bt], swing_order=smc_swing, lookback=120)
-            if res_w.get("valido", False) and res_w["prezzo_attuale"] > res_w["entry_ote"]:
-                ent_p, sl_p, tp_p = res_w["entry_ote"], res_w["sl_ote"], res_w["tp2"]
-                for k_f in range(i_bt, min(len(df_smc), i_bt + 40)):
-                    if float(df_smc["Low"].iloc[k_f]) <= ent_p:
-                        esito_t, ret_t = "⏳ Aperto", 0.0
-                        for k_ex in range(k_f + 1, min(len(df_smc), k_f + 60)):
-                            if float(df_smc["Low"].iloc[k_ex]) <= sl_p:
-                                esito_t, ret_t = "🛑 Stop Loss", ((sl_p - ent_p) / ent_p) * 100.0
-                                i_bt = k_ex + 5
-                                break
-                            if float(df_smc["High"].iloc[k_ex]) >= tp_p:
-                                esito_t, ret_t = "🎯 Target TP2", ((tp_p - ent_p) / ent_p) * 100.0
-                                i_bt = k_ex + 5
-                                break
-                        if esito_t != "⏳ Aperto":
-                            trades_smc.append({
-                                "Data Trigger": df_smc.index[k_f].strftime("%Y-%m-%d"),
-                                "Entry (0.618)": round(ent_p, 2),
-                                "Stop Loss": round(sl_p, 2),
-                                "Target TP2": round(tp_p, 2),
-                                "Esito": esito_t,
-                                "Rendimento %": round(ret_t, 2)
-                            })
-                        break
-            i_bt += 5
-
-        if trades_smc:
-            df_bt_smc = pd.DataFrame(trades_smc)
-            wr_smc = (df_bt_smc["Rendimento %"] > 0).mean() * 100.0
-            st.info(f"📈 **Risultati Backtest ({len(df_bt_smc)} setup completati):** Win Rate: **{wr_smc:.1f}%** | Rendimento Medio per Trade: **{df_bt_smc['Rendimento %'].mean():+.2f}%**")
-            st.dataframe(df_bt_smc, use_container_width=True, hide_index=True)
-        else:
-            st.caption("Nessun retest completo 0.618 → TP2/SL registrato nello storico selezionato.")
-
 
 # ==============================================================================
 # TAB 05: RADAR RIMBALZI POC STORICO (±2%), BENCHMARK DD & AUDIT AI (PARTE 1/5)
