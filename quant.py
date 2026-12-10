@@ -7923,9 +7923,7 @@ if scelta_modulo == "🏛️ Simulatore Obbligazioni & BTP":
 if scelta_modulo == "⚖️ Gestione Portafoglio Live (Gross/Net & Corr)":
 
     st.subheader("⚖️ Gestione Portafoglio Live: Ribilanciamento, Gross/Net Exposure & Correlazione")
-
-    with st.expander("📊 Analisi Storica Multi-Asset (Rolling Returns, Underwater & Rendimenti Periodici)", expanded=True):
-            with st.expander("📖 Guida Dettagliata: Cosa Analizza Questo Studio e Come Leggere i 5 Grafici", expanded=False):
+    with st.expander("📖 Guida Dettagliata: Cosa Analizza Questo Studio e Come Leggere i 5 Grafici", expanded=False):
                 st.markdown("""
                 ### 🎯 A cosa serve questo studio nel tuo portafoglio?
                 Mentre la matrice di correlazione guarda solo gli ultimi mesi, questo laboratorio valuta la **qualità strutturale di lungo periodo** dei titoli che hai in portafoglio. Ti aiuta a rispondere alla domanda: *"I titoli che possiedo stanno davvero generando valore costante nel tempo, oppure stanno trascinando il portafoglio in lunghi periodi di perdita?"*
@@ -7953,6 +7951,28 @@ if scelta_modulo == "⚖️ Gestione Portafoglio Live (Gross/Net & Corr)":
 
     FILE_POS_LIVE = "posizioni_z.json"
     db_live_pf = carica_json_cloud(FILE_POS_LIVE)
+    
+    # Rileva i portafogli già esistenti nel JSON + default
+    portafogli_esistenti = sorted(list({
+        str(v.get("Portafoglio", "Principale (Fineco)")).strip()
+        for v in db_live_pf.values()
+        if isinstance(v, dict)
+    }))
+    if "Principale (Fineco)" not in portafogli_esistenti:
+        portafogli_esistenti.insert(0, "Principale (Fineco)")
+
+    pf_sel_c1, pf_sel_c2 = st.columns([1.6, 1.4])
+    with pf_sel_c1:
+        opzioni_vista_pf = ["🌐 Tutti i Portafogli (Vista Aggregata)"] + portafogli_esistenti + ["➕ Crea Nuovo Portafoglio..."]
+        scelta_pf_attivo = st.selectbox("🗂️ Seleziona Portafoglio da Gestire / Analizzare:", opzioni_vista_pf, index=1, key="t39_sel_nome_pf")
+    with pf_sel_c2:
+        if scelta_pf_attivo == "➕ Crea Nuovo Portafoglio...":
+            nome_pf_corrente = st.text_input("Nome Nuovo Portafoglio:", value="ETF & PAC", key="t39_nuovo_nome_pf").strip()
+        elif "Tutti i Portafogli" in scelta_pf_attivo:
+            nome_pf_corrente = "Principale (Fineco)"
+        else:
+            nome_pf_corrente = scelta_pf_attivo
+        st.caption(f"📌 Portafoglio destinazione nuovi ordini: **{nome_pf_corrente}**")
 
     # PANNELLO GESTIONE POSIZIONI REALI (AGGIUNGI / CHIUDI + SYNC GITHUB)
     with st.expander("➕ Aggiungi / Chiudi Posizione Reale (Sync Cloud GitHub)", expanded=True):
