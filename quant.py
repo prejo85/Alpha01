@@ -8054,9 +8054,9 @@ if scelta_modulo == "⚖️ Gestione Portafoglio Live (Gross/Net & Corr)":
     # ==========================================================================
     # MODULO: GESTIONE PORTAFOGLIO LIVE (PARTE 2/2 - ESPOSIZIONI & HEATMAP)
     # ==========================================================================
-    if st.button("⚖️ Calcola Esposizione Live, Correlazione & Ribilanciamento", type="primary", use_container_width=True, key="t39_btn_pf_live"):
+    if st.button("⚖️ Calcola Esposizione Live & Correlazione Portafoglio", type="primary", use_container_width=True, key="t39_btn_pf_live"):
         tickers_pf = list(dict.fromkeys([p["Ticker"] for p in posizioni_attive_pf]))
-        with st.spinner("Scaricamento quotazioni live e calcolo matrice di correlazione tra le posizioni aperte..."):
+        with st.spinner("Scaricamento quotazioni live e calcolo matrice di correlazione..."):
             raw_dl_pf = yf.download(tickers=tickers_pf, period="6mo", interval="1d", auto_adjust=True, progress=False)
             if isinstance(raw_dl_pf.columns, pd.MultiIndex):
                 dl_pf = raw_dl_pf["Close"].copy()
@@ -8076,9 +8076,12 @@ if scelta_modulo == "⚖️ Gestione Portafoglio Live (Gross/Net & Corr)":
 
         for p_item in posizioni_attive_pf:
             tk = p_item["Ticker"]
+            nome_esteso = _ottieni_descrizione_ticker(tk)
             p_live = float(dl_pf[tk].dropna().iloc[-1]) if tk in dl_pf.columns and not dl_pf[tk].dropna().empty else p_item["Prezzo_Ingresso"]
             nozionale = p_item["Pezzi"] * p_live
+            costo_iniziale = p_item["Pezzi"] * p_item["Prezzo_Ingresso"]
             pnl_open = ((p_live - p_item["Prezzo_Ingresso"]) * p_item["Pezzi"]) if p_item["Direzione"] == "LONG" else ((p_item["Prezzo_Ingresso"] - p_live) * p_item["Pezzi"])
+            pnl_pct = (pnl_open / costo_iniziale * 100.0) if costo_iniziale > 0 else 0.0
 
             if p_item["Direzione"] == "LONG":
                 long_usd += nozionale
@@ -8090,15 +8093,16 @@ if scelta_modulo == "⚖️ Gestione Portafoglio Live (Gross/Net & Corr)":
 
             righe_pf_tab.append({
                 "Ticker": tk,
-                "Strategia": p_item["Strategia"],
+                "Nome Titolo": nome_esteso,
                 "Direzione": f"🟢 {p_item['Direzione']}" if p_item["Direzione"] == "LONG" else f"🔴 {p_item['Direzione']}",
                 "Direzione_Raw": p_item["Direzione"],
                 "Pezzi": round(p_item["Pezzi"], 2),
-                "Prezzo Carico": round(p_item["Prezzo_Ingresso"], 2),
+                "PMC": round(p_item["Prezzo_Ingresso"], 2),
                 "Prezzo Live": round(p_live, 2),
-                "Nozionale": round(nozionale, 2),
+                "Controvalore": round(nozionale, 2),
                 "Peso % NAV": round((nozionale / pf_nav) * 100.0, 1),
-                "PnL Aperto": round(pnl_open, 2)
+                "PnL Aperto": round(pnl_open, 2),
+                "PnL %": round(pnl_pct, 2)
             })
 
         st.session_state["pf_live_cache"] = {
@@ -8124,185 +8128,143 @@ if scelta_modulo == "⚖️ Gestione Portafoglio Live (Gross/Net & Corr)":
 
         gross_pct = (gross_usd / pf_nav) * 100.0
         net_pct = (net_usd / pf_nav) * 100.0
+        pnl_totale_pf = sum(float(r["PnL Aperto"]) for r in righe_pf_tab)
 
         k1, k2, k3, k4 = st.columns(4)
         with k1:
-            st.metric("Gross Exposure (Lorda)", f"{gross_usd:,.0f}", f"{gross_pct:.1f}% del NAV (Lim: {pf_max_gross}%)")
+            st.metric("Gross Exposure (Lorda)", f"{gross_usd:,.2f}", f"{gross_pct:.1f}% del NAV (Lim: {pf_max_gross}%)")
         with k2:
-            st.metric("Net Exposure (Netta)", f"{net_usd:,.0f}", f"{net_pct:+.1f}% Direzionalità")
+            st.metric("Net Exposure (Netta)", f"{net_usd:,.2f}", f"{net_pct:+.1f}% Direzionalità")
         with k3:
-            st.metric("Esposizione Long / Short", f"{long_usd:,.0f} L", f"{short_usd:,.0f} S")
+            st.metric("PnL Aperto Complessivo", f"{pnl_totale_pf:+,.2f}", f"Long: {long_usd:,.0f} | Short: {short_usd:,.0f}", delta_color="normal")
         with k4:
             stato_risk = "🚨 FUORI LIMITE GROSS" if gross_pct > pf_max_gross else "✅ ESPOSIZIONE BILANCIATA"
-            st.metric("Stato Rischio Live", stato_risk, f"{len(righe_pf_tab)} posizioni aperte")
+            st.metric("Stato Rischio Live", stato_risk, f"{len(righe_pf_tab)} posizioni attive")
 
-        st.markdown("##### 📋 Dettaglio Posizioni Aperte, Nuovo PMC Post-Ribilanciamento & Bilancio di Cassa")
+        # 1. TABELLA PORTAFOGLIO PURO (SOLO CAMPI ESSENZIALI)
+        st.markdown("##### 📋 Portafoglio Attivo (Posizioni Reali)")
+        df_pf_puro = pd.DataFrame(righe_pf_tab)
+        cols_pure = ["Ticker", "Nome Titolo", "Direzione", "Pezzi", "PMC", "Prezzo Live", "Controvalore", "Peso % NAV", "PnL Aperto", "PnL %"]
+        st.dataframe(df_pf_puro[cols_pure], use_container_width=True, hide_index=True)
 
-        base_rib = st.radio(
-            "Base di calcolo per il ribilanciamento:",
-            ["Capitale Attualmente Investito (Gross Exposure)", "Intero NAV / Capitale Totale"],
-            horizontal=True,
-            key="t39_base_rib_sel"
-        )
-        capitale_rif_rib = gross_usd if "Investito" in base_rib else float(pf_nav)
+        # 2. POPUP INTERATTIVO PER DECIDERE IL RIBILANCIAMENTO
+        @st.dialog("⚖️ Simulatore Ribilanciamento Risk-Parity, Nuovo PMC & Bilancio Cassa", width="large")
+        def _apri_simulatore_rib():
+            base_rib = st.radio(
+                "Base di calcolo per il ribilanciamento:",
+                ["Capitale Attualmente Investito (Gross Exposure)", "Intero NAV / Capitale Totale"],
+                horizontal=True,
+                key="t39_base_rib_dialog"
+            )
+            capitale_rif_rib = gross_usd if "Investito" in base_rib else float(pf_nav)
 
-        df_pf_show = pd.DataFrame(righe_pf_tab)
-        inv_vols = {k: 1.0 / v for k, v in vols_dict.items()}
-        tot_inv = sum(inv_vols.values())
-        vol_media_pf = float(np.mean(list(vols_dict.values()))) * 100.0
+            inv_vols = {k: 1.0 / v for k, v in vols_dict.items()}
+            tot_inv = sum(inv_vols.values())
+            vol_media_pf = float(np.mean(list(vols_dict.values()))) * 100.0
 
-        vol_pct_list = []
-        peso_base_list = []
-        target_pct_list = []
-        delta_pz_list = []
-        nuove_pz_list = []
-        nuovo_pmc_list = []
-        nuovo_pnl_aperto_list = []
-        azione_list = []
-        pnl_operaz_list = []
-        motivo_list = []
+            righe_rib = []
+            tot_incasso_vendite = 0.0
+            tot_spesa_acquisti = 0.0
+            tot_pnl_realizzato = 0.0
+            tot_pnl_aperto_post = 0.0
 
-        tot_incasso_vendite = 0.0
-        tot_spesa_acquisti = 0.0
-        tot_pnl_realizzato = 0.0
-        tot_pnl_aperto_post = 0.0
+            for _, r in df_pf_puro.iterrows():
+                tk_r = r["Ticker"]
+                pz_att_r = float(r["Pezzi"])
+                p_carico_r = float(r["PMC"])
+                p_live_r = float(r["Prezzo Live"])
+                noz_att_r = float(r["Controvalore"])
+                dir_raw = r["Direzione_Raw"]
+                vol_ann_r = vols_dict[tk_r] * 100.0
 
-        for _, r in df_pf_show.iterrows():
-            tk_r = r["Ticker"]
-            pz_att_r = float(r["Pezzi"])
-            p_carico_r = float(r["Prezzo Carico"])
-            p_live_r = float(r["Prezzo Live"])
-            noz_att_r = float(r["Nozionale"])
-            dir_raw = r["Direzione_Raw"]
-            vol_ann_r = vols_dict[tk_r] * 100.0
+                peso_att_base = (noz_att_r / capitale_rif_rib) * 100.0 if capitale_rif_rib > 0 else 0.0
+                target_pct = (inv_vols[tk_r] / tot_inv) * 100.0
+                noz_target = capitale_rif_rib * (target_pct / 100.0)
+                diff_noz = noz_target - noz_att_r
+                diff_pz = int(round(diff_noz / p_live_r)) if p_live_r > 0 else 0
+                nuove_pz = max(0.0, pz_att_r + diff_pz)
 
-            peso_att_base = (noz_att_r / capitale_rif_rib) * 100.0 if capitale_rif_rib > 0 else 0.0
-            target_pct = (inv_vols[tk_r] / tot_inv) * 100.0
-            noz_target = capitale_rif_rib * (target_pct / 100.0)
-            diff_noz = noz_target - noz_att_r
-            diff_pz = int(round(diff_noz / p_live_r)) if p_live_r > 0 else 0
-
-            # Calcolo nuove quantità, Nuovo Prezzo Medio di Carico (PMC) e Nuovo PnL Aperto
-            nuove_pz = max(0.0, pz_att_r + diff_pz)
-
-            if diff_pz > 0:
-                tot_spesa_acquisti += diff_pz * p_live_r
-                # Media ponderata tra vecchie azioni al vecchio PMC e nuove azioni al Prezzo Live
-                nuovo_pmc = ((pz_att_r * p_carico_r) + (diff_pz * p_live_r)) / nuove_pz if nuove_pz > 0 else p_live_r
-                pnl_real = 0.0
-                azione_list.append(f"🟢 COMPRA +{diff_pz} pz ({diff_noz:+,.0f})")
-                pnl_operaz_list.append("➕ Acquisto (0 € realizzato)")
-                if vol_ann_r < vol_media_pf:
-                    motivo_list.append(f"Difensivo (Vol. {vol_ann_r:.0f}% < {vol_media_pf:.0f}%): PMC {p_carico_r:.2f} → {nuovo_pmc:.2f}")
+                if diff_pz > 0:
+                    tot_spesa_acquisti += diff_pz * p_live_r
+                    nuovo_pmc = ((pz_att_r * p_carico_r) + (diff_pz * p_live_r)) / nuove_pz if nuove_pz > 0 else p_live_r
+                    azione_str = f"🟢 COMPRA +{diff_pz} pz"
+                    pnl_real_str = "0.00 (Acquisto)"
+                    if vol_ann_r < vol_media_pf:
+                        motivo_str = f"Titolo difensivo (Vol. {vol_ann_r:.0f}% < media {vol_media_pf:.0f}%): peso {peso_att_base:.1f}% → {target_pct:.1f}%"
+                    else:
+                        motivo_str = f"Quota sottopesata ({peso_att_base:.1f}% → {target_pct:.1f}%): allinea al rischio"
+                elif diff_pz < 0:
+                    pz_vendute = min(pz_att_r, abs(diff_pz))
+                    tot_incasso_vendite += pz_vendute * p_live_r
+                    nuovo_pmc = p_carico_r if nuove_pz > 0 else 0.0
+                    pnl_real = ((p_live_r - p_carico_r) * pz_vendute) if dir_raw == "LONG" else ((p_carico_r - p_live_r) * pz_vendute)
+                    tot_pnl_realizzato += pnl_real
+                    azione_str = f"🔴 VENDI -{int(pz_vendute)} pz"
+                    pnl_real_str = f"{'🟢' if pnl_real >= 0 else '🔴'} {pnl_real:+,.2f}"
+                    if vol_ann_r > vol_media_pf * 1.15 and peso_att_base > target_pct + 2:
+                        motivo_str = f"Alta vol. ({vol_ann_r:.0f}%) + peso eccessivo ({peso_att_base:.1f}% → {target_pct:.1f}%)"
+                    elif vol_ann_r > vol_media_pf * 1.15:
+                        motivo_str = f"Volatilità troppo alta ({vol_ann_r:.0f}% vs media {vol_media_pf:.0f}%)"
+                    else:
+                        motivo_str = f"Concentrazione eccessiva ({peso_att_base:.1f}% → {target_pct:.1f}%)"
                 else:
-                    motivo_list.append(f"Sottopesato ({peso_att_base:.1f}% → {target_pct:.1f}%): PMC {p_carico_r:.2f} → {nuovo_pmc:.2f}")
-            elif diff_pz < 0:
-                pz_vendute = min(pz_att_r, abs(diff_pz))
-                tot_incasso_vendite += pz_vendute * p_live_r
-                # Nella vendita parziale il PMC fiscale/contabile delle azioni residue resta invariato
-                nuovo_pmc = p_carico_r if nuove_pz > 0 else 0.0
-                pnl_real = ((p_live_r - p_carico_r) * pz_vendute) if dir_raw == "LONG" else ((p_carico_r - p_live_r) * pz_vendute)
-                tot_pnl_realizzato += pnl_real
+                    nuovo_pmc = p_carico_r
+                    azione_str = "✅ In Target"
+                    pnl_real_str = "0.00"
+                    motivo_str = f"Peso già allineato ({peso_att_base:.1f}% | Vol. {vol_ann_r:.0f}%)"
 
-                azione_list.append(f"🔴 VENDI -{int(pz_vendute)} pz ({diff_noz:+,.0f})")
-                esito_pnl_lbl = "Guadagno" if pnl_real >= 0 else "Perdita"
-                pnl_operaz_list.append(f"{'🟢' if pnl_real >= 0 else '🔴'} {esito_pnl_lbl}: {pnl_real:+,.2f}")
+                nuovo_pnl_aperto = ((p_live_r - nuovo_pmc) * nuove_pz) if dir_raw == "LONG" else ((nuovo_pmc - p_live_r) * nuove_pz)
+                tot_pnl_aperto_post += nuovo_pnl_aperto
 
-                if vol_ann_r > vol_media_pf * 1.15 and peso_att_base > target_pct + 2:
-                    motivo_list.append(f"Alta vol. ({vol_ann_r:.0f}%) + peso eccessivo ({peso_att_base:.1f}% → {target_pct:.1f}%)")
-                elif vol_ann_r > vol_media_pf * 1.15:
-                    motivo_list.append(f"Volatilità elevata ({vol_ann_r:.0f}% vs media {vol_media_pf:.0f}%)")
-                else:
-                    motivo_list.append(f"Concentrazione eccessiva ({peso_att_base:.1f}% vs target {target_pct:.1f}%)")
-            else:
-                nuovo_pmc = p_carico_r
-                azione_list.append("✅ In Target (0 pz)")
-                pnl_operaz_list.append("0.00 €")
-                motivo_list.append(f"Peso allineato ({peso_att_base:.1f}% | Vol. {vol_ann_r:.0f}%)")
+                righe_rib.append({
+                    "Ticker": tk_r,
+                    "Vol. %": round(vol_ann_r, 1),
+                    "Peso Att. %": round(peso_att_base, 1),
+                    "Target %": round(target_pct, 1),
+                    "Delta_Pz": diff_pz,
+                    "Azione": azione_str,
+                    "Pz Post": round(nuove_pz, 2),
+                    "PMC Attuale": round(p_carico_r, 2),
+                    "Nuovo PMC": round(nuovo_pmc, 2),
+                    "Nuovo PnL Aperto": round(nuovo_pnl_aperto, 2),
+                    "PnL Realizzato": pnl_real_str,
+                    "Motivo": motivo_str
+                })
 
-            nuovo_pnl_aperto = ((p_live_r - nuovo_pmc) * nuove_pz) if dir_raw == "LONG" else ((nuovo_pmc - p_live_r) * nuove_pz)
-            tot_pnl_aperto_post += nuovo_pnl_aperto
+            df_rib_dialog = pd.DataFrame(righe_rib).sort_values(by="Delta_Pz", ascending=False).reset_index(drop=True)
+            saldo_cassa = tot_incasso_vendite - tot_spesa_acquisti
 
-            vol_pct_list.append(round(vol_ann_r, 1))
-            peso_base_list.append(round(peso_att_base, 1))
-            target_pct_list.append(round(target_pct, 1))
-            delta_pz_list.append(diff_pz)
-            nuove_pz_list.append(round(nuove_pz, 2))
-            nuovo_pmc_list.append(round(nuovo_pmc, 2))
-            nuovo_pnl_aperto_list.append(round(nuovo_pnl_aperto, 2))
-        df_pf_show["Vol. Annua %"] = vol_pct_list
-        df_pf_show["Peso % Attuale"] = peso_base_list
-        df_pf_show["Target Risk-Parity (%)"] = target_pct_list
-        df_pf_show["Delta Azioni (Pz)"] = delta_pz_list
-        df_pf_show["Pezzi Post-Rib."] = nuove_pz_list
-        df_pf_show["Nuovo Prezzo Carico"] = nuovo_pmc_list
-        df_pf_show["Nuovo PnL Aperto"] = nuovo_pnl_aperto_list
-        df_pf_show["Azione Operativa"] = azione_list
-        df_pf_show["PnL Realizzato (Vendite)"] = pnl_operaz_list
-        df_pf_show["Motivo Ribilanciamento"] = motivo_list
+            c1, c2, c3, c4 = st.columns(4)
+            with c1:
+                st.metric("🔴 Incasso Vendite", f"+ {tot_incasso_vendite:,.2f}", f"PnL Realizzato: {tot_pnl_realizzato:+,.2f}")
+            with c2:
+                st.metric("🟢 Spesa Acquisti", f"- {tot_spesa_acquisti:,.2f}", f"Su {int((df_rib_dialog['Delta_Pz'] > 0).sum())} titoli")
+            with c3:
+                st.metric("⚖️ Saldo Netto Cassa", f"{saldo_cassa:+,.2f}", "Liberata" if saldo_cassa >= 0 else "Extra richiesta")
+            with c4:
+                st.metric("📊 Nuovo PnL Aperto", f"{tot_pnl_aperto_post:+,.2f}", "Sulle quote residue")
 
-        df_pf_show = df_pf_show.sort_values(by="Delta Azioni (Pz)", ascending=False).reset_index(drop=True)
-        cols_display_pf = [c for c in df_pf_show.columns if c != "Direzione_Raw"]
-        st.dataframe(df_pf_show[cols_display_pf], use_container_width=True, hide_index=True)
+            st.dataframe(df_rib_dialog.drop(columns=["Delta_Pz"]), use_container_width=True, hide_index=True)
 
-        saldo_cassa_netto = tot_incasso_vendite - tot_spesa_acquisti
-        st.markdown("##### 💶 Bilancio di Cassa & Impatto Post-Ribilanciamento")
-        cassa_1, cassa_2, cassa_3, cassa_4 = st.columns(4)
-        with cassa_1:
-            st.metric(
-                "🔴 Totale Incassato da Vendite",
-                f"+ {tot_incasso_vendite:,.2f} €",
-                f"PnL Realizzato: {tot_pnl_realizzato:+,.2f} €",
-                delta_color="normal"
-            )
-        with cassa_2:
-            st.metric(
-                "🟢 Totale Necessario Acquisti",
-                f"- {tot_spesa_acquisti:,.2f} €",
-                f"Su {int((df_pf_show['Delta Azioni (Pz)'] > 0).sum())} posizioni incrementate",
-                delta_color="off"
-            )
-        with cassa_3:
-            lbl_saldo = "Liquidità Liberata" if saldo_cassa_netto >= 0 else "Liquidità Extra Richiesta"
-            st.metric(
-                "⚖️ Saldo Netto di Cassa",
-                f"{saldo_cassa_netto:+,.2f} €",
-                lbl_saldo,
-                delta_color="normal"
-            )
-        with cassa_4:
-            st.metric(
-                "📊 Nuovo PnL Aperto Totale",
-                f"{tot_pnl_aperto_post:+,.2f} €",
-                "Sulle azioni residue dopo PMC",
-                delta_color="normal"
-            )
+            if st.button("✅ Ho eseguito gli ordini: Aggiorna Quantità & Nuovi PMC su GitHub", type="primary", use_container_width=True, key="btn_apply_rib_cloud"):
+                db_agg = carica_json_cloud(FILE_POS_LIVE)
+                mappa_nuovi = {row["Ticker"]: (row["Pz Post"], row["Nuovo PMC"]) for _, row in df_rib_dialog.iterrows()}
+                for k_p, v_p in list(db_agg.items()):
+                    if isinstance(v_p, dict):
+                        tk_p = str(v_p.get("Ticker_Puro", "")).upper()
+                        if tk_p in mappa_nuovi:
+                            pz_n, pmc_n = mappa_nuovi[tk_p]
+                            if pz_n <= 0:
+                                del db_agg[k_p]
+                            else:
+                                db_agg[k_p]["Taglia_Pz"] = round(float(pz_n), 4)
+                                db_agg[k_p]["Prezzo_Ingresso"] = round(float(pmc_n), 4)
+                salva_json_cloud(FILE_POS_LIVE, db_agg, "Ribilanciamento Risk-Parity applicato")
+                del st.session_state["pf_live_cache"]
+                st.rerun()
 
-        @st.dialog("ℹ️ Diagnosi Completa Ribilanciamento, Nuovo PMC & PnL", width="large")
-        def _popup_spiegazione_rib():
-            st.markdown(f"""
-            ### 🎯 Come cambiano Prezzo di Carico (PMC) e PnL
-            * **🟢 Quando COMPRI (`+ pz`):** Il tuo **Nuovo Prezzo Carico** diventa la media ponderata tra le vecchie azioni al prezzo storico e le nuove azioni al prezzo attuale. Il **PnL Aperto** in euro rimane inizialmente invariato (perché compri al prezzo di mercato), ma il tuo punto di pareggio si avvicina al prezzo attuale.
-            * **🔴 Quando VENDI (`- pz`):** Il prezzo di carico delle azioni che tieni **non cambia**, mentre incassi subito la plusvalenza o minusvalenza (**PnL Realizzato**) sulle quote vendute e riduci di conseguenza il **Nuovo PnL Aperto** sulle quote residue.
-            """)
-            st.dataframe(
-                df_pf_show[["Ticker", "Pezzi", "Pezzi Post-Rib.", "Prezzo Carico", "Nuovo Prezzo Carico", "PnL Aperto", "Nuovo PnL Aperto", "PnL Realizzato (Vendite)"]],
-                use_container_width=True,
-                hide_index=True
-            )
-
-        b_inf1, b_inf2 = st.columns([1.2, 2.5])
-        with b_inf1:
-            if st.button("ℹ️ Dettaglio Nuovo PMC & PnL", type="secondary", use_container_width=True, key="btn_info_rib_popup"):
-                _popup_spiegazione_rib()
-        with b_inf2:
-            da_comprare = df_pf_show[df_pf_show["Delta Azioni (Pz)"] > 0]
-            if not da_comprare.empty:
-                suggerimenti_txt = "  |  ".join(
-                    [f"**{row['Ticker']}**: +{int(row['Delta Azioni (Pz)'])} pz (PMC → {row['Nuovo Prezzo Carico']})" for _, row in da_comprare.head(5).iterrows()]
-                )
-                st.success(f"🛒 **Priorità Acquisti:** {suggerimenti_txt}")
-
+        if st.button("⚖️ Simula Ribilanciamento, Nuovo PMC & Motivi (Apri Finestra Decisionale)", type="secondary", use_container_width=True, key="btn_open_rib_dialog"):
+            _apri_simulatore_rib()
         if len(tickers_pf) >= 2:
             st.markdown("##### 🔥 Matrice di Correlazione Live tra le Posizioni già Aperte")
             rets_live = dl_pf.pct_change().dropna(how="all")
