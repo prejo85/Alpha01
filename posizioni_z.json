@@ -186,5 +186,15 @@
         "Strategia": "FinecoX Manuale",
         "Data_Apertura": "2026-12-10 21:33",
         "Portafoglio": "ETC"
+    },
+    "COPA.MI_LONG_20261210_213348": {
+        "Ticker_Puro": "COPA.MI",
+        "Direzione": "LONG",
+        "Taglia_Pz": 31.0,
+        "Prezzo_Ingresso": 47.52,
+        "Stop_Loss": 0.0,
+        "Take_Profit": 0.0,
+        "Strategia": "FinecoX Manuale",
+        "Data_Apertura": "2026-12-10 21:33"
     }
 }
