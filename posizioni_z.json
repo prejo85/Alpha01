@@ -165,17 +165,6 @@
         "Data_Apertura": "2026-12-10 21:29",
         "Portafoglio": "ETF"
     },
-    "SSLV.MI_LONG_20261210_213136": {
-        "Ticker_Puro": "SSLV.MI",
-        "Direzione": "LONG",
-        "Taglia_Pz": 50.0,
-        "Prezzo_Ingresso": 40.04,
-        "Stop_Loss": 0.0,
-        "Take_Profit": 0.0,
-        "Strategia": "FinecoX Manuale",
-        "Data_Apertura": "2026-12-10 21:31",
-        "Portafoglio": "ETc"
-    },
     "SGLN.MI_LONG_20261210_213223": {
         "Ticker_Puro": "SGLN.MI",
         "Direzione": "LONG",
