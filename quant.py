@@ -7918,45 +7918,30 @@ if scelta_modulo == "🏛️ Simulatore Obbligazioni & BTP":
             mime="text/csv"
         )
 # ==============================================================================
-# MODULO: GESTIONE PORTAFOGLIO LIVE (PARTE 1/2 - GUIDA & LETTURA POSIZIONI)
+# MODULO: GESTIONE PORTAFOGLIO LIVE (PARTE 1/2 - MULTI-PORTAFOGLIO & POSIZIONI)
 # ==============================================================================
 if scelta_modulo == "⚖️ Gestione Portafoglio Live (Gross/Net & Corr)":
 
     st.subheader("⚖️ Gestione Portafoglio Live: Ribilanciamento, Gross/Net Exposure & Correlazione")
-    with st.expander("📖 Guida Dettagliata: Cosa Analizza Questo Studio e Come Leggere i 5 Grafici", expanded=False):
-                st.markdown("""
-                ### 🎯 A cosa serve questo studio nel tuo portafoglio?
-                Mentre la matrice di correlazione guarda solo gli ultimi mesi, questo laboratorio valuta la **qualità strutturale di lungo periodo** dei titoli che hai in portafoglio. Ti aiuta a rispondere alla domanda: *"I titoli che possiedo stanno davvero generando valore costante nel tempo, oppure stanno trascinando il portafoglio in lunghi periodi di perdita?"*
 
-                ---
-
-                ### 🔍 Come leggere i 5 moduli dell'analisi
-                1. **📈 1. Price Comparison (Base 100 — Scala Logaritmica):**
-                   * **Cosa analizza:** Normalizza tutti i titoli del portafoglio partendo da **100** alla data iniziale scelta, usando una scala logaritmica in cui le distanze verticali rappresentano variazioni percentuali identiche.
-                   * **Come leggerlo:** Puoi confrontare direttamente le pendenze: una linea più inclinata e regolare indica una crescita composta più rapida e costante; quando due curve si allargano molto, significa che un titolo sta sovraperformando nettamente l'altro.
-                2. **🔄 2. Rolling Returns Annui (Rendimenti Mobili 1Y / 3Y / 5Y):**
-                   * **Cosa analizza:** Calcola il rendimento medio annuo composto (CAGR) su una finestra mobile che scorre giorno per giorno (eliminando la distorsione della data di partenza).
-                   * **Come leggerlo:** Finché la linea resta **sopra lo `0%`**, significa che chiunque avesse comprato il titolo in quel periodo avrebbe chiuso in profitto. Le linee che restano più stabilmente sopra lo zero identificano i titoli più affidabili del tuo portafoglio.
-                3. **📊 3. Distribuzione dei Rendimenti (Istogrammi):**
-                   * **Cosa analizza:** Mostra con quale frequenza si sono verificati rendimenti alti, medi o negativi nell'orizzonte mobile selezionato.
-                   * **Come leggerlo:** Una campana **stretta e spostata a destra** indica un titolo prevedibile e profittevole; una campana **molto larga con code a sinistra** segnala forte instabilità e rischio di rendimenti negativi prolungati.
-                4. **🌊 4. Drawdown Storico (Curva Underwater %):**
-                   * **Cosa analizza:** Misura quanto ciascun titolo è sceso rispetto al proprio massimo storico precedente in ogni singolo giorno.
-                   * **Come leggerlo:** Valori a `-20%`, `-40%` o `-60%` mostrano l'entità reale delle perdite subite nei crolli. I titoli con "vasche" meno profonde sono quelli più docili e facili da gestire psicologicamente.
-                5. **⏱️ 5. Tabella Rendimenti Periodici & Max Underwater (Giorni):**
-                   * **Cosa analizza:** Riassume i rendimenti cumulati a **1, 2, 3 e 5 anni** insieme al **Massimo Periodo Underwater**, cioè il numero massimo di giorni di borsa consecutivi in cui il titolo è rimasto sotto al suo massimo precedente prima di tornare in pari.
-                   * **Come leggerlo:** È una misura diretta della **pazienza richiesta**: numeri molto alti (es. oltre `500–700 giorni`) indicano titoli che restano bloccati in perdita per anni; a parità di rendimento atteso, è preferibile privilegiare titoli con tempi di recupero più rapidi.
-                """)
-
+    with st.expander("📖 Guida Quantitativa: Esposizione Gross/Net, Ribilanciamento Risk-Parity & Correlazione", expanded=False):
+        st.markdown("""
+        ### 🎯 Cosa studia questo modulo?
+        Monitora il **rischio aggregato del portafoglio nel suo insieme** anziché valutare i singoli trade in isolamento:
+        1. **Multi-Portafoglio Indipendente:** Puoi separare i tuoi capitali (es. *Principale (Fineco)*, *ETF & PAC*, *Speculativo*) oppure analizzarli tutti insieme nella vista aggregata.
+        2. **Gross & Net Exposure:** Misura la leva complessiva impiegata rispetto al NAV (`Gross`) e la reale direzionalità netta Long/Short (`Net`).
+        3. **Simulatore Ribilanciamento Risk-Parity (con Commissioni Fineco):** Pesa ogni titolo sull'inverso della sua volatilità annua ($1 / \\sigma$), calcolando le quote da comprare/vendere, l'impatto delle commissioni Fineco (`19,00 €` / `9,99 €` / `0,00 € ETF`), il **Nuovo PMC** e il **Bilancio di Cassa**.
+        4. **Matrice di Correlazione & Analisi Storica Multi-Asset:** Evidenzia se più posizioni aperte si muovono all'unisono e confronta i rendimenti storici e i tempi massimi di recupero (*Underwater*).
+        """)
 
     FILE_POS_LIVE = "posizioni_z.json"
     db_live_pf = carica_json_cloud(FILE_POS_LIVE)
-    
-    # Rileva i portafogli già esistenti nel JSON + default
+
+    # 1. SELETTORE MULTI-PORTAFOGLIO (CON CREAZIONE AL VOLO)
     portafogli_esistenti = sorted(list({
         str(v.get("Portafoglio", "Principale (Fineco)")).strip()
         for v in db_live_pf.values()
-        if isinstance(v, dict)
+        if isinstance(v, dict) and v.get("Direzione") in ["LONG", "SHORT"]
     }))
     if "Principale (Fineco)" not in portafogli_esistenti:
         portafogli_esistenti.insert(0, "Principale (Fineco)")
@@ -7964,22 +7949,34 @@ if scelta_modulo == "⚖️ Gestione Portafoglio Live (Gross/Net & Corr)":
     pf_sel_c1, pf_sel_c2 = st.columns([1.6, 1.4])
     with pf_sel_c1:
         opzioni_vista_pf = ["🌐 Tutti i Portafogli (Vista Aggregata)"] + portafogli_esistenti + ["➕ Crea Nuovo Portafoglio..."]
-        scelta_pf_attivo = st.selectbox("🗂️ Seleziona Portafoglio da Gestire / Analizzare:", opzioni_vista_pf, index=1, key="t39_sel_nome_pf")
+        scelta_pf_attivo = st.selectbox(
+            "🗂️ Seleziona Portafoglio da Gestire / Analizzare:",
+            options=opzioni_vista_pf,
+            index=1,
+            key="t39_sel_nome_pf"
+        )
     with pf_sel_c2:
         if scelta_pf_attivo == "➕ Crea Nuovo Portafoglio...":
             nome_pf_corrente = st.text_input("Nome Nuovo Portafoglio:", value="ETF & PAC", key="t39_nuovo_nome_pf").strip()
+            if not nome_pf_corrente:
+                nome_pf_corrente = "Principale (Fineco)"
         elif "Tutti i Portafogli" in scelta_pf_attivo:
             nome_pf_corrente = "Principale (Fineco)"
         else:
             nome_pf_corrente = scelta_pf_attivo
-        st.caption(f"📌 Portafoglio destinazione nuovi ordini: **{nome_pf_corrente}**")
+        st.markdown("<div style='padding-top: 28px;'></div>", unsafe_allow_html=True)
+        st.caption(f"📌 Portafoglio destinazione per nuovi ordini: **{nome_pf_corrente}**")
 
-    # PANNELLO GESTIONE POSIZIONI REALI (AGGIUNGI / CHIUDI + SYNC GITHUB)
-    with st.expander("➕ Aggiungi / Chiudi Posizione Reale (Sync Cloud GitHub)", expanded=True):
-        tab_add_p, tab_del_p = st.tabs(["➕ Nuova Posizione Reale", "❌ Chiudi / Modifica Posizioni Aperte"])
+    if st.session_state.get("pf_ultimo_selezionato") != scelta_pf_attivo:
+        st.session_state["pf_ultimo_selezionato"] = scelta_pf_attivo
+        if "pf_live_cache" in st.session_state:
+            del st.session_state["pf_live_cache"]
+    # 2. PANNELLO GESTIONE POSIZIONI REALI (AGGIUNGI / MODIFICA / CHIUDI + SYNC GITHUB)
+    with st.expander("➕ Aggiungi / Modifica / Chiudi Posizione Reale (Sync Cloud GitHub)", expanded=True):
+        tab_add_p, tab_del_p = st.tabs(["➕ Nuova Posizione Reale", "✏️ Modifica / Chiudi Posizioni Aperte"])
 
         with tab_add_p:
-            ap1, ap2, ap3, ap4, ap5 = st.columns([1.1, 1.0, 1.0, 1.0, 1.2])
+            ap1, ap2, ap3, ap4, ap5, ap6 = st.columns([1.0, 0.9, 0.9, 1.0, 1.1, 1.1])
             with ap1:
                 add_pf_tk = st.text_input("Ticker:", value="NVDA", key="pf_add_tk").strip().upper()
             with ap2:
@@ -7990,29 +7987,43 @@ if scelta_modulo == "⚖️ Gestione Portafoglio Live (Gross/Net & Corr)":
                 add_pf_prz = st.number_input("Prezzo Carico:", min_value=0.0001, value=135.0, step=0.5, key="pf_add_prz")
             with ap5:
                 add_pf_strat = st.selectbox("Strategia:", ["FinecoX Manuale", "Breakout Swing", "Triple-POC", "Scanner 8-Pilastri", "Pairs / Hedge"], key="pf_add_strat")
+            with ap6:
+                add_pf_dest = st.text_input("Portafoglio:", value=nome_pf_corrente, key="pf_add_dest").strip() or "Principale (Fineco)"
 
             if st.button("💾 Salva Posizione Reale & Sincronizza su GitHub", type="primary", use_container_width=True, key="btn_save_pos_live"):
                 if add_pf_tk:
                     ok_s, msg_s = registra_posizione_in_portafoglio(add_pf_tk, add_pf_dir, add_pf_pz, add_pf_prz, strategia=add_pf_strat)
+                    db_tmp_pf = carica_json_cloud(FILE_POS_LIVE)
+                    if db_tmp_pf:
+                        ultima_k = list(db_tmp_pf.keys())[-1]
+                        db_tmp_pf[ultima_k]["Portafoglio"] = add_pf_dest
+                        ok_s, msg_s = salva_json_cloud(FILE_POS_LIVE, db_tmp_pf, f"Aggiunto {add_pf_tk} in {add_pf_dest}")
+                    if "pf_live_cache" in st.session_state:
+                        del st.session_state["pf_live_cache"]
                     if ok_s:
-                        st.success(f"✅ Posizione **{add_pf_dir} {add_pf_tk}** ({add_pf_pz} pz @ {add_pf_prz}) salvata e sincronizzata su GitHub!")
+                        st.success(f"✅ Posizione **{add_pf_dir} {add_pf_tk}** salvata in **{add_pf_dest}** e sincronizzata su GitHub!")
                     else:
                         st.warning(f"⚠️ Salvata in locale, ma sync GitHub non riuscito ({msg_s}).")
                     st.rerun()
 
         with tab_del_p:
-            chiavi_valide_pf = [k for k, v in db_live_pf.items() if isinstance(v, dict) and v.get("Direzione") in ["LONG", "SHORT"]]
+            chiavi_valide_pf = [
+                k for k, v in db_live_pf.items()
+                if isinstance(v, dict)
+                and v.get("Direzione") in ["LONG", "SHORT"]
+                and ("Tutti i Portafogli" in scelta_pf_attivo or str(v.get("Portafoglio", "Principale (Fineco)")).strip() == nome_pf_corrente)
+            ]
             if chiavi_valide_pf:
                 id_pos_sel = st.selectbox(
                     "Seleziona posizione da modificare o chiudere:",
                     options=chiavi_valide_pf,
-                    format_func=lambda k: f"{db_live_pf[k].get('Direzione')} {db_live_pf[k].get('Ticker_Puro', k)} — {db_live_pf[k].get('Taglia_Pz')} pz @ {db_live_pf[k].get('Prezzo_Ingresso')} ({db_live_pf[k].get('Strategia', 'N/D')})",
+                    format_func=lambda k: f"[{db_live_pf[k].get('Portafoglio', 'Principale (Fineco)')}] {db_live_pf[k].get('Direzione')} {db_live_pf[k].get('Ticker_Puro', k)} — {db_live_pf[k].get('Taglia_Pz')} pz @ {db_live_pf[k].get('Prezzo_Ingresso')}",
                     key="pf_sel_manage_pos"
                 )
 
                 pos_curr = db_live_pf[id_pos_sel]
                 st.markdown("##### ✏️ Modifica Dati Posizione Selezionata")
-                ed1, ed2, ed3, ed4, ed5 = st.columns([1.1, 1.0, 1.0, 1.0, 1.2])
+                ed1, ed2, ed3, ed4, ed5, ed6 = st.columns([1.0, 0.9, 0.9, 1.0, 1.1, 1.1])
                 with ed1:
                     edit_tk = st.text_input("Ticker:", value=str(pos_curr.get("Ticker_Puro", "")), key=f"ed_tk_{id_pos_sel}").strip().upper()
                 with ed2:
@@ -8028,6 +8039,8 @@ if scelta_modulo == "⚖️ Gestione Portafoglio Live (Gross/Net & Corr)":
                     if strat_att not in opz_strat:
                         opz_strat.append(strat_att)
                     edit_strat = st.selectbox("Strategia:", opz_strat, index=opz_strat.index(strat_att), key=f"ed_st_{id_pos_sel}")
+                with ed6:
+                    edit_pf_dest = st.text_input("Portafoglio:", value=str(pos_curr.get("Portafoglio", "Principale (Fineco)")), key=f"ed_pf_{id_pos_sel}").strip() or "Principale (Fineco)"
 
                 b_ed1, b_ed2 = st.columns(2)
                 with b_ed1:
@@ -8038,7 +8051,10 @@ if scelta_modulo == "⚖️ Gestione Portafoglio Live (Gross/Net & Corr)":
                             db_live_pf[id_pos_sel]["Taglia_Pz"] = round(float(edit_pz), 4)
                             db_live_pf[id_pos_sel]["Prezzo_Ingresso"] = round(float(edit_prz), 4)
                             db_live_pf[id_pos_sel]["Strategia"] = edit_strat
+                            db_live_pf[id_pos_sel]["Portafoglio"] = edit_pf_dest
                             ok_ed, msg_ed = salva_json_cloud(FILE_POS_LIVE, db_live_pf, f"Modificata posizione {edit_tk}")
+                            if "pf_live_cache" in st.session_state:
+                                del st.session_state["pf_live_cache"]
                             if ok_ed:
                                 st.toast(f"Posizione {edit_tk} aggiornata e sincronizzata su GitHub!", icon="✅")
                             else:
@@ -8049,14 +8065,16 @@ if scelta_modulo == "⚖️ Gestione Portafoglio Live (Gross/Net & Corr)":
                         nome_chiusa = db_live_pf[id_pos_sel].get("Ticker_Puro", id_pos_sel)
                         del db_live_pf[id_pos_sel]
                         salva_json_cloud(FILE_POS_LIVE, db_live_pf, f"Chiusa posizione {nome_chiusa}")
+                        if "pf_live_cache" in st.session_state:
+                            del st.session_state["pf_live_cache"]
                         st.toast(f"Posizione {nome_chiusa} chiusa e rimossa dal portafoglio!", icon="🗑️")
                         st.rerun()
             else:
-                st.info("📭 Nessuna posizione reale aperta in `posizioni_z.json`. Aggiungine una nella scheda accanto.")
-
+                st.info(f"📭 Nessuna posizione aperta nel portafoglio **{scelta_pf_attivo}**. Aggiungine una nella scheda accanto.")
+    # 3. PARAMETRI NAV, LEVA & FILTRO POSIZIONI ATTIVE DEL PORTAFOGLIO SCELTO
     pf_c1, pf_c2, pf_c3 = st.columns(3)
     with pf_c1:
-        pf_nav = st.number_input("NAV / Capitale Totale Portafoglio ($/€):", min_value=1000, value=50000, step=1000, key="t39_pf_nav_in")
+        pf_nav = st.number_input("NAV / Capitale Portafoglio Selezionato ($/€):", min_value=500, value=12000, step=500, key="t39_pf_nav_in")
     with pf_c2:
         pf_max_gross = st.slider("Limite Max Gross Exposure (%):", min_value=50, max_value=300, value=150, step=10, key="t39_pf_gross_lim")
     with pf_c3:
@@ -8065,9 +8083,13 @@ if scelta_modulo == "⚖️ Gestione Portafoglio Live (Gross/Net & Corr)":
     posizioni_attive_pf = []
     for k_pf, v_pf in db_live_pf.items():
         if isinstance(v_pf, dict) and v_pf.get("Direzione") in ["LONG", "SHORT"]:
+            pf_item_nome = str(v_pf.get("Portafoglio", "Principale (Fineco)")).strip()
+            if "Tutti i Portafogli" not in scelta_pf_attivo and pf_item_nome != nome_pf_corrente:
+                continue
             tk_clean_pf = str(v_pf.get("Ticker_Puro", str(k_pf).split("_")[0])).upper()
             posizioni_attive_pf.append({
                 "Ticker": tk_clean_pf,
+                "Portafoglio": pf_item_nome,
                 "Direzione": v_pf.get("Direzione"),
                 "Pezzi": float(v_pf.get("Taglia_Pz", 0.0)),
                 "Prezzo_Ingresso": float(v_pf.get("Prezzo_Ingresso", 0.0)),
@@ -8075,16 +8097,14 @@ if scelta_modulo == "⚖️ Gestione Portafoglio Live (Gross/Net & Corr)":
             })
 
     if not posizioni_attive_pf:
-        st.info("ℹ️ Nessuna posizione reale attiva. Caricato portafoglio di simulazione (aggiungi sopra una posizione reale per sostituirlo):")
+        st.info(f"ℹ️ Nessuna posizione reale in **{scelta_pf_attivo}**. Caricata simulazione di esempio (aggiungi una posizione reale sopra per sostituirla):")
         posizioni_attive_pf = [
-            {"Ticker": "NVDA", "Direzione": "LONG", "Pezzi": 80.0, "Prezzo_Ingresso": 135.0, "Strategia": "Simulazione"},
-            {"Ticker": "MSFT", "Direzione": "LONG", "Pezzi": 25.0, "Prezzo_Ingresso": 420.0, "Strategia": "Simulazione"},
-            {"Ticker": "TSLA", "Direzione": "SHORT", "Pezzi": 35.0, "Prezzo_Ingresso": 250.0, "Strategia": "Simulazione"},
-            {"Ticker": "GLD", "Direzione": "LONG", "Pezzi": 40.0, "Prezzo_Ingresso": 240.0, "Strategia": "Simulazione"}
+            {"Ticker": "NVDA", "Portafoglio": nome_pf_corrente, "Direzione": "LONG", "Pezzi": 80.0, "Prezzo_Ingresso": 135.0, "Strategia": "Simulazione"},
+            {"Ticker": "MSFT", "Portafoglio": nome_pf_corrente, "Direzione": "LONG", "Pezzi": 25.0, "Prezzo_Ingresso": 420.0, "Strategia": "Simulazione"},
+            {"Ticker": "GLD", "Portafoglio": nome_pf_corrente, "Direzione": "LONG", "Pezzi": 40.0, "Prezzo_Ingresso": 240.0, "Strategia": "Simulazione"}
         ]
-        
     # ==========================================================================
-    # MODULO: GESTIONE PORTAFOGLIO LIVE (PARTE 2/2 - ESPOSIZIONI & HEATMAP)
+    # MODULO: GESTIONE PORTAFOGLIO LIVE (PARTE 2/2 - ESPOSIZIONI, RIBILANCIO & STORICO)
     # ==========================================================================
     if st.button("⚖️ Calcola Esposizione Live & Correlazione Portafoglio", type="primary", use_container_width=True, key="t39_btn_pf_live"):
         tickers_pf = list(dict.fromkeys([p["Ticker"] for p in posizioni_attive_pf]))
@@ -8124,6 +8144,7 @@ if scelta_modulo == "⚖️ Gestione Portafoglio Live (Gross/Net & Corr)":
             vols_dict[tk] = max(0.05, vol_tk if not np.isnan(vol_tk) else 0.25)
 
             righe_pf_tab.append({
+                "Portafoglio": p_item.get("Portafoglio", "Principale (Fineco)"),
                 "Ticker": tk,
                 "Nome Titolo": nome_esteso,
                 "Direzione": f"🟢 {p_item['Direzione']}" if p_item["Direzione"] == "LONG" else f"🔴 {p_item['Direzione']}",
@@ -8147,6 +8168,7 @@ if scelta_modulo == "⚖️ Gestione Portafoglio Live (Gross/Net & Corr)":
             "dl_pf": dl_pf,
             "tickers_pf": tickers_pf
         }
+
     if "pf_live_cache" in st.session_state and st.session_state["pf_live_cache"]:
         pf_data = st.session_state["pf_live_cache"]
         righe_pf_tab = pf_data["righe_pf_tab"]
@@ -8171,12 +8193,13 @@ if scelta_modulo == "⚖️ Gestione Portafoglio Live (Gross/Net & Corr)":
             st.metric("PnL Aperto Complessivo", f"{pnl_totale_pf:+,.2f}", f"Long: {long_usd:,.0f} | Short: {short_usd:,.0f}", delta_color="normal")
         with k4:
             stato_risk = "🚨 FUORI LIMITE GROSS" if gross_pct > pf_max_gross else "✅ ESPOSIZIONE BILANCIATA"
-            st.metric("Stato Rischio Live", stato_risk, f"{len(righe_pf_tab)} posizioni attive")
+            st.metric("Stato Rischio Live", stato_risk, f"{len(righe_pf_tab)} posizioni ({scelta_pf_attivo})")
 
         # 1. TABELLA PORTAFOGLIO PURO (SOLO CAMPI ESSENZIALI CON SCALA CROMATICA P/L)
-        st.markdown("##### 📋 Portafoglio Attivo (Posizioni Reali)")
+        st.markdown(f"##### 📋 Portafoglio Attivo — **{scelta_pf_attivo}**")
         df_pf_puro = pd.DataFrame(righe_pf_tab)
-        cols_pure = ["Ticker", "Nome Titolo", "Direzione", "Pezzi", "PMC", "Prezzo Live", "Controvalore", "Peso % NAV", "PnL Aperto", "PnL %"]
+        prefisso_col_pf = ["Portafoglio"] if "Tutti i Portafogli" in scelta_pf_attivo else []
+        cols_pure = prefisso_col_pf + ["Ticker", "Nome Titolo", "Direzione", "Pezzi", "PMC", "Prezzo Live", "Controvalore", "Peso % NAV", "PnL Aperto", "PnL %"]
 
         if not all(c in df_pf_puro.columns for c in cols_pure):
             del st.session_state["pf_live_cache"]
@@ -8210,9 +8233,8 @@ if scelta_modulo == "⚖️ Gestione Portafoglio Live (Gross/Net & Corr)":
             "PnL %": "{:+.2f}%"
         })
         st.dataframe(df_pf_styled, use_container_width=True, hide_index=True)
-
-        # 2. POPUP INTERATTIVO PER DECIDERE IL RIBILANCIAMENTO (CON COMMISSIONI FINECO)
-        @st.dialog("⚖️ Simulatore Ribilanciamento Risk-Parity, Commissioni Fineco & Nuovo PMC", width="large")
+        # 2. POPUP INTERATTIVO PER DECIDERE IL RIBILANCIAMENTO (CON COMMISSIONI FINECO & MULTI-PORTAFOGLIO)
+        @st.dialog(f"⚖️ Simulatore Ribilanciamento — {scelta_pf_attivo}", width="large")
         def _apri_simulatore_rib():
             cfg_d1, cfg_d2 = st.columns([1.3, 1.2])
             with cfg_d1:
@@ -8257,6 +8279,7 @@ if scelta_modulo == "⚖️ Gestione Portafoglio Live (Gross/Net & Corr)":
 
             for _, r in df_pf_puro.iterrows():
                 tk_r = r["Ticker"]
+                pf_r = r["Portafoglio"]
                 pz_att_r = float(r["Pezzi"])
                 p_carico_r = float(r["PMC"])
                 p_live_r = float(r["Prezzo Live"])
@@ -8317,6 +8340,7 @@ if scelta_modulo == "⚖️ Gestione Portafoglio Live (Gross/Net & Corr)":
                 tot_pnl_aperto_post += nuovo_pnl_aperto
 
                 righe_rib.append({
+                    "Portafoglio": pf_r,
                     "Ticker": tk_r,
                     "Delta_Pz": diff_pz,
                     "Azione": azione_str,
@@ -8328,6 +8352,7 @@ if scelta_modulo == "⚖️ Gestione Portafoglio Live (Gross/Net & Corr)":
                     "PnL Realizzato Netto": pnl_real_str,
                     "Motivo": motivo_str
                 })
+
             df_rib_dialog = pd.DataFrame(righe_rib).sort_values(by="Delta_Pz", ascending=False).reset_index(drop=True)
             saldo_cassa_netto = tot_incasso_vendite_netto - tot_spesa_acquisti_lorda
 
@@ -8343,28 +8368,29 @@ if scelta_modulo == "⚖️ Gestione Portafoglio Live (Gross/Net & Corr)":
             with c5:
                 st.metric("💰 PnL Realizzato Netto", f"{tot_pnl_realizzato_netto:+,.2f}", f"PnL Aperto Post: {tot_pnl_aperto_post:+,.2f}")
 
-            st.dataframe(df_rib_dialog.drop(columns=["Delta_Pz"]), use_container_width=True, hide_index=True)
+            cols_rib_show = [c for c in df_rib_dialog.columns if c not in ["Delta_Pz"] + ([] if "Tutti i Portafogli" in scelta_pf_attivo else ["Portafoglio"])]
+            st.dataframe(df_rib_dialog[cols_rib_show], use_container_width=True, hide_index=True)
 
             if st.button("✅ Ho eseguito gli ordini: Aggiorna Quantità & Nuovi PMC (incl. Comm.) su GitHub", type="primary", use_container_width=True, key="btn_apply_rib_cloud"):
                 db_agg = carica_json_cloud(FILE_POS_LIVE)
-                mappa_nuovi = {row["Ticker"]: (row["Pz Post"], row["Nuovo PMC"]) for _, row in df_rib_dialog.iterrows()}
+                mappa_nuovi = {(row["Portafoglio"], row["Ticker"]): (row["Pz Post"], row["Nuovo PMC"]) for _, row in df_rib_dialog.iterrows()}
                 for k_p, v_p in list(db_agg.items()):
                     if isinstance(v_p, dict):
                         tk_p = str(v_p.get("Ticker_Puro", "")).upper()
-                        if tk_p in mappa_nuovi:
-                            pz_n, pmc_n = mappa_nuovi[tk_p]
+                        pf_p = str(v_p.get("Portafoglio", "Principale (Fineco)")).strip()
+                        if (pf_p, tk_p) in mappa_nuovi:
+                            pz_n, pmc_n = mappa_nuovi[(pf_p, tk_p)]
                             if pz_n <= 0:
                                 del db_agg[k_p]
                             else:
                                 db_agg[k_p]["Taglia_Pz"] = round(float(pz_n), 4)
                                 db_agg[k_p]["Prezzo_Ingresso"] = round(float(pmc_n), 4)
-                salva_json_cloud(FILE_POS_LIVE, db_agg, "Ribilanciamento Risk-Parity applicato (con comm. Fineco)")
+                salva_json_cloud(FILE_POS_LIVE, db_agg, f"Ribilanciamento Risk-Parity ({scelta_pf_attivo})")
                 del st.session_state["pf_live_cache"]
                 st.rerun()
 
         if st.button("⚖️ Simula Ribilanciamento, Nuovo PMC & Motivi (Apri Finestra Decisionale)", type="secondary", use_container_width=True, key="btn_open_rib_dialog"):
-            _apri_simulatore_rib()            
-            
+            _apri_simulatore_rib()
         if len(tickers_pf) >= 2:
             st.markdown("##### 🔥 Matrice di Correlazione Live tra le Posizioni già Aperte")
             rets_live = dl_pf.pct_change().dropna(how="all")
@@ -8399,10 +8425,21 @@ if scelta_modulo == "⚖️ Gestione Portafoglio Live (Gross/Net & Corr)":
                     val_c = float(corr_live.iloc[i_c, j_c])
                     if abs(val_c) >= pf_corr_alert:
                         st.warning(f"⚠️ **Concentrazione Rischio Rilevata:** `{cols_c[i_c]}` e `{cols_c[j_c]}` hanno correlazione live pari a **{val_c:.2f}** (sopra soglia {pf_corr_alert}).")
-        
         st.markdown("---")
         with st.expander("📊 Analisi Storica Multi-Asset (Rolling Returns, Underwater & Rendimenti Periodici)", expanded=True):
-            st.caption("Confronto multi-orizzonte su tutti i titoli attualmente presenti nel tuo portafoglio.")
+            with st.expander("📖 Guida Dettagliata: Cosa Analizza Questo Studio e Come Leggere i 5 Grafici", expanded=False):
+                st.markdown("""
+                ### 🎯 A cosa serve questo studio nel tuo portafoglio?
+                Valuta la **qualità strutturale di lungo periodo** dei titoli in portafoglio per capire quali asset generano crescita costante e quali invece restano bloccati a lungo in perdita.
+
+                * **📈 1. Price Comparison (Base 100 - Scala Log):** Confronta le pendenze percentuali reali partendo da 100.
+                * **🔄 2. Rolling Returns Annui (1Y / 3Y / 5Y):** Finché la linea resta sopra lo `0%`, ogni finestra temporale di quella durata ha chiuso in profitto.
+                * **📊 3. Distribuzione Rendimenti:** Una campana stretta e spostata a destra indica stabilità; code lunghe a sinistra indicano forte volatilità.
+                * **🌊 4. Drawdown Storico (Curva Underwater %):** Mostra l'entità reale dei cali dai massimi storici.
+                * **⏱️ 5. Tabella Rendimenti Periodici & Max Underwater (gg):** Indica il numero massimo di giorni consecutivi passati in perdita prima di tornare in pari.
+                """)
+
+            st.caption("Confronto multi-orizzonte su tutti i titoli attualmente presenti nel portafoglio selezionato.")
             c_st1, c_st2 = st.columns([1.2, 1.8])
             with c_st1:
                 per_st_pf = st.selectbox("Orizzonte Storico Analisi:", ["2 Anni", "5 Anni", "10 Anni", "Massimo"], index=1, key="t39_st_per_sel")
@@ -8449,7 +8486,6 @@ if scelta_modulo == "⚖️ Gestione Portafoglio Live (Gross/Net & Corr)":
             with col_g2:
                 fig_hist.update_layout(template="plotly_dark", barmode="overlay", title="3. Distribuzione Rendimenti", xaxis_title="Rendimento %", height=350, margin=dict(l=15, r=15, t=40, b=15))
                 st.plotly_chart(fig_hist, use_container_width=True, key="t39_exp_hist", config={"scrollZoom": True})
-
             # 4. Drawdown Storico (Underwater) & Massimo Periodo Underwater (Giorni)
             fig_uw_pf = grp.Figure()
             righe_periodici = []
