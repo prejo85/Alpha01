@@ -232,5 +232,15 @@
         "Strategia": "FinecoX Manuale",
         "Data_Apertura": "2026-12-10 21:23",
         "Portafoglio": "ETF"
+    },
+    "XEON.MI_LONG_20261210_212422": {
+        "Ticker_Puro": "XEON.MI",
+        "Direzione": "LONG",
+        "Taglia_Pz": 6.0,
+        "Prezzo_Ingresso": 151.0,
+        "Stop_Loss": 0.0,
+        "Take_Profit": 0.0,
+        "Strategia": "FinecoX Manuale",
+        "Data_Apertura": "2026-12-10 21:24"
     }
 }
