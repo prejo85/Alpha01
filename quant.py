@@ -7924,20 +7924,33 @@ if scelta_modulo == "⚖️ Gestione Portafoglio Live (Gross/Net & Corr)":
 
     st.subheader("⚖️ Gestione Portafoglio Live: Ribilanciamento, Gross/Net Exposure & Correlazione")
 
-    with st.expander("📖 Guida Quantitativa Completa: Cosa Studia, Come Funziona e A Cosa Serve", expanded=False):
-        st.markdown("""
-        ### 🎯 Cosa studia questo modulo?
-        Studia il **rischio aggregato del portafoglio nel suo insieme** anziché valutare i singoli trade in isolamento. Quando gestisci più strategie contemporaneamente, il pericolo maggiore è accumulare posizioni sullo stesso settore o su titoli che crollano tutti insieme nelle fasi di panico.
+        st.markdown("---")
+        with st.expander("📊 Analisi Storica Multi-Asset (Rolling Returns, Underwater & Rendimenti Periodici)", expanded=True):
+            with st.expander("📖 Guida Dettagliata: Cosa Analizza Questo Studio e Come Leggere i 5 Grafici", expanded=False):
+                st.markdown("""
+                ### 🎯 A cosa serve questo studio nel tuo portafoglio?
+                Mentre la matrice di correlazione guarda solo gli ultimi mesi, questo laboratorio valuta la **qualità strutturale di lungo periodo** dei titoli che hai in portafoglio. Ti aiuta a rispondere alla domanda: *"I titoli che possiedo stanno davvero generando valore costante nel tempo, oppure stanno trascinando il portafoglio in lunghi periodi di perdita?"*
 
-        ---
+                ---
 
-        ### ⚙️ Come funziona il motore matematico?
-        1. **Integrazione Database Live (`posizioni_z.json`):** Legge automaticamente le posizioni aperte salvate nel registro JSON della piattaforma (oppure carica un portafoglio multi-strategia di simulazione se il registro è vuoto) e scarica i prezzi aggiornati.
-        2. **Calcolo Esposizione Lorda (Gross) e Netta (Net):**
-           * **Gross Exposure ($\\text{Long} + |\\text{Short}|$):** Misura la leva complessiva impiegata rispetto al capitale totale (NAV).
-           * **Net Exposure ($\\text{Long} - |\\text{Short}|$):** Misura l'esposizione direzionale netta al rischio di mercato.
-        3. **Correlazione Live & Ribilanciamento Risk-Parity:** Calcola la matrice di correlazione sui rendimenti recenti tra tutti i titoli già a mercato, segnala le coppie con correlazione superiore alla soglia di guardia e calcola il **ribilanciamento dinamico** pesando ciascun titolo sull'inverso della sua volatilità.
-        """)
+                ### 🔍 Come leggere i 5 moduli dell'analisi
+                1. **📈 1. Price Comparison (Base 100 — Scala Logaritmica):**
+                   * **Cosa analizza:** Normalizza tutti i titoli del portafoglio partendo da **100** alla data iniziale scelta, usando una scala logaritmica in cui le distanze verticali rappresentano variazioni percentuali identiche.
+                   * **Come leggerlo:** Puoi confrontare direttamente le pendenze: una linea più inclinata e regolare indica una crescita composta più rapida e costante; quando due curve si allargano molto, significa che un titolo sta sovraperformando nettamente l'altro.
+                2. **🔄 2. Rolling Returns Annui (Rendimenti Mobili 1Y / 3Y / 5Y):**
+                   * **Cosa analizza:** Calcola il rendimento medio annuo composto (CAGR) su una finestra mobile che scorre giorno per giorno (eliminando la distorsione della data di partenza).
+                   * **Come leggerlo:** Finché la linea resta **sopra lo `0%`**, significa che chiunque avesse comprato il titolo in quel periodo avrebbe chiuso in profitto. Le linee che restano più stabilmente sopra lo zero identificano i titoli più affidabili del tuo portafoglio.
+                3. **📊 3. Distribuzione dei Rendimenti (Istogrammi):**
+                   * **Cosa analizza:** Mostra con quale frequenza si sono verificati rendimenti alti, medi o negativi nell'orizzonte mobile selezionato.
+                   * **Come leggerlo:** Una campana **stretta e spostata a destra** indica un titolo prevedibile e profittevole; una campana **molto larga con code a sinistra** segnala forte instabilità e rischio di rendimenti negativi prolungati.
+                4. **🌊 4. Drawdown Storico (Curva Underwater %):**
+                   * **Cosa analizza:** Misura quanto ciascun titolo è sceso rispetto al proprio massimo storico precedente in ogni singolo giorno.
+                   * **Come leggerlo:** Valori a `-20%`, `-40%` o `-60%` mostrano l'entità reale delle perdite subite nei crolli. I titoli con "vasche" meno profonde sono quelli più docili e facili da gestire psicologicamente.
+                5. **⏱️ 5. Tabella Rendimenti Periodici & Max Underwater (Giorni):**
+                   * **Cosa analizza:** Riassume i rendimenti cumulati a **1, 2, 3 e 5 anni** insieme al **Massimo Periodo Underwater**, cioè il numero massimo di giorni di borsa consecutivi in cui il titolo è rimasto sotto al suo massimo precedente prima di tornare in pari.
+                   * **Come leggerlo:** È una misura diretta della **pazienza richiesta**: numeri molto alti (es. oltre `500–700 giorni`) indicano titoli che restano bloccati in perdita per anni; a parità di rendimento atteso, è preferibile privilegiare titoli con tempi di recupero più rapidi.
+                """)
+
 
     FILE_POS_LIVE = "posizioni_z.json"
     db_live_pf = carica_json_cloud(FILE_POS_LIVE)
@@ -8331,101 +8344,7 @@ if scelta_modulo == "⚖️ Gestione Portafoglio Live (Gross/Net & Corr)":
                 st.rerun()
 
         if st.button("⚖️ Simula Ribilanciamento, Nuovo PMC & Motivi (Apri Finestra Decisionale)", type="secondary", use_container_width=True, key="btn_open_rib_dialog"):
-            _apri_simulatore_rib()
-            
-        @st.dialog("📊 Analisi Storica Multi-Asset: Ribilanciamento sì o no?", width="large")
-        def _apri_analisi_storica_pf():
-            st.caption("Confronto multi-orizzonte su tutti i titoli attualmente presenti nel tuo portafoglio.")
-            c_st1, c_st2 = st.columns([1.2, 1.8])
-            with c_st1:
-                per_st_pf = st.selectbox("Orizzonte Storico Analisi:", ["2 Anni", "5 Anni", "10 Anni", "Massimo"], index=1, key="t39_st_per_sel")
-                mappa_st_pf = {"2 Anni": "2y", "5 Anni": "5y", "10 Anni": "10y", "Massimo": "max"}
-            with c_st2:
-                roll_anni = st.radio("Finestra Rolling Returns:", ["1 Anno (252g)", "3 Anni (756g)", "5 Anni (1260g)"], horizontal=True, key="t39_st_roll_sel")
-                win_roll_gg = {"1 Anno (252g)": 252, "3 Anni (756g)": 756, "5 Anni (1260g)": 1260}[roll_anni]
-
-            with st.spinner("Scaricamento serie storiche estese e calcolo metriche underwater..."):
-                raw_st = yf.download(tickers=tickers_pf, period=mappa_st_pf[per_st_pf], interval="1d", auto_adjust=True, progress=False)
-                df_st = raw_st["Close"].copy() if isinstance(raw_st.columns, pd.MultiIndex) else raw_st[["Close"]].rename(columns={"Close": tickers_pf[0]})
-                if isinstance(df_st, pd.Series):
-                    df_st = df_st.to_frame(name=tickers_pf[0])
-                df_st = df_st.ffill().dropna(how="all")
-
-            # 1. Price Comparison (Log Scale Base 100)
-            fig_log = grp.Figure()
-            for tk_s in df_st.columns:
-                s_val = df_st[tk_s].dropna()
-                if len(s_val) > 5:
-                    fig_log.add_trace(grp.Scatter(x=s_val.index, y=(s_val / float(s_val.iloc[0])) * 100.0, mode="lines", name=tk_s))
-            fig_log.update_layout(template="plotly_dark", title="1. Price Comparison (Base 100 - Scala Logaritmica)", yaxis_type="log", height=360, margin=dict(l=15, r=15, t=40, b=15))
-            st.plotly_chart(fig_log, use_container_width=True, key="t39_dlg_log_px")
-
-            # 2. Rolling Returns & Distribuzione
-            col_g1, col_g2 = st.columns([1.4, 1.0])
-            fig_roll = grp.Figure()
-            fig_hist = grp.Figure()
-            for tk_s in df_st.columns:
-                s_val = df_st[tk_s].dropna()
-                if len(s_val) > win_roll_gg:
-                    anni_f = win_roll_gg / 252.0
-                    r_roll = (((s_val / s_val.shift(win_roll_gg)) ** (1.0 / anni_f)) - 1.0) * 100.0
-                    r_roll = r_roll.dropna()
-                    fig_roll.add_trace(grp.Scatter(x=r_roll.index, y=r_roll, mode="lines", name=tk_s))
-                    fig_hist.add_trace(grp.Histogram(x=r_roll, name=tk_s, opacity=0.55, nbinsx=30))
-
-            with col_g1:
-                fig_roll.add_hline(y=0, line_dash="dash", line_color="rgba(255,255,255,0.4)")
-                fig_roll.update_layout(template="plotly_dark", title=f"2. Rolling Returns Annui ({roll_anni})", yaxis_title="CAGR Mobile %", height=330, margin=dict(l=15, r=15, t=40, b=15))
-                st.plotly_chart(fig_roll, use_container_width=True, key="t39_dlg_roll")
-            with col_g2:
-                fig_hist.update_layout(template="plotly_dark", barmode="overlay", title="3. Distribuzione Rendimenti", xaxis_title="Rendimento %", height=330, margin=dict(l=15, r=15, t=40, b=15))
-                st.plotly_chart(fig_hist, use_container_width=True, key="t39_dlg_hist")
-            # 4. Drawdown Storico (Underwater) & Massimo Periodo Underwater (Giorni)
-            fig_uw_pf = grp.Figure()
-            righe_periodici = []
-
-            for tk_s in df_st.columns:
-                s_val = df_st[tk_s].dropna()
-                if len(s_val) < 20:
-                    continue
-                picco = s_val.cummax()
-                dd_s = ((s_val - picco) / picco) * 100.0
-                fig_uw_pf.add_trace(grp.Scatter(x=dd_s.index, y=dd_s, mode="lines", name=tk_s))
-
-                # Calcolo massimo numero di giorni consecutivi sotto il picco
-                sotto_picco = (s_val < picco).values
-                max_gg_uw, curr_gg = 0, 0
-                for flag in sotto_picco:
-                    if flag:
-                        curr_gg += 1
-                        if curr_gg > max_gg_uw:
-                            max_gg_uw = curr_gg
-                    else:
-                        curr_gg = 0
-
-                def _ret_orizzonte(gg):
-                    if len(s_val) > gg:
-                        return f"{((float(s_val.iloc[-1]) / float(s_val.iloc[-gg - 1])) - 1.0) * 100.0:+.1f}%"
-                    return "N/D"
-
-                righe_periodici.append({
-                    "Ticker": tk_s,
-                    "1 Anno": _ret_orizzonte(252),
-                    "2 Anni": _ret_orizzonte(504),
-                    "3 Anni": _ret_orizzonte(756),
-                    "5 Anni": _ret_orizzonte(1260),
-                    "Max Drawdown": f"{float(dd_s.min()):.1f}%",
-                    "Max Underwater (gg)": f"{max_gg_uw} gg"
-                })
-
-            fig_uw_pf.update_layout(template="plotly_dark", title="4. Drawdown Storico (Curva Underwater %)", yaxis_title="Drawdown %", height=320, margin=dict(l=15, r=15, t=40, b=15))
-            st.plotly_chart(fig_uw_pf, use_container_width=True, key="t39_dlg_uw")
-
-            st.markdown("##### 5. Tabella Rendimenti Periodici & Tempi Massimi di Recupero (Underwater)")
-            st.dataframe(pd.DataFrame(righe_periodici), use_container_width=True, hide_index=True)
-
-        if st.button("📊 Analisi Storica Multi-Asset (Rolling Returns, Underwater & Orizzonti)", type="secondary", use_container_width=True, key="btn_open_st_dialog"):
-            _apri_analisi_storica_pf()
+            _apri_simulatore_rib()            
             
         if len(tickers_pf) >= 2:
             st.markdown("##### 🔥 Matrice di Correlazione Live tra le Posizioni già Aperte")
@@ -8461,6 +8380,100 @@ if scelta_modulo == "⚖️ Gestione Portafoglio Live (Gross/Net & Corr)":
                     val_c = float(corr_live.iloc[i_c, j_c])
                     if abs(val_c) >= pf_corr_alert:
                         st.warning(f"⚠️ **Concentrazione Rischio Rilevata:** `{cols_c[i_c]}` e `{cols_c[j_c]}` hanno correlazione live pari a **{val_c:.2f}** (sopra soglia {pf_corr_alert}).")
+        
+        st.markdown("---")
+        with st.expander("📊 Analisi Storica Multi-Asset (Rolling Returns, Underwater & Rendimenti Periodici)", expanded=True):
+            st.caption("Confronto multi-orizzonte su tutti i titoli attualmente presenti nel tuo portafoglio.")
+            c_st1, c_st2 = st.columns([1.2, 1.8])
+            with c_st1:
+                per_st_pf = st.selectbox("Orizzonte Storico Analisi:", ["2 Anni", "5 Anni", "10 Anni", "Massimo"], index=1, key="t39_st_per_sel")
+                mappa_st_pf = {"2 Anni": "2y", "5 Anni": "5y", "10 Anni": "10y", "Massimo": "max"}
+            with c_st2:
+                roll_anni = st.radio("Finestra Rolling Returns:", ["1 Anno (252g)", "3 Anni (756g)", "5 Anni (1260g)"], horizontal=True, key="t39_st_roll_sel")
+                win_roll_gg = {"1 Anno (252g)": 252, "3 Anni (756g)": 756, "5 Anni (1260g)": 1260}[roll_anni]
+
+            with st.spinner("Scaricamento serie storiche estese e calcolo metriche underwater..."):
+                raw_st = yf.download(tickers=tickers_pf, period=mappa_st_pf[per_st_pf], interval="1d", auto_adjust=True, progress=False)
+                df_st = raw_st["Close"].copy() if isinstance(raw_st.columns, pd.MultiIndex) else raw_st[["Close"]].rename(columns={"Close": tickers_pf[0]})
+                if isinstance(df_st, pd.Series):
+                    df_st = df_st.to_frame(name=tickers_pf[0])
+                df_st = df_st.ffill().dropna(how="all")
+
+            # 1. Price Comparison (Log Scale Base 100)
+            fig_log = grp.Figure()
+            for tk_s in df_st.columns:
+                s_val = df_st[tk_s].dropna()
+                if len(s_val) > 5:
+                    fig_log.add_trace(grp.Scatter(x=s_val.index, y=(s_val / float(s_val.iloc[0])) * 100.0, mode="lines", name=tk_s))
+            fig_log.update_layout(template="plotly_dark", title="1. Price Comparison (Base 100 - Scala Logaritmica)", yaxis_type="log", height=380, margin=dict(l=15, r=15, t=40, b=15))
+            applica_crosshair_tv(fig_log, hovermode="x", sync_all_x=False)
+            st.plotly_chart(fig_log, use_container_width=True, key="t39_exp_log_px", config={"scrollZoom": True})
+
+            # 2. Rolling Returns & Distribuzione
+            col_g1, col_g2 = st.columns([1.4, 1.0])
+            fig_roll = grp.Figure()
+            fig_hist = grp.Figure()
+            for tk_s in df_st.columns:
+                s_val = df_st[tk_s].dropna()
+                if len(s_val) > win_roll_gg:
+                    anni_f = win_roll_gg / 252.0
+                    r_roll = (((s_val / s_val.shift(win_roll_gg)) ** (1.0 / anni_f)) - 1.0) * 100.0
+                    r_roll = r_roll.dropna()
+                    fig_roll.add_trace(grp.Scatter(x=r_roll.index, y=r_roll, mode="lines", name=tk_s))
+                    fig_hist.add_trace(grp.Histogram(x=r_roll, name=tk_s, opacity=0.55, nbinsx=30))
+
+            with col_g1:
+                fig_roll.add_hline(y=0, line_dash="dash", line_color="rgba(255,255,255,0.4)")
+                fig_roll.update_layout(template="plotly_dark", title=f"2. Rolling Returns Annui ({roll_anni})", yaxis_title="CAGR Mobile %", height=350, margin=dict(l=15, r=15, t=40, b=15))
+                applica_crosshair_tv(fig_roll, hovermode="x", sync_all_x=False)
+                st.plotly_chart(fig_roll, use_container_width=True, key="t39_exp_roll", config={"scrollZoom": True})
+            with col_g2:
+                fig_hist.update_layout(template="plotly_dark", barmode="overlay", title="3. Distribuzione Rendimenti", xaxis_title="Rendimento %", height=350, margin=dict(l=15, r=15, t=40, b=15))
+                st.plotly_chart(fig_hist, use_container_width=True, key="t39_exp_hist", config={"scrollZoom": True})
+
+            # 4. Drawdown Storico (Underwater) & Massimo Periodo Underwater (Giorni)
+            fig_uw_pf = grp.Figure()
+            righe_periodici = []
+
+            for tk_s in df_st.columns:
+                s_val = df_st[tk_s].dropna()
+                if len(s_val) < 20:
+                    continue
+                picco = s_val.cummax()
+                dd_s = ((s_val - picco) / picco) * 100.0
+                fig_uw_pf.add_trace(grp.Scatter(x=dd_s.index, y=dd_s, mode="lines", name=tk_s))
+
+                sotto_picco = (s_val < picco).values
+                max_gg_uw, curr_gg = 0, 0
+                for flag in sotto_picco:
+                    if flag:
+                        curr_gg += 1
+                        if curr_gg > max_gg_uw:
+                            max_gg_uw = curr_gg
+                    else:
+                        curr_gg = 0
+
+                def _ret_orizzonte(gg):
+                    if len(s_val) > gg:
+                        return f"{((float(s_val.iloc[-1]) / float(s_val.iloc[-gg - 1])) - 1.0) * 100.0:+.1f}%"
+                    return "N/D"
+
+                righe_periodici.append({
+                    "Ticker": tk_s,
+                    "1 Anno": _ret_orizzonte(252),
+                    "2 Anni": _ret_orizzonte(504),
+                    "3 Anni": _ret_orizzonte(756),
+                    "5 Anni": _ret_orizzonte(1260),
+                    "Max Drawdown": f"{float(dd_s.min()):.1f}%",
+                    "Max Underwater (gg)": f"{max_gg_uw} gg"
+                })
+
+            fig_uw_pf.update_layout(template="plotly_dark", title="4. Drawdown Storico (Curva Underwater %)", yaxis_title="Drawdown %", height=340, margin=dict(l=15, r=15, t=40, b=15))
+            applica_crosshair_tv(fig_uw_pf, hovermode="x", sync_all_x=False)
+            st.plotly_chart(fig_uw_pf, use_container_width=True, key="t39_exp_uw", config={"scrollZoom": True})
+
+            st.markdown("##### 5. Tabella Rendimenti Periodici & Tempi Massimi di Recupero (Underwater)")
+            st.dataframe(pd.DataFrame(righe_periodici), use_container_width=True, hide_index=True)
 
 # ==============================================================================
 # MODULO: REGIME HURST & TEST ADF
