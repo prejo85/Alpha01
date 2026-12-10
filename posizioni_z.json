@@ -168,5 +168,15 @@
         "Take_Profit": 0.0,
         "Strategia": "FinecoX Manuale",
         "Data_Apertura": "2026-12-10 21:09"
+    },
+    "IUSA.MI_LONG_20261210_210931": {
+        "Ticker_Puro": "IUSA.MI",
+        "Direzione": "LONG",
+        "Taglia_Pz": 129.0,
+        "Prezzo_Ingresso": 66.73,
+        "Stop_Loss": 0.0,
+        "Take_Profit": 0.0,
+        "Strategia": "FinecoX Manuale",
+        "Data_Apertura": "2026-12-10 21:09"
     }
 }
