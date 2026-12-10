@@ -8092,15 +8092,36 @@ if scelta_modulo == "⚖️ Gestione Portafoglio Live (Gross/Net & Corr)":
                 "Ticker": tk,
                 "Strategia": p_item["Strategia"],
                 "Direzione": f"🟢 {p_item['Direzione']}" if p_item["Direzione"] == "LONG" else f"🔴 {p_item['Direzione']}",
+                "Direzione_Raw": p_item["Direzione"],
                 "Pezzi": round(p_item["Pezzi"], 2),
+                "Prezzo Carico": round(p_item["Prezzo_Ingresso"], 2),
                 "Prezzo Live": round(p_live, 2),
                 "Nozionale": round(nozionale, 2),
                 "Peso % NAV": round((nozionale / pf_nav) * 100.0, 1),
                 "PnL Aperto": round(pnl_open, 2)
             })
 
-        gross_usd = long_usd + short_usd
-        net_usd = long_usd - short_usd
+        st.session_state["pf_live_cache"] = {
+            "righe_pf_tab": righe_pf_tab,
+            "vols_dict": vols_dict,
+            "long_usd": long_usd,
+            "short_usd": short_usd,
+            "gross_usd": long_usd + short_usd,
+            "net_usd": long_usd - short_usd,
+            "dl_pf": dl_pf,
+            "tickers_pf": tickers_pf
+        }
+    if "pf_live_cache" in st.session_state and st.session_state["pf_live_cache"]:
+        pf_data = st.session_state["pf_live_cache"]
+        righe_pf_tab = pf_data["righe_pf_tab"]
+        vols_dict = pf_data["vols_dict"]
+        long_usd = pf_data["long_usd"]
+        short_usd = pf_data["short_usd"]
+        gross_usd = pf_data["gross_usd"]
+        net_usd = pf_data["net_usd"]
+        dl_pf = pf_data["dl_pf"]
+        tickers_pf = pf_data["tickers_pf"]
+
         gross_pct = (gross_usd / pf_nav) * 100.0
         net_pct = (net_usd / pf_nav) * 100.0
 
@@ -8113,55 +8134,41 @@ if scelta_modulo == "⚖️ Gestione Portafoglio Live (Gross/Net & Corr)":
             st.metric("Esposizione Long / Short", f"{long_usd:,.0f} L", f"{short_usd:,.0f} S")
         with k4:
             stato_risk = "🚨 FUORI LIMITE GROSS" if gross_pct > pf_max_gross else "✅ ESPOSIZIONE BILANCIATA"
-            st.metric("Stato Rischio Live", stato_risk, f"{len(posizioni_attive_pf)} posizioni aperte")
+            st.metric("Stato Rischio Live", stato_risk, f"{len(righe_pf_tab)} posizioni aperte")
 
         st.markdown("##### 📋 Dettaglio Posizioni Aperte & Suggerimenti Ribilanciamento Risk-Parity")
-        h_rib1, h_rib2 = st.columns([2.6, 1.0])
-        with h_rib1:
-            base_rib = st.radio(
-                "Base di calcolo per il ribilanciamento:",
-                ["Capitale Attualmente Investito (Gross Exposure)", "Intero NAV / Capitale Totale"],
-                horizontal=True,
-                key="t39_base_rib_sel"
-            )
-        with h_rib2:
-            @st.dialog("ℹ️ Logica Risk-Parity: Perché Comprare o Vendere?", width="large")
-            def _popup_spiegazione_rib():
-                st.markdown("""
-                ### 🎯 Principio del Ribilanciamento Risk-Parity
-                L'obiettivo del modello **Risk-Parity** è far sì che **ogni titolo contribuisca in modo equilibrato al rischio totale del portafoglio**, pesando ciascun asset sull'**inverso della sua volatilità annua** ($1 / \\sigma$):
 
-                * **🟢 Perché COMPRA (+ pz):** Il titolo ha una **volatilità più contenuta** rispetto alla media del portafoglio (quindi meriterebbe un peso maggiore, es. `G.MI` o `BGN.MI`), **oppure** oggi ha un peso attuale troppo basso rispetto al suo target ideale. Incrementandolo, stabilizzi il portafoglio senza aumentare eccessivamente il rischio.
-                * **🔴 Perché VENDI (- pz):** Il titolo ha una **volatilità molto elevata** (es. `WIIT.MI` o `TEP.PA`) **oppure** occupa già una fetta troppo grande del capitale rispetto al rischio che genera (es. `IP.MI` al `22.7%` contro un target del `10.8%`). Alleggerendolo, eviti che un singolo crollo trascini giù tutto il portafoglio.
-                """)
-                st.markdown("##### 📊 Diagnosi Titolo per Titolo:")
-                st.dataframe(
-                    df_pf_show[["Ticker", "Vol. Annua %", "Peso % Attuale", "Target Risk-Parity (%)", "Azione Operativa", "Motivo Ribilanciamento"]],
-                    use_container_width=True,
-                    hide_index=True
-                )
-
-            st.markdown("<div style='padding-top: 22px;'></div>", unsafe_allow_html=True)
-            if st.button("ℹ️ Perché comprare/vendere?", use_container_width=True, key="btn_info_rib_popup"):
-                _popup_spiegazione_rib()
-
+        base_rib = st.radio(
+            "Base di calcolo per il ribilanciamento:",
+            ["Capitale Attualmente Investito (Gross Exposure)", "Intero NAV / Capitale Totale"],
+            horizontal=True,
+            key="t39_base_rib_sel"
+        )
         capitale_rif_rib = gross_usd if "Investito" in base_rib else float(pf_nav)
 
         df_pf_show = pd.DataFrame(righe_pf_tab)
         inv_vols = {k: 1.0 / v for k, v in vols_dict.items()}
         tot_inv = sum(inv_vols.values())
+        vol_media_pf = float(np.mean(list(vols_dict.values()))) * 100.0
 
         vol_pct_list = []
         peso_base_list = []
         target_pct_list = []
         delta_pz_list = []
         azione_list = []
+        pnl_operaz_list = []
         motivo_list = []
+
+        tot_incasso_vendite = 0.0
+        tot_spesa_acquisti = 0.0
+        tot_pnl_realizzato = 0.0
 
         for _, r in df_pf_show.iterrows():
             tk_r = r["Ticker"]
+            p_carico_r = float(r["Prezzo Carico"])
             p_live_r = float(r["Prezzo Live"])
             noz_att_r = float(r["Nozionale"])
+            dir_raw = r["Direzione_Raw"]
             vol_ann_r = vols_dict[tk_r] * 100.0
 
             peso_att_base = (noz_att_r / capitale_rif_rib) * 100.0 if capitale_rif_rib > 0 else 0.0
@@ -8176,31 +8183,141 @@ if scelta_modulo == "⚖️ Gestione Portafoglio Live (Gross/Net & Corr)":
             delta_pz_list.append(diff_pz)
 
             if diff_pz > 0:
+                tot_spesa_acquisti += diff_pz * p_live_r
                 azione_list.append(f"🟢 COMPRA +{diff_pz} pz ({diff_noz:+,.0f})")
-                motivo_list.append(f"Sottopesato ({peso_att_base:.1f}% vs {target_pct:.1f}%) | Vol. {vol_ann_r:.0f}%")
+                pnl_operaz_list.append("➕ Nuovo Acquisto (0 € realizzato)")
+                if vol_ann_r < vol_media_pf:
+                    motivo_list.append(f"Titolo difensivo (Vol. {vol_ann_r:.0f}% < media {vol_media_pf:.0f}%): stabilizza il portafoglio ({peso_att_base:.1f}% → {target_pct:.1f}%)")
+                else:
+                    motivo_list.append(f"Quota sottopesata ({peso_att_base:.1f}% vs target {target_pct:.1f}%): allinea l'esposizione al rischio")
             elif diff_pz < 0:
+                pz_vendute = abs(diff_pz)
+                tot_incasso_vendite += pz_vendute * p_live_r
+                if dir_raw == "LONG":
+                    pnl_real = (p_live_r - p_carico_r) * pz_vendute
+                else:
+                    pnl_real = (p_carico_r - p_live_r) * pz_vendute
+                tot_pnl_realizzato += pnl_real
+
                 azione_list.append(f"🔴 VENDI {diff_pz} pz ({diff_noz:+,.0f})")
-                motivo_list.append(f"Sovraesposto ({peso_att_base:.1f}% vs {target_pct:.1f}%) | Vol. {vol_ann_r:.0f}%")
+                esito_pnl_lbl = "Guadagno" if pnl_real >= 0 else "Perdita"
+                pnl_operaz_list.append(f"{'🟢' if pnl_real >= 0 else '🔴'} {esito_pnl_lbl}: {pnl_real:+,.2f}")
+
+                if vol_ann_r > vol_media_pf * 1.15 and peso_att_base > target_pct + 2:
+                    motivo_list.append(f"Alta volatilità ({vol_ann_r:.0f}% vs media {vol_media_pf:.0f}%) + peso eccessivo ({peso_att_base:.1f}% → {target_pct:.1f}%)")
+                elif vol_ann_r > vol_media_pf * 1.15:
+                    motivo_list.append(f"Volatilità troppo alta ({vol_ann_r:.0f}% vs media {vol_media_pf:.0f}%): riduce il rischio di crollo")
+                else:
+                    motivo_list.append(f"Concentrazione eccessiva ({peso_att_base:.1f}% vs target {target_pct:.1f}%): incassa/riduce peso")
             else:
                 azione_list.append("✅ In Target (0 pz)")
-                motivo_list.append(f"Peso allineato al rischio | Vol. {vol_ann_r:.0f}%")
-
+                pnl_operaz_list.append("0.00 €")
+                motivo_list.append(f"Peso già allineato al rischio ({peso_att_base:.1f}% | Vol. {vol_ann_r:.0f}%)")
         df_pf_show["Vol. Annua %"] = vol_pct_list
         df_pf_show["Peso % Attuale"] = peso_base_list
         df_pf_show["Target Risk-Parity (%)"] = target_pct_list
         df_pf_show["Delta Azioni (Pz)"] = delta_pz_list
         df_pf_show["Azione Operativa"] = azione_list
+        df_pf_show["PnL Realizzato su Vendita"] = pnl_operaz_list
         df_pf_show["Motivo Ribilanciamento"] = motivo_list
 
         df_pf_show = df_pf_show.sort_values(by="Delta Azioni (Pz)", ascending=False).reset_index(drop=True)
-        st.dataframe(df_pf_show, use_container_width=True, hide_index=True)
+        cols_display_pf = [c for c in df_pf_show.columns if c != "Direzione_Raw"]
+        st.dataframe(df_pf_show[cols_display_pf], use_container_width=True, hide_index=True)
 
-        da_comprare = df_pf_show[df_pf_show["Delta Azioni (Pz)"] > 0]
-        if not da_comprare.empty:
-            suggerimenti_txt = "  |  ".join(
-                [f"**{row['Ticker']}**: +{int(row['Delta Azioni (Pz)'])} pz" for _, row in da_comprare.head(5).iterrows()]
+        saldo_cassa_netto = tot_incasso_vendite - tot_spesa_acquisti
+        st.markdown("##### 💶 Bilancio di Cassa & Impatto Economico del Ribilanciamento")
+        cassa_1, cassa_2, cassa_3, cassa_4 = st.columns(4)
+        with cassa_1:
+            st.metric(
+                "🔴 Totale Incassato da Vendite",
+                f"+ {tot_incasso_vendite:,.2f} €",
+                f"Su {int((df_pf_show['Delta Azioni (Pz)'] < 0).sum())} posizioni ridotte",
+                delta_color="off"
             )
-            st.success(f"🛒 **Priorità Acquisti per Ribilanciamento Risk-Parity:** {suggerimenti_txt}")
+        with cassa_2:
+            st.metric(
+                "🟢 Totale Necessario Acquisti",
+                f"- {tot_spesa_acquisti:,.2f} €",
+                f"Su {int((df_pf_show['Delta Azioni (Pz)'] > 0).sum())} posizioni incrementate",
+                delta_color="off"
+            )
+        with cassa_3:
+            lbl_saldo = "Liquidità Liberata" if saldo_cassa_netto >= 0 else "Liquidità Extra Richiesta"
+            st.metric(
+                "⚖️ Saldo Netto di Cassa",
+                f"{saldo_cassa_netto:+,.2f} €",
+                lbl_saldo,
+                delta_color="normal"
+            )
+        with cassa_4:
+            st.metric(
+                "💰 PnL Netto Realizzato (Vendite)",
+                f"{tot_pnl_realizzato:+,.2f} €",
+                "Plus/Minusvalenza lorda incassata",
+                delta_color="normal"
+            )
+
+        @st.dialog("ℹ️ Diagnosi Completa Ribilanciamento & Impatto Economico", width="large")
+        def _popup_spiegazione_rib():
+            st.markdown(f"""
+            ### 🎯 Perché il modello suggerisce questi movimenti?
+            La volatilità media del tuo portafoglio è **{vol_media_pf:.1f}% annuo**. Il criterio **Risk-Parity** bilancia le quote affinché ogni titolo pesi in modo inversamente proporzionale alla propria rischiosità:
+            * **🔴 Quando devi VENDERE (`- pz`):** Il titolo ha una **volatilità superiore alla media** (rischio di oscillazioni violente) oppure occupa una **percentuale troppo alta** del budget rispetto al target. Nella colonna **PnL Realizzato su Vendita** vedi subito quanti soldi **guadagni o perdi** chiudendo parzialmente quelle quote rispetto al tuo prezzo di carico.
+            * **🟢 Quando devi COMPRARE (`+ pz`):** Il titolo è più stabile della media (volatilità contenuta) oppure oggi ha un peso troppo basso per contribuire efficacemente al rendimento bilanciato.
+            """)
+            st.dataframe(
+                df_pf_show[["Ticker", "Prezzo Carico", "Prezzo Live", "Azione Operativa", "PnL Realizzato su Vendita", "Motivo Ribilanciamento"]],
+                use_container_width=True,
+                hide_index=True
+            )
+
+        b_inf1, b_inf2 = st.columns([1.2, 2.5])
+        with b_inf1:
+            if st.button("ℹ️ Perché comprare / vendere? (Dettaglio & PnL)", type="secondary", use_container_width=True, key="btn_info_rib_popup"):
+                _popup_spiegazione_rib()
+        with b_inf2:
+            da_comprare = df_pf_show[df_pf_show["Delta Azioni (Pz)"] > 0]
+            if not da_comprare.empty:
+                suggerimenti_txt = "  |  ".join(
+                    [f"**{row['Ticker']}**: +{int(row['Delta Azioni (Pz)'])} pz" for _, row in da_comprare.head(5).iterrows()]
+                )
+                st.success(f"🛒 **Priorità Acquisti:** {suggerimenti_txt}")
+
+        if len(tickers_pf) >= 2:
+            st.markdown("##### 🔥 Matrice di Correlazione Live tra le Posizioni già Aperte")
+            rets_live = dl_pf.pct_change().dropna(how="all")
+            corr_live = rets_live.corr(min_periods=10).fillna(0.0)
+
+            z_vals = corr_live.values.astype(float)
+            text_vals = np.round(z_vals, 2).astype(str)
+
+            fig_cp = grp.Figure(data=grp.Heatmap(
+                z=z_vals,
+                x=list(corr_live.columns),
+                y=list(corr_live.index),
+                colorscale="RdBu",
+                zmin=-1.0,
+                zmax=1.0,
+                text=text_vals,
+                texttemplate="%{text}",
+                textfont=dict(size=12, color="white"),
+                showscale=True
+            ))
+            fig_cp.update_layout(
+                template="plotly_dark",
+                height=420,
+                margin=dict(l=20, r=20, t=20, b=20),
+                yaxis=dict(autorange="reversed")
+            )
+            st.plotly_chart(fig_cp, use_container_width=True, key="t39_chart_pf_live_corr", config={"scrollZoom": True})
+
+            cols_c = list(corr_live.columns)
+            for i_c in range(len(cols_c)):
+                for j_c in range(i_c + 1, len(cols_c)):
+                    val_c = float(corr_live.iloc[i_c, j_c])
+                    if abs(val_c) >= pf_corr_alert:
+                        st.warning(f"⚠️ **Concentrazione Rischio Rilevata:** `{cols_c[i_c]}` e `{cols_c[j_c]}` hanno correlazione live pari a **{val_c:.2f}** (sopra soglia {pf_corr_alert}).")
 
 # ==============================================================================
 # MODULO: REGIME HURST & TEST ADF
