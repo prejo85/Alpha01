@@ -8145,6 +8145,13 @@ if scelta_modulo == "⚖️ Gestione Portafoglio Live (Gross/Net & Corr)":
         st.markdown("##### 📋 Portafoglio Attivo (Posizioni Reali)")
         df_pf_puro = pd.DataFrame(righe_pf_tab)
         cols_pure = ["Ticker", "Nome Titolo", "Direzione", "Pezzi", "PMC", "Prezzo Live", "Controvalore", "Peso % NAV", "PnL Aperto", "PnL %"]
+
+        # Protezione automatica: se la cache ha ancora le vecchie colonne, la svuota e ricarica
+        if not all(c in df_pf_puro.columns for c in cols_pure):
+            del st.session_state["pf_live_cache"]
+            st.info("🔄 Aggiornamento struttura tabella: clicca di nuovo su **⚖️ Calcola Esposizione Live & Correlazione Portafoglio**.")
+            st.stop()
+
         st.dataframe(df_pf_puro[cols_pure], use_container_width=True, hide_index=True)
 
         # 2. POPUP INTERATTIVO PER DECIDERE IL RIBILANCIAMENTO
