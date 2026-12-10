@@ -99,16 +99,6 @@
         "Strategia": "FinecoX Manuale",
         "Data_Apertura": "2026-12-07 21:33"
     },
-    "SSLV.MI_LONG_20261210_210416": {
-        "Ticker_Puro": "SSLV.MI",
-        "Direzione": "LONG",
-        "Taglia_Pz": 50.0,
-        "Prezzo_Ingresso": 40.05,
-        "Stop_Loss": 0.0,
-        "Take_Profit": 0.0,
-        "Strategia": "FinecoX Manuale",
-        "Data_Apertura": "2026-12-10 21:04"
-    },
     "SGLN.MI_LONG_20261210_210441": {
         "Ticker_Puro": "SGLN.MI",
         "Direzione": "LONG",
