@@ -149,16 +149,6 @@
         "Strategia": "FinecoX Manuale",
         "Data_Apertura": "2026-12-10 21:08"
     },
-    "CEMC.FRA_LONG_20261210_210844": {
-        "Ticker_Puro": "CEMC.DE",
-        "Direzione": "LONG",
-        "Taglia_Pz": 427.0,
-        "Prezzo_Ingresso": 4.69,
-        "Stop_Loss": 0.0,
-        "Take_Profit": 0.0,
-        "Strategia": "FinecoX Manuale",
-        "Data_Apertura": "2026-12-10 21:08"
-    },
     "CEMF.FRA_LONG_20261210_210907": {
         "Ticker_Puro": "CEMF.DE",
         "Direzione": "LONG",
