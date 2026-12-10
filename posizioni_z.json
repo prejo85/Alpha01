@@ -221,5 +221,15 @@
         "Strategia": "FinecoX Manuale",
         "Data_Apertura": "2026-12-10 21:23",
         "Portafoglio": "ETF"
+    },
+    "SWDA.MI_LONG_20261210_212359": {
+        "Ticker_Puro": "SWDA.MI",
+        "Direzione": "LONG",
+        "Taglia_Pz": 7.0,
+        "Prezzo_Ingresso": 129.8,
+        "Stop_Loss": 0.0,
+        "Take_Profit": 0.0,
+        "Strategia": "FinecoX Manuale",
+        "Data_Apertura": "2026-12-10 21:23"
     }
 }
