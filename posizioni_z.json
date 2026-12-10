@@ -243,5 +243,15 @@
         "Strategia": "FinecoX Manuale",
         "Data_Apertura": "2026-12-10 21:24",
         "Portafoglio": "ETF"
+    },
+    "IUSA.MI_LONG_20261210_212508": {
+        "Ticker_Puro": "IUSA.MI",
+        "Direzione": "LONG",
+        "Taglia_Pz": 129.0,
+        "Prezzo_Ingresso": 66.73,
+        "Stop_Loss": 0.0,
+        "Take_Profit": 0.0,
+        "Strategia": "FinecoX Manuale",
+        "Data_Apertura": "2026-12-10 21:25"
     }
 }
