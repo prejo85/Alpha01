@@ -8136,7 +8136,7 @@ if scelta_modulo == "⚖️ Gestione Portafoglio Live (Gross/Net & Corr)":
             stato_risk = "🚨 FUORI LIMITE GROSS" if gross_pct > pf_max_gross else "✅ ESPOSIZIONE BILANCIATA"
             st.metric("Stato Rischio Live", stato_risk, f"{len(righe_pf_tab)} posizioni aperte")
 
-        st.markdown("##### 📋 Dettaglio Posizioni Aperte & Suggerimenti Ribilanciamento Risk-Parity")
+        st.markdown("##### 📋 Dettaglio Posizioni Aperte, Nuovo PMC Post-Ribilanciamento & Bilancio di Cassa")
 
         base_rib = st.radio(
             "Base di calcolo per il ribilanciamento:",
@@ -8155,6 +8155,9 @@ if scelta_modulo == "⚖️ Gestione Portafoglio Live (Gross/Net & Corr)":
         peso_base_list = []
         target_pct_list = []
         delta_pz_list = []
+        nuove_pz_list = []
+        nuovo_pmc_list = []
+        nuovo_pnl_aperto_list = []
         azione_list = []
         pnl_operaz_list = []
         motivo_list = []
@@ -8162,9 +8165,11 @@ if scelta_modulo == "⚖️ Gestione Portafoglio Live (Gross/Net & Corr)":
         tot_incasso_vendite = 0.0
         tot_spesa_acquisti = 0.0
         tot_pnl_realizzato = 0.0
+        tot_pnl_aperto_post = 0.0
 
         for _, r in df_pf_show.iterrows():
             tk_r = r["Ticker"]
+            pz_att_r = float(r["Pezzi"])
             p_carico_r = float(r["Prezzo Carico"])
             p_live_r = float(r["Prezzo Live"])
             noz_att_r = float(r["Nozionale"])
@@ -8177,48 +8182,63 @@ if scelta_modulo == "⚖️ Gestione Portafoglio Live (Gross/Net & Corr)":
             diff_noz = noz_target - noz_att_r
             diff_pz = int(round(diff_noz / p_live_r)) if p_live_r > 0 else 0
 
-            vol_pct_list.append(round(vol_ann_r, 1))
-            peso_base_list.append(round(peso_att_base, 1))
-            target_pct_list.append(round(target_pct, 1))
-            delta_pz_list.append(diff_pz)
+            # Calcolo nuove quantità, Nuovo Prezzo Medio di Carico (PMC) e Nuovo PnL Aperto
+            nuove_pz = max(0.0, pz_att_r + diff_pz)
 
             if diff_pz > 0:
                 tot_spesa_acquisti += diff_pz * p_live_r
+                # Media ponderata tra vecchie azioni al vecchio PMC e nuove azioni al Prezzo Live
+                nuovo_pmc = ((pz_att_r * p_carico_r) + (diff_pz * p_live_r)) / nuove_pz if nuove_pz > 0 else p_live_r
+                pnl_real = 0.0
                 azione_list.append(f"🟢 COMPRA +{diff_pz} pz ({diff_noz:+,.0f})")
-                pnl_operaz_list.append("➕ Nuovo Acquisto (0 € realizzato)")
+                pnl_operaz_list.append("➕ Acquisto (0 € realizzato)")
                 if vol_ann_r < vol_media_pf:
-                    motivo_list.append(f"Titolo difensivo (Vol. {vol_ann_r:.0f}% < media {vol_media_pf:.0f}%): stabilizza il portafoglio ({peso_att_base:.1f}% → {target_pct:.1f}%)")
+                    motivo_list.append(f"Difensivo (Vol. {vol_ann_r:.0f}% < {vol_media_pf:.0f}%): PMC {p_carico_r:.2f} → {nuovo_pmc:.2f}")
                 else:
-                    motivo_list.append(f"Quota sottopesata ({peso_att_base:.1f}% vs target {target_pct:.1f}%): allinea l'esposizione al rischio")
+                    motivo_list.append(f"Sottopesato ({peso_att_base:.1f}% → {target_pct:.1f}%): PMC {p_carico_r:.2f} → {nuovo_pmc:.2f}")
             elif diff_pz < 0:
-                pz_vendute = abs(diff_pz)
+                pz_vendute = min(pz_att_r, abs(diff_pz))
                 tot_incasso_vendite += pz_vendute * p_live_r
-                if dir_raw == "LONG":
-                    pnl_real = (p_live_r - p_carico_r) * pz_vendute
-                else:
-                    pnl_real = (p_carico_r - p_live_r) * pz_vendute
+                # Nella vendita parziale il PMC fiscale/contabile delle azioni residue resta invariato
+                nuovo_pmc = p_carico_r if nuove_pz > 0 else 0.0
+                pnl_real = ((p_live_r - p_carico_r) * pz_vendute) if dir_raw == "LONG" else ((p_carico_r - p_live_r) * pz_vendute)
                 tot_pnl_realizzato += pnl_real
 
-                azione_list.append(f"🔴 VENDI {diff_pz} pz ({diff_noz:+,.0f})")
+                azione_list.append(f"🔴 VENDI -{int(pz_vendute)} pz ({diff_noz:+,.0f})")
                 esito_pnl_lbl = "Guadagno" if pnl_real >= 0 else "Perdita"
                 pnl_operaz_list.append(f"{'🟢' if pnl_real >= 0 else '🔴'} {esito_pnl_lbl}: {pnl_real:+,.2f}")
 
                 if vol_ann_r > vol_media_pf * 1.15 and peso_att_base > target_pct + 2:
-                    motivo_list.append(f"Alta volatilità ({vol_ann_r:.0f}% vs media {vol_media_pf:.0f}%) + peso eccessivo ({peso_att_base:.1f}% → {target_pct:.1f}%)")
+                    motivo_list.append(f"Alta vol. ({vol_ann_r:.0f}%) + peso eccessivo ({peso_att_base:.1f}% → {target_pct:.1f}%)")
                 elif vol_ann_r > vol_media_pf * 1.15:
-                    motivo_list.append(f"Volatilità troppo alta ({vol_ann_r:.0f}% vs media {vol_media_pf:.0f}%): riduce il rischio di crollo")
+                    motivo_list.append(f"Volatilità elevata ({vol_ann_r:.0f}% vs media {vol_media_pf:.0f}%)")
                 else:
-                    motivo_list.append(f"Concentrazione eccessiva ({peso_att_base:.1f}% vs target {target_pct:.1f}%): incassa/riduce peso")
+                    motivo_list.append(f"Concentrazione eccessiva ({peso_att_base:.1f}% vs target {target_pct:.1f}%)")
             else:
+                nuovo_pmc = p_carico_r
                 azione_list.append("✅ In Target (0 pz)")
                 pnl_operaz_list.append("0.00 €")
-                motivo_list.append(f"Peso già allineato al rischio ({peso_att_base:.1f}% | Vol. {vol_ann_r:.0f}%)")
+                motivo_list.append(f"Peso allineato ({peso_att_base:.1f}% | Vol. {vol_ann_r:.0f}%)")
+
+            nuovo_pnl_aperto = ((p_live_r - nuovo_pmc) * nuove_pz) if dir_raw == "LONG" else ((nuovo_pmc - p_live_r) * nuove_pz)
+            tot_pnl_aperto_post += nuovo_pnl_aperto
+
+            vol_pct_list.append(round(vol_ann_r, 1))
+            peso_base_list.append(round(peso_att_base, 1))
+            target_pct_list.append(round(target_pct, 1))
+            delta_pz_list.append(diff_pz)
+            nuove_pz_list.append(round(nuove_pz, 2))
+            nuovo_pmc_list.append(round(nuovo_pmc, 2))
+            nuovo_pnl_aperto_list.append(round(nuovo_pnl_aperto, 2))
         df_pf_show["Vol. Annua %"] = vol_pct_list
         df_pf_show["Peso % Attuale"] = peso_base_list
         df_pf_show["Target Risk-Parity (%)"] = target_pct_list
         df_pf_show["Delta Azioni (Pz)"] = delta_pz_list
+        df_pf_show["Pezzi Post-Rib."] = nuove_pz_list
+        df_pf_show["Nuovo Prezzo Carico"] = nuovo_pmc_list
+        df_pf_show["Nuovo PnL Aperto"] = nuovo_pnl_aperto_list
         df_pf_show["Azione Operativa"] = azione_list
-        df_pf_show["PnL Realizzato su Vendita"] = pnl_operaz_list
+        df_pf_show["PnL Realizzato (Vendite)"] = pnl_operaz_list
         df_pf_show["Motivo Ribilanciamento"] = motivo_list
 
         df_pf_show = df_pf_show.sort_values(by="Delta Azioni (Pz)", ascending=False).reset_index(drop=True)
@@ -8226,14 +8246,14 @@ if scelta_modulo == "⚖️ Gestione Portafoglio Live (Gross/Net & Corr)":
         st.dataframe(df_pf_show[cols_display_pf], use_container_width=True, hide_index=True)
 
         saldo_cassa_netto = tot_incasso_vendite - tot_spesa_acquisti
-        st.markdown("##### 💶 Bilancio di Cassa & Impatto Economico del Ribilanciamento")
+        st.markdown("##### 💶 Bilancio di Cassa & Impatto Post-Ribilanciamento")
         cassa_1, cassa_2, cassa_3, cassa_4 = st.columns(4)
         with cassa_1:
             st.metric(
                 "🔴 Totale Incassato da Vendite",
                 f"+ {tot_incasso_vendite:,.2f} €",
-                f"Su {int((df_pf_show['Delta Azioni (Pz)'] < 0).sum())} posizioni ridotte",
-                delta_color="off"
+                f"PnL Realizzato: {tot_pnl_realizzato:+,.2f} €",
+                delta_color="normal"
             )
         with cassa_2:
             st.metric(
@@ -8252,35 +8272,34 @@ if scelta_modulo == "⚖️ Gestione Portafoglio Live (Gross/Net & Corr)":
             )
         with cassa_4:
             st.metric(
-                "💰 PnL Netto Realizzato (Vendite)",
-                f"{tot_pnl_realizzato:+,.2f} €",
-                "Plus/Minusvalenza lorda incassata",
+                "📊 Nuovo PnL Aperto Totale",
+                f"{tot_pnl_aperto_post:+,.2f} €",
+                "Sulle azioni residue dopo PMC",
                 delta_color="normal"
             )
 
-        @st.dialog("ℹ️ Diagnosi Completa Ribilanciamento & Impatto Economico", width="large")
+        @st.dialog("ℹ️ Diagnosi Completa Ribilanciamento, Nuovo PMC & PnL", width="large")
         def _popup_spiegazione_rib():
             st.markdown(f"""
-            ### 🎯 Perché il modello suggerisce questi movimenti?
-            La volatilità media del tuo portafoglio è **{vol_media_pf:.1f}% annuo**. Il criterio **Risk-Parity** bilancia le quote affinché ogni titolo pesi in modo inversamente proporzionale alla propria rischiosità:
-            * **🔴 Quando devi VENDERE (`- pz`):** Il titolo ha una **volatilità superiore alla media** (rischio di oscillazioni violente) oppure occupa una **percentuale troppo alta** del budget rispetto al target. Nella colonna **PnL Realizzato su Vendita** vedi subito quanti soldi **guadagni o perdi** chiudendo parzialmente quelle quote rispetto al tuo prezzo di carico.
-            * **🟢 Quando devi COMPRARE (`+ pz`):** Il titolo è più stabile della media (volatilità contenuta) oppure oggi ha un peso troppo basso per contribuire efficacemente al rendimento bilanciato.
+            ### 🎯 Come cambiano Prezzo di Carico (PMC) e PnL
+            * **🟢 Quando COMPRI (`+ pz`):** Il tuo **Nuovo Prezzo Carico** diventa la media ponderata tra le vecchie azioni al prezzo storico e le nuove azioni al prezzo attuale. Il **PnL Aperto** in euro rimane inizialmente invariato (perché compri al prezzo di mercato), ma il tuo punto di pareggio si avvicina al prezzo attuale.
+            * **🔴 Quando VENDI (`- pz`):** Il prezzo di carico delle azioni che tieni **non cambia**, mentre incassi subito la plusvalenza o minusvalenza (**PnL Realizzato**) sulle quote vendute e riduci di conseguenza il **Nuovo PnL Aperto** sulle quote residue.
             """)
             st.dataframe(
-                df_pf_show[["Ticker", "Prezzo Carico", "Prezzo Live", "Azione Operativa", "PnL Realizzato su Vendita", "Motivo Ribilanciamento"]],
+                df_pf_show[["Ticker", "Pezzi", "Pezzi Post-Rib.", "Prezzo Carico", "Nuovo Prezzo Carico", "PnL Aperto", "Nuovo PnL Aperto", "PnL Realizzato (Vendite)"]],
                 use_container_width=True,
                 hide_index=True
             )
 
         b_inf1, b_inf2 = st.columns([1.2, 2.5])
         with b_inf1:
-            if st.button("ℹ️ Perché comprare / vendere? (Dettaglio & PnL)", type="secondary", use_container_width=True, key="btn_info_rib_popup"):
+            if st.button("ℹ️ Dettaglio Nuovo PMC & PnL", type="secondary", use_container_width=True, key="btn_info_rib_popup"):
                 _popup_spiegazione_rib()
         with b_inf2:
             da_comprare = df_pf_show[df_pf_show["Delta Azioni (Pz)"] > 0]
             if not da_comprare.empty:
                 suggerimenti_txt = "  |  ".join(
-                    [f"**{row['Ticker']}**: +{int(row['Delta Azioni (Pz)'])} pz" for _, row in da_comprare.head(5).iterrows()]
+                    [f"**{row['Ticker']}**: +{int(row['Delta Azioni (Pz)'])} pz (PMC → {row['Nuovo Prezzo Carico']})" for _, row in da_comprare.head(5).iterrows()]
                 )
                 st.success(f"🛒 **Priorità Acquisti:** {suggerimenti_txt}")
 
