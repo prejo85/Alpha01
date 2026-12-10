@@ -2670,33 +2670,32 @@ if scelta_modulo == "🏠 Home Page":
 # PAGINE DEDICATE ALLE CATEGORIE DI STUDI
 # ==============================================================================
 CATEGORIE_PAGINE = {
-        "📊 Area Analisi Tecnica & Grafica": {
-            "sottotitolo": "Workstation grafiche, profili volumetrici multi-orizzonte, livelli istituzionali, breakout e Smart Money Concepts.",
-            "badge": "4 Studi Disponibili",
-            "key_cat": "cat_tec_graf",
-            "moduli": [
-                {
-                    "titolo": "🧪 TradingView Pro",
-                    "desc": "Grafici multi-timeframe, livelli istituzionali (PWH/PMH), disegni interattivi e salvataggio alert su GitHub.",
-                    "key_btn": "go_tv_cat"
-                },
-                {
-                    "titolo": "📁 Analisi Triple-POC",
-                    "desc": "Scanner Volumetrico su 3 orizzonti (Storico, ATH, Recente), Falling Wedge, Marubozu e livello Entry/SL/TP.",
-                    "key_btn": "go_poc_cat"
-                },
-                {
-                    "titolo": "🚀 Breakout Swing & Higher Low",
-                    "desc": "Livelli a gradini su tutti gli Swing High (gialli) e Higher Low (azzurri) con backtest multi-frazione e Break-Even.",
-                    "key_btn": "go_brk_cat"
-                },
-                {
-                    "titolo": "📐 Strategia CHoCH + BOS + Fibonacci",
-                    "desc": "Inversioni Smart Money: rottura BOS/CHoCH, ritracciamento Zona OTE (0.618–0.786) e target TP1/TP2/TP3.",
-                    "key_btn": "go_choch_sub"
-                },
-            ]
-        },
+    "📊 Area Analisi Tecnica & Grafica": {
+        "descrizione": "Strumenti avanzati per l'analisi grafica, i nodi volumetrici multi-orizzonte, breakout e Smart Money Concepts.",
+        "moduli": [
+            {
+                "titolo": "🧪 TradingView Pro",
+                "desc": "Grafici multi-timeframe, livelli istituzionali (PWH/PMH), disegni interattivi e salvataggio alert su GitHub.",
+                "key_btn": "go_tv_sub"
+            },
+            {
+                "titolo": "📁 Analisi Triple-POC",
+                "desc": "Scanner Volumetrico su 3 orizzonti (Storico, ATH, Recente), Falling Wedge, Marubozu e livello Entry/SL/TP.",
+                "key_btn": "go_poc_sub"
+            },
+            {
+                "titolo": "🚀 Breakout Swing & Higher Low",
+                "desc": "Livelli a gradini su tutti gli Swing High (gialli) e Higher Low (azzurri) con backtest multi-frazione e Break-Even.",
+                "key_btn": "go_brk_sub"
+            },
+            {
+                "titolo": "📐 Strategia CHoCH + BOS + Fibonacci",
+                "desc": "Inversioni Smart Money: rottura BOS/CHoCH, ritracciamento Zona OTE (0.618–0.786) e target TP1/TP2/TP3.",
+                "key_btn": "go_choch_sub"
+            },
+        ]
+    },
+
     "🤖 Area Scanner & Verdetti AI": {
         "descrizione": "Motori quantitativi multi-fattore e intelligenza artificiale per filtrare i migliori titoli del mercato.",
         "moduli": [
@@ -2849,25 +2848,30 @@ if scelta_modulo in CATEGORIE_PAGINE:
     """, unsafe_allow_html=True)
 
     c_sub = st.columns(3)
-    for idx_s, md in enumerate(dati_cat["moduli"]):
-        with c_sub[idx_s]:
-            st.markdown(f"""
-            <div style='background: rgba(15, 23, 42, 0.78); border: 1px solid rgba(56, 189, 248, 0.28); border-radius: 12px; padding: 16px; min-height: 155px; margin-bottom: 10px;'>
-                <div style='font-size: 16px; font-weight: 700; color: #38bdf8; margin-bottom: 8px;'>{md['titolo']}</div>
-                <div style='font-size: 13px; color: #cbd5e1; line-height: 1.5;'>{md['desc']}</div>
-            </div>
-            """, unsafe_allow_html=True)
+    n_moduli = len(dati_cat["moduli"])
+    n_cols = 2 if n_moduli == 4 else 3
+    for r_i in range(0, n_moduli, n_cols):
+        riga_mod = dati_cat["moduli"][r_i : r_i + n_cols]
+        c_sub = st.columns(n_cols)
+        for idx_s, md in enumerate(riga_mod):
+            with c_sub[idx_s]:
+                st.markdown(f"""
+                <div style='background: rgba(15, 23, 42, 0.78); border: 1px solid rgba(56, 189, 248, 0.28); border-radius: 12px; padding: 16px; min-height: 155px; margin-bottom: 10px;'>
+                    <div style='font-size: 16px; font-weight: 700; color: #38bdf8; margin-bottom: 8px;'>{md['titolo']}</div>
+                    <div style='font-size: 13px; color: #cbd5e1; line-height: 1.5;'>{md['desc']}</div>
+                </div>
+                """, unsafe_allow_html=True)
 
-            def _jump_sub(dest_mod=md["titolo"]):
-                naviga_a(dest_mod)
+                def _jump_sub(dest_mod=md["titolo"]):
+                    naviga_a(dest_mod)
 
-            st.button(
-                f"Apri {md['titolo'].split(' ', 1)[1]}",
-                type="primary",
-                use_container_width=True,
-                key=md["key_btn"],
-                on_click=_jump_sub
-            )
+                st.button(
+                    f"Apri {md['titolo'].split(' ', 1)[1]}",
+                    type="primary",
+                    use_container_width=True,
+                    key=md["key_btn"],
+                    on_click=_jump_sub
+                )
 
 # ==========================================
 # --- TAB 1: TRE POC SCANNER (PARTE 1/6) ---
