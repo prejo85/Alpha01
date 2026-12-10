@@ -175,5 +175,15 @@
         "Strategia": "FinecoX Manuale",
         "Data_Apertura": "2026-12-10 21:31",
         "Portafoglio": "ETc"
+    },
+    "SGLN.MI_LONG_20261210_213223": {
+        "Ticker_Puro": "SGLN.MI",
+        "Direzione": "LONG",
+        "Taglia_Pz": 36.0,
+        "Prezzo_Ingresso": 66.77,
+        "Stop_Loss": 0.0,
+        "Take_Profit": 0.0,
+        "Strategia": "FinecoX Manuale",
+        "Data_Apertura": "2026-12-10 21:32"
     }
 }
