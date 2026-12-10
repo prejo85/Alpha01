@@ -8141,18 +8141,43 @@ if scelta_modulo == "⚖️ Gestione Portafoglio Live (Gross/Net & Corr)":
             stato_risk = "🚨 FUORI LIMITE GROSS" if gross_pct > pf_max_gross else "✅ ESPOSIZIONE BILANCIATA"
             st.metric("Stato Rischio Live", stato_risk, f"{len(righe_pf_tab)} posizioni attive")
 
-        # 1. TABELLA PORTAFOGLIO PURO (SOLO CAMPI ESSENZIALI)
+        # 1. TABELLA PORTAFOGLIO PURO (SOLO CAMPI ESSENZIALI CON SCALA CROMATICA P/L)
         st.markdown("##### 📋 Portafoglio Attivo (Posizioni Reali)")
         df_pf_puro = pd.DataFrame(righe_pf_tab)
         cols_pure = ["Ticker", "Nome Titolo", "Direzione", "Pezzi", "PMC", "Prezzo Live", "Controvalore", "Peso % NAV", "PnL Aperto", "PnL %"]
 
-        # Protezione automatica: se la cache ha ancora le vecchie colonne, la svuota e ricarica
         if not all(c in df_pf_puro.columns for c in cols_pure):
             del st.session_state["pf_live_cache"]
             st.info("🔄 Aggiornamento struttura tabella: clicca di nuovo su **⚖️ Calcola Esposizione Live & Correlazione Portafoglio**.")
             st.stop()
 
-        st.dataframe(df_pf_puro[cols_pure], use_container_width=True, hide_index=True)
+        def _stile_pnl_pf(val):
+            try:
+                v = float(val)
+                if v > 0:
+                    return "color: #22c55e; background-color: rgba(34, 197, 94, 0.16); font-weight: 700;"
+                elif v < 0:
+                    return "color: #ef4444; background-color: rgba(239, 68, 68, 0.16); font-weight: 700;"
+            except Exception:
+                pass
+            return "color: #94a3b8;"
+
+        styler_pf = df_pf_puro[cols_pure].style
+        if hasattr(styler_pf, "map"):
+            styler_pf = styler_pf.map(_stile_pnl_pf, subset=["PnL Aperto", "PnL %"])
+        else:
+            styler_pf = styler_pf.applymap(_stile_pnl_pf, subset=["PnL Aperto", "PnL %"])
+
+        df_pf_styled = styler_pf.format({
+            "Pezzi": "{:.2f}",
+            "PMC": "{:.2f}",
+            "Prezzo Live": "{:.2f}",
+            "Controvalore": "{:,.2f}",
+            "Peso % NAV": "{:.1f}%",
+            "PnL Aperto": "{:+,.2f}",
+            "PnL %": "{:+.2f}%"
+        })
+        st.dataframe(df_pf_styled, use_container_width=True, hide_index=True)
 
         # 2. POPUP INTERATTIVO PER DECIDERE IL RIBILANCIAMENTO (CON COMMISSIONI FINECO)
         @st.dialog("⚖️ Simulatore Ribilanciamento Risk-Parity, Commissioni Fineco & Nuovo PMC", width="large")
