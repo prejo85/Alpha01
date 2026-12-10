@@ -8154,25 +8154,48 @@ if scelta_modulo == "⚖️ Gestione Portafoglio Live (Gross/Net & Corr)":
 
         st.dataframe(df_pf_puro[cols_pure], use_container_width=True, hide_index=True)
 
-        # 2. POPUP INTERATTIVO PER DECIDERE IL RIBILANCIAMENTO
-        @st.dialog("⚖️ Simulatore Ribilanciamento Risk-Parity, Nuovo PMC & Bilancio Cassa", width="large")
+        # 2. POPUP INTERATTIVO PER DECIDERE IL RIBILANCIAMENTO (CON COMMISSIONI FINECO)
+        @st.dialog("⚖️ Simulatore Ribilanciamento Risk-Parity, Commissioni Fineco & Nuovo PMC", width="large")
         def _apri_simulatore_rib():
-            base_rib = st.radio(
-                "Base di calcolo per il ribilanciamento:",
-                ["Capitale Attualmente Investito (Gross Exposure)", "Intero NAV / Capitale Totale"],
-                horizontal=True,
-                key="t39_base_rib_dialog"
-            )
-            capitale_rif_rib = gross_usd if "Investito" in base_rib else float(pf_nav)
+            cfg_d1, cfg_d2 = st.columns([1.3, 1.2])
+            with cfg_d1:
+                base_rib = st.radio(
+                    "Base di calcolo per il ribilanciamento:",
+                    ["Capitale Attualmente Investito (Gross Exposure)", "Intero NAV / Capitale Totale"],
+                    horizontal=False,
+                    key="t39_base_rib_dialog"
+                )
+            with cfg_d2:
+                piano_fee_rib = st.selectbox(
+                    "Profilo Commissionale Fineco (Apertura / Chiusura):",
+                    [
+                        "Conto Standard — 19,00 € (Nessun eseguito nel mese / Base)",
+                        "Conto Standard — 9,99 € (Fascia commissionale intermedia)",
+                        "ETF Zero Commissioni — 0,00 € (ETF Fineco / Replay / Promo)"
+                    ],
+                    index=0,
+                    key="t39_fee_rib_dialog"
+                )
 
+            def _calc_comm_fineco_rib(controvalore):
+                if controvalore <= 0:
+                    return 0.0
+                if "19,00" in piano_fee_rib:
+                    return 19.00
+                elif "9,99" in piano_fee_rib:
+                    return 9.99
+                return 0.0
+
+            capitale_rif_rib = gross_usd if "Investito" in base_rib else float(pf_nav)
             inv_vols = {k: 1.0 / v for k, v in vols_dict.items()}
             tot_inv = sum(inv_vols.values())
             vol_media_pf = float(np.mean(list(vols_dict.values()))) * 100.0
 
             righe_rib = []
-            tot_incasso_vendite = 0.0
-            tot_spesa_acquisti = 0.0
-            tot_pnl_realizzato = 0.0
+            tot_incasso_vendite_netto = 0.0
+            tot_spesa_acquisti_lorda = 0.0
+            tot_commissioni_rib = 0.0
+            tot_pnl_realizzato_netto = 0.0
             tot_pnl_aperto_post = 0.0
 
             for _, r in df_pf_puro.iterrows():
@@ -8192,29 +8215,42 @@ if scelta_modulo == "⚖️ Gestione Portafoglio Live (Gross/Net & Corr)":
                 nuove_pz = max(0.0, pz_att_r + diff_pz)
 
                 if diff_pz > 0:
-                    tot_spesa_acquisti += diff_pz * p_live_r
-                    nuovo_pmc = ((pz_att_r * p_carico_r) + (diff_pz * p_live_r)) / nuove_pz if nuove_pz > 0 else p_live_r
+                    val_operazione = diff_pz * p_live_r
+                    comm_op = _calc_comm_fineco_rib(val_operazione)
+                    tot_commissioni_rib += comm_op
+                    tot_spesa_acquisti_lorda += (val_operazione + comm_op)
+
+                    nuovo_pmc = ((pz_att_r * p_carico_r) + val_operazione + comm_op) / nuove_pz if nuove_pz > 0 else p_live_r
                     azione_str = f"🟢 COMPRA +{diff_pz} pz"
                     pnl_real_str = "0.00 (Acquisto)"
                     if vol_ann_r < vol_media_pf:
-                        motivo_str = f"Titolo difensivo (Vol. {vol_ann_r:.0f}% < media {vol_media_pf:.0f}%): peso {peso_att_base:.1f}% → {target_pct:.1f}%"
+                        motivo_str = f"Difensivo (Vol. {vol_ann_r:.0f}% < {vol_media_pf:.0f}%): peso {peso_att_base:.1f}% → {target_pct:.1f}%"
                     else:
-                        motivo_str = f"Quota sottopesata ({peso_att_base:.1f}% → {target_pct:.1f}%): allinea al rischio"
+                        motivo_str = f"Sottopesato ({peso_att_base:.1f}% → {target_pct:.1f}%): allinea al rischio"
+
                 elif diff_pz < 0:
                     pz_vendute = min(pz_att_r, abs(diff_pz))
-                    tot_incasso_vendite += pz_vendute * p_live_r
+                    val_operazione = pz_vendute * p_live_r
+                    comm_op = _calc_comm_fineco_rib(val_operazione)
+                    tot_commissioni_rib += comm_op
+                    tot_incasso_vendite_netto += (val_operazione - comm_op)
+
                     nuovo_pmc = p_carico_r if nuove_pz > 0 else 0.0
-                    pnl_real = ((p_live_r - p_carico_r) * pz_vendute) if dir_raw == "LONG" else ((p_carico_r - p_live_r) * pz_vendute)
-                    tot_pnl_realizzato += pnl_real
+                    pnl_lordo = ((p_live_r - p_carico_r) * pz_vendute) if dir_raw == "LONG" else ((p_carico_r - p_live_r) * pz_vendute)
+                    pnl_netto = pnl_lordo - comm_op
+                    tot_pnl_realizzato_netto += pnl_netto
+
                     azione_str = f"🔴 VENDI -{int(pz_vendute)} pz"
-                    pnl_real_str = f"{'🟢' if pnl_real >= 0 else '🔴'} {pnl_real:+,.2f}"
+                    pnl_real_str = f"{'🟢' if pnl_netto >= 0 else '🔴'} {pnl_netto:+,.2f}"
                     if vol_ann_r > vol_media_pf * 1.15 and peso_att_base > target_pct + 2:
                         motivo_str = f"Alta vol. ({vol_ann_r:.0f}%) + peso eccessivo ({peso_att_base:.1f}% → {target_pct:.1f}%)"
                     elif vol_ann_r > vol_media_pf * 1.15:
-                        motivo_str = f"Volatilità troppo alta ({vol_ann_r:.0f}% vs media {vol_media_pf:.0f}%)"
+                        motivo_str = f"Volatilità elevata ({vol_ann_r:.0f}% vs media {vol_media_pf:.0f}%)"
                     else:
-                        motivo_str = f"Concentrazione eccessiva ({peso_att_base:.1f}% → {target_pct:.1f}%)"
+                        motivo_str = f"Concentrazione eccessiva ({peso_att_base:.1f}% vs target {target_pct:.1f}%)"
+
                 else:
+                    comm_op = 0.0
                     nuovo_pmc = p_carico_r
                     azione_str = "✅ In Target"
                     pnl_real_str = "0.00"
@@ -8225,35 +8261,34 @@ if scelta_modulo == "⚖️ Gestione Portafoglio Live (Gross/Net & Corr)":
 
                 righe_rib.append({
                     "Ticker": tk_r,
-                    "Vol. %": round(vol_ann_r, 1),
-                    "Peso Att. %": round(peso_att_base, 1),
-                    "Target %": round(target_pct, 1),
                     "Delta_Pz": diff_pz,
                     "Azione": azione_str,
+                    "Comm. Fineco": round(comm_op, 2),
                     "Pz Post": round(nuove_pz, 2),
                     "PMC Attuale": round(p_carico_r, 2),
                     "Nuovo PMC": round(nuovo_pmc, 2),
                     "Nuovo PnL Aperto": round(nuovo_pnl_aperto, 2),
-                    "PnL Realizzato": pnl_real_str,
+                    "PnL Realizzato Netto": pnl_real_str,
                     "Motivo": motivo_str
                 })
-
             df_rib_dialog = pd.DataFrame(righe_rib).sort_values(by="Delta_Pz", ascending=False).reset_index(drop=True)
-            saldo_cassa = tot_incasso_vendite - tot_spesa_acquisti
+            saldo_cassa_netto = tot_incasso_vendite_netto - tot_spesa_acquisti_lorda
 
-            c1, c2, c3, c4 = st.columns(4)
+            c1, c2, c3, c4, c5 = st.columns(5)
             with c1:
-                st.metric("🔴 Incasso Vendite", f"+ {tot_incasso_vendite:,.2f}", f"PnL Realizzato: {tot_pnl_realizzato:+,.2f}")
+                st.metric("🔴 Incasso Netto Vendite", f"+ {tot_incasso_vendite_netto:,.2f}", "Già dedotte comm. vendita", delta_color="off")
             with c2:
-                st.metric("🟢 Spesa Acquisti", f"- {tot_spesa_acquisti:,.2f}", f"Su {int((df_rib_dialog['Delta_Pz'] > 0).sum())} titoli")
+                st.metric("🟢 Esborso Totale Acquisti", f"- {tot_spesa_acquisti_lorda:,.2f}", "Comprese comm. acquisto", delta_color="off")
             with c3:
-                st.metric("⚖️ Saldo Netto Cassa", f"{saldo_cassa:+,.2f}", "Liberata" if saldo_cassa >= 0 else "Extra richiesta")
+                st.metric("🧾 Totale Comm. Fineco", f"- {tot_commissioni_rib:,.2f}", f"Su {int((df_rib_dialog['Delta_Pz'] != 0).sum())} ordini", delta_color="off")
             with c4:
-                st.metric("📊 Nuovo PnL Aperto", f"{tot_pnl_aperto_post:+,.2f}", "Sulle quote residue")
+                st.metric("⚖️ Saldo Netto Cassa", f"{saldo_cassa_netto:+,.2f}", "Liberata" if saldo_cassa_netto >= 0 else "Extra richiesta")
+            with c5:
+                st.metric("💰 PnL Realizzato Netto", f"{tot_pnl_realizzato_netto:+,.2f}", f"PnL Aperto Post: {tot_pnl_aperto_post:+,.2f}")
 
             st.dataframe(df_rib_dialog.drop(columns=["Delta_Pz"]), use_container_width=True, hide_index=True)
 
-            if st.button("✅ Ho eseguito gli ordini: Aggiorna Quantità & Nuovi PMC su GitHub", type="primary", use_container_width=True, key="btn_apply_rib_cloud"):
+            if st.button("✅ Ho eseguito gli ordini: Aggiorna Quantità & Nuovi PMC (incl. Comm.) su GitHub", type="primary", use_container_width=True, key="btn_apply_rib_cloud"):
                 db_agg = carica_json_cloud(FILE_POS_LIVE)
                 mappa_nuovi = {row["Ticker"]: (row["Pz Post"], row["Nuovo PMC"]) for _, row in df_rib_dialog.iterrows()}
                 for k_p, v_p in list(db_agg.items()):
@@ -8266,7 +8301,7 @@ if scelta_modulo == "⚖️ Gestione Portafoglio Live (Gross/Net & Corr)":
                             else:
                                 db_agg[k_p]["Taglia_Pz"] = round(float(pz_n), 4)
                                 db_agg[k_p]["Prezzo_Ingresso"] = round(float(pmc_n), 4)
-                salva_json_cloud(FILE_POS_LIVE, db_agg, "Ribilanciamento Risk-Parity applicato")
+                salva_json_cloud(FILE_POS_LIVE, db_agg, "Ribilanciamento Risk-Parity applicato (con comm. Fineco)")
                 del st.session_state["pf_live_cache"]
                 st.rerun()
 
