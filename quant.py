@@ -4019,25 +4019,26 @@ if scelta_modulo == "🧪 TradingView Pro":
             df_tv["RS_Line"] = 100.0
             df_tv["RS_EMA20"] = 100.0
 
-    # 5. GRAFICO UNICO SINCRONIZZATO (CANDELE + VOLUMI + N OSCILLATORI)
+    # 5. GRAFICO UNICO SINCRONIZZATO A RIGHE SEPARATE (CANDELE + VOLUMI + N OSCILLATORI)
     has_vol = tv_vol and vol_s.sum() > 0
     n_osc = len(tv_sub_osc_list)
-    n_rows_tv = 1 + n_osc
+    n_rows_tv = 1 + (1 if has_vol else 0) + n_osc
 
-    if n_osc > 0:
-        h_osc = min(0.46, 0.15 * n_osc)
-        r_heights_tv = [round(1.0 - h_osc, 2)] + [round(h_osc / n_osc, 2)] * n_osc
-        specs_tv = [[{"secondary_y": True}]] + [[{"secondary_y": False}] for _ in range(n_osc)]
-    else:
-        r_heights_tv = [1.0]
-        specs_tv = [[{"secondary_y": True}]]
+    h_vol = 0.13 if has_vol else 0.0
+    h_osc = min(0.42, 0.14 * n_osc) if n_osc > 0 else 0.0
+    h_main = round(1.0 - h_vol - h_osc, 2)
+
+    r_heights_tv = [h_main]
+    if has_vol:
+        r_heights_tv.append(h_vol)
+    for _ in range(n_osc):
+        r_heights_tv.append(round(h_osc / n_osc, 2))
 
     fig_tv = make_subplots(
         rows=n_rows_tv, cols=1,
         shared_xaxes=True,
-        vertical_spacing=0.012,
-        row_heights=r_heights_tv,
-        specs=specs_tv
+        vertical_spacing=0.015,
+        row_heights=r_heights_tv
     )
 
     fig_tv.add_trace(grp.Candlestick(
@@ -4045,20 +4046,33 @@ if scelta_modulo == "🧪 TradingView Pro":
         increasing_line_color="#089981", increasing_fillcolor="#089981",
         decreasing_line_color="#f23645", decreasing_fillcolor="#f23645",
         name=tv_ticker
-    ), row=1, col=1, secondary_y=False)
+    ), row=1, col=1)
 
-    if has_vol:
-        vol_colors = ["rgba(8, 153, 129, 0.35)" if c >= o else "rgba(242, 54, 69, 0.35)" for c, o in zip(close_s, open_s)]
-        fig_tv.add_trace(grp.Bar(
-            x=df_tv.index, y=vol_s, marker_color=vol_colors, name="Volumi"
-        ), row=1, col=1, secondary_y=True)
-        fig_tv.update_yaxes(
-            range=[0, float(vol_s.max()) * 4.2],
-            showticklabels=False,
-            showgrid=False,
-            zeroline=False,
-            row=1, col=1, secondary_y=True
-        )
+    step_tempo = (df_tv.index[-1] - df_tv.index[-2]) if len(df_tv) > 1 else pd.Timedelta(days=1)
+    d_start = df_tv.index.min()
+    d_end = df_tv.index.max()
+    d_future = d_end + (step_tempo * 30)
+
+    range_vis = float(high_s.max()) - float(low_s.min())
+    pad_g = max(range_vis * 0.15, float(low_s.min()) * 0.01)
+    p_min_g = max(0.00001, float(low_s.min()) - pad_g)
+    p_max_g = float(high_s.max()) + pad_g
+    livelli_y_liberi = np.linspace(p_min_g, p_max_g, 80)
+    date_griglia = list(df_tv.index[::max(1, len(df_tv) // 65)]) + [d_end + step_tempo * k for k in range(1, 30)]
+
+    xm, ym = [], []
+    for dt_g in date_griglia:
+        for y_g in livelli_y_liberi:
+            xm.append(dt_g)
+            ym.append(float(y_g))
+
+    # Griglia 100% invisibile (rgba(0,0,0,0) elimina completamente gli aloni sul grafico)
+    fig_tv.add_trace(grp.Scatter(
+        x=xm, y=ym, mode="markers",
+        marker=dict(size=14, color="rgba(0,0,0,0)"),
+        showlegend=False,
+        hoverinfo="skip"
+    ), row=1, col=1)
 
     step_tempo = (df_tv.index[-1] - df_tv.index[-2]) if len(df_tv) > 1 else pd.Timedelta(days=1)
     d_start = df_tv.index.min()
@@ -4089,14 +4103,14 @@ if scelta_modulo == "🧪 TradingView Pro":
     colori_ema = {"EMA20": "#38bdf8", "EMA50": "#f59e0b", "EMA100": "#a855f7", "EMA200": "#ef4444"}
     for col_e, col_hex in colori_ema.items():
         if col_e in df_tv.columns:
-            fig_tv.add_trace(grp.Scatter(x=df_tv.index, y=df_tv[col_e], mode="lines", line=dict(color=col_hex, width=1.5), name=col_e), row=1, col=1, secondary_y=False)
+            fig_tv.add_trace(grp.Scatter(x=df_tv.index, y=df_tv[col_e], mode="lines", line=dict(color=col_hex, width=1.5), name=col_e), row=1, col=1)
 
     if tv_bb and "BB_UP" in df_tv.columns:
-        fig_tv.add_trace(grp.Scatter(x=df_tv.index, y=df_tv["BB_UP"], mode="lines", line=dict(color="rgba(56,189,248,0.4)", width=1), name="BB Upper"), row=1, col=1, secondary_y=False)
-        fig_tv.add_trace(grp.Scatter(x=df_tv.index, y=df_tv["BB_LOW"], mode="lines", line=dict(color="rgba(56,189,248,0.4)", width=1), fill="tonexty", fillcolor="rgba(56,189,248,0.06)", name="BB Lower"), row=1, col=1, secondary_y=False)
+        fig_tv.add_trace(grp.Scatter(x=df_tv.index, y=df_tv["BB_UP"], mode="lines", line=dict(color="rgba(56,189,248,0.4)", width=1), name="BB Upper"), row=1, col=1)
+        fig_tv.add_trace(grp.Scatter(x=df_tv.index, y=df_tv["BB_LOW"], mode="lines", line=dict(color="rgba(56,189,248,0.4)", width=1), fill="tonexty", fillcolor="rgba(56,189,248,0.06)", name="BB Lower"), row=1, col=1)
 
     if tv_vwap and "VWAP" in df_tv.columns:
-        fig_tv.add_trace(grp.Scatter(x=df_tv.index, y=df_tv["VWAP"], mode="lines", line=dict(color="#eab308", width=1.8, dash="dash"), name="VWAP"), row=1, col=1, secondary_y=False)
+        fig_tv.add_trace(grp.Scatter(x=df_tv.index, y=df_tv["VWAP"], mode="lines", line=dict(color="#eab308", width=1.8, dash="dash"), name="VWAP"), row=1, col=1)
 
     if tv_swings and len(df_tv) > (tv_swing_order * 2 + 1):
         sh_raw = argrelextrema(high_s.values, np.greater_equal, order=tv_swing_order)[0]
@@ -4104,9 +4118,9 @@ if scelta_modulo == "🧪 TradingView Pro":
         sh_clean = [int(i) for k, i in enumerate(sh_raw) if k == 0 or (i - sh_raw[k - 1]) >= tv_swing_order]
         sl_clean = [int(i) for k, i in enumerate(sl_raw) if k == 0 or (i - sl_raw[k - 1]) >= tv_swing_order]
         if sh_clean:
-            fig_tv.add_trace(grp.Scatter(x=df_tv.index[sh_clean], y=high_s.iloc[sh_clean] * 1.004, mode="markers+text", marker=dict(color="#ef4444", size=9, symbol="triangle-down"), text=[f"{float(v):.{dec_tv}f}" for v in high_s.iloc[sh_clean]], textposition="top center", textfont=dict(color="#ef4444", size=9), name="Swing High"), row=1, col=1, secondary_y=False)
+            fig_tv.add_trace(grp.Scatter(x=df_tv.index[sh_clean], y=high_s.iloc[sh_clean] * 1.004, mode="markers+text", marker=dict(color="#ef4444", size=9, symbol="triangle-down"), text=[f"{float(v):.{dec_tv}f}" for v in high_s.iloc[sh_clean]], textposition="top center", textfont=dict(color="#ef4444", size=9), name="Swing High"), row=1, col=1)
         if sl_clean:
-            fig_tv.add_trace(grp.Scatter(x=df_tv.index[sl_clean], y=low_s.iloc[sl_clean] * 0.996, mode="markers+text", marker=dict(color="#22c55e", size=9, symbol="triangle-up"), text=[f"{float(v):.{dec_tv}f}" for v in low_s.iloc[sl_clean]], textposition="bottom center", textfont=dict(color="#22c55e", size=9), name="Swing Low"), row=1, col=1, secondary_y=False)
+            fig_tv.add_trace(grp.Scatter(x=df_tv.index[sl_clean], y=low_s.iloc[sl_clean] * 0.996, mode="markers+text", marker=dict(color="#22c55e", size=9, symbol="triangle-up"), text=[f"{float(v):.{dec_tv}f}" for v in low_s.iloc[sl_clean]], textposition="bottom center", textfont=dict(color="#22c55e", size=9), name="Swing Low"), row=1, col=1)
 
     if tv_choch_smc:
         smc_tv = rileva_choch_bos_fib(df_tv, swing_order=tv_swing_order, lookback=180)
@@ -4172,7 +4186,7 @@ if scelta_modulo == "🧪 TradingView Pro":
                     if t1_v != t0_v:
                         m_v = (float(cfg_gv["y1"]) - float(cfg_gv["y0"])) / (t1_v - t0_v)
                         y_f_v = float(cfg_gv["y0"]) + m_v * (t_fut_s - t0_v)
-                        fig_tv.add_trace(grp.Scatter(x=[cfg_gv["x0"], d_future], y=[float(cfg_gv["y0"]), y_f_v], mode="lines", line=dict(color="#22c55e", width=2.2), showlegend=False), row=1, col=1, secondary_y=False)
+                        fig_tv.add_trace(grp.Scatter(x=[cfg_gv["x0"], d_future], y=[float(cfg_gv["y0"]), y_f_v], mode="lines", line=dict(color="#22c55e", width=2.2), showlegend=False), row=1, col=1)
                 except Exception:
                     pass
 
@@ -4190,7 +4204,7 @@ if scelta_modulo == "🧪 TradingView Pro":
             if t1_s != t0_s:
                 m = (shp["y1"] - shp["y0"]) / (t1_s - t0_s)
                 y_proj = shp["y0"] + m * (t_fut_s - t0_s)
-                fig_tv.add_trace(grp.Scatter(x=[shp["x0"], d_future], y=[shp["y0"], y_proj], mode="lines", line=dict(color="#d946ef", width=2.2), showlegend=False), row=1, col=1, secondary_y=False)
+                fig_tv.add_trace(grp.Scatter(x=[shp["x0"], d_future], y=[shp["y0"], y_proj], mode="lines", line=dict(color="#d946ef", width=2.2), showlegend=False), row=1, col=1)
         elif st_type == "rect":
             x_left_r = min(pd.to_datetime(shp["x0"]), pd.to_datetime(shp["x1"]))
             x_right_r = d_future if shp.get("extend", False) else max(pd.to_datetime(shp["x0"]), pd.to_datetime(shp["x1"]))
@@ -4225,38 +4239,49 @@ if scelta_modulo == "🧪 TradingView Pro":
 
     if st.session_state["tv_pt_a"] is not None:
         pa = st.session_state["tv_pt_a"]
-        fig_tv.add_trace(grp.Scatter(x=[pa["x"]], y=[pa["y"]], mode="markers", marker=dict(color="#facc15", size=14, symbol="cross"), showlegend=False), row=1, col=1, secondary_y=False)
+        fig_tv.add_trace(grp.Scatter(x=[pa["x"]], y=[pa["y"]], mode="markers", marker=dict(color="#facc15", size=14, symbol="cross"), showlegend=False), row=1, col=1)
 
-    curr_osc_row = 2
+    curr_sub_row = 2
+
+    # Riga dedicata esclusivamente ai Volumi
+    if has_vol:
+        vol_colors = ["#089981" if c >= o else "#f23645" for c, o in zip(close_s, open_s)]
+        fig_tv.add_trace(grp.Bar(
+            x=df_tv.index, y=vol_s, marker_color=vol_colors, opacity=0.75, name="Volumi"
+        ), row=curr_sub_row, col=1)
+        fig_tv.update_yaxes(title_text="Vol", row=curr_sub_row, col=1)
+        curr_sub_row += 1
+
+    # Righe dedicate a ciascun oscillatore selezionato
     for osc_nome in tv_sub_osc_list:
         if osc_nome == "RSI (14)":
-            fig_tv.add_trace(grp.Scatter(x=df_tv.index, y=df_tv["RSI"], mode="lines", line=dict(color="#a855f7", width=1.6), name="RSI 14"), row=curr_osc_row, col=1)
-            fig_tv.add_hline(y=70, line_dash="dot", line_color="#ef4444", row=curr_osc_row, col=1)
-            fig_tv.add_hline(y=30, line_dash="dot", line_color="#22c55e", row=curr_osc_row, col=1)
-            fig_tv.update_yaxes(title_text="RSI", range=(0, 100), row=curr_osc_row, col=1)
+            fig_tv.add_trace(grp.Scatter(x=df_tv.index, y=df_tv["RSI"], mode="lines", line=dict(color="#a855f7", width=1.6), name="RSI 14"), row=curr_sub_row, col=1)
+            fig_tv.add_hline(y=70, line_dash="dot", line_color="#ef4444", row=curr_sub_row, col=1)
+            fig_tv.add_hline(y=30, line_dash="dot", line_color="#22c55e", row=curr_sub_row, col=1)
+            fig_tv.update_yaxes(title_text="RSI", range=(0, 100), row=curr_sub_row, col=1)
         elif osc_nome == "MACD (12, 26, 9)":
             hist_cols = ["#089981" if v >= 0 else "#f23645" for v in df_tv["MACD_HIST"].fillna(0)]
-            fig_tv.add_trace(grp.Bar(x=df_tv.index, y=df_tv["MACD_HIST"], marker_color=hist_cols, name="MACD Hist", showlegend=False), row=curr_osc_row, col=1)
-            fig_tv.add_trace(grp.Scatter(x=df_tv.index, y=df_tv["MACD"], mode="lines", line=dict(color="#38bdf8", width=1.5), name="MACD"), row=curr_osc_row, col=1)
-            fig_tv.add_trace(grp.Scatter(x=df_tv.index, y=df_tv["MACD_SIG"], mode="lines", line=dict(color="#f59e0b", width=1.5), name="Signal"), row=curr_osc_row, col=1)
-            fig_tv.update_yaxes(title_text="MACD", row=curr_osc_row, col=1)
+            fig_tv.add_trace(grp.Bar(x=df_tv.index, y=df_tv["MACD_HIST"], marker_color=hist_cols, name="MACD Hist", showlegend=False), row=curr_sub_row, col=1)
+            fig_tv.add_trace(grp.Scatter(x=df_tv.index, y=df_tv["MACD"], mode="lines", line=dict(color="#38bdf8", width=1.5), name="MACD"), row=curr_sub_row, col=1)
+            fig_tv.add_trace(grp.Scatter(x=df_tv.index, y=df_tv["MACD_SIG"], mode="lines", line=dict(color="#f59e0b", width=1.5), name="Signal"), row=curr_sub_row, col=1)
+            fig_tv.update_yaxes(title_text="MACD", row=curr_sub_row, col=1)
         elif osc_nome == "Z-Score (±2)":
-            fig_tv.add_trace(grp.Scatter(x=df_tv.index, y=df_tv["Z_Score"], mode="lines", line=dict(color="#38bdf8", width=1.6), name="Z-Score"), row=curr_osc_row, col=1)
-            fig_tv.add_trace(grp.Scatter(x=df_tv.index, y=df_tv["Z_Score_MA9"], mode="lines", line=dict(color="#f59e0b", width=1.5), name="SMA 9 Z"), row=curr_osc_row, col=1)
-            fig_tv.add_hline(y=2.0, line_dash="dash", line_color="#22c55e", row=curr_osc_row, col=1)
-            fig_tv.add_hline(y=0.0, line_dash="solid", line_color="rgba(255,255,255,0.2)", row=curr_osc_row, col=1)
-            fig_tv.add_hline(y=-2.0, line_dash="dash", line_color="#ef4444", row=curr_osc_row, col=1)
-            fig_tv.update_yaxes(title_text="Z-Score", range=(-4.5, 4.5), row=curr_osc_row, col=1)
+            fig_tv.add_trace(grp.Scatter(x=df_tv.index, y=df_tv["Z_Score"], mode="lines", line=dict(color="#38bdf8", width=1.6), name="Z-Score"), row=curr_sub_row, col=1)
+            fig_tv.add_trace(grp.Scatter(x=df_tv.index, y=df_tv["Z_Score_MA9"], mode="lines", line=dict(color="#f59e0b", width=1.5), name="SMA 9 Z"), row=curr_sub_row, col=1)
+            fig_tv.add_hline(y=2.0, line_dash="dash", line_color="#22c55e", row=curr_sub_row, col=1)
+            fig_tv.add_hline(y=0.0, line_dash="solid", line_color="rgba(255,255,255,0.2)", row=curr_sub_row, col=1)
+            fig_tv.add_hline(y=-2.0, line_dash="dash", line_color="#ef4444", row=curr_sub_row, col=1)
+            fig_tv.update_yaxes(title_text="Z-Score", range=(-4.5, 4.5), row=curr_sub_row, col=1)
         elif osc_nome == "Forza Relativa vs Benchmark (RS)" and "RS_Line" in df_tv.columns:
-            fig_tv.add_trace(grp.Scatter(x=df_tv.index, y=df_tv["RS_Line"], mode="lines", line=dict(color="#22c55e", width=1.8), name=f"RS vs {tv_bench_rs}"), row=curr_osc_row, col=1)
-            fig_tv.add_trace(grp.Scatter(x=df_tv.index, y=df_tv["RS_EMA20"], mode="lines", line=dict(color="#f59e0b", width=1.3, dash="dash"), name="EMA 20 RS"), row=curr_osc_row, col=1)
-            fig_tv.add_hline(y=100.0, line_dash="dot", line_color="rgba(255,255,255,0.25)", row=curr_osc_row, col=1)
-            fig_tv.update_yaxes(title_text=f"RS ({tv_bench_rs})", row=curr_osc_row, col=1)
-        curr_osc_row += 1
+            fig_tv.add_trace(grp.Scatter(x=df_tv.index, y=df_tv["RS_Line"], mode="lines", line=dict(color="#22c55e", width=1.8), name=f"RS vs {tv_bench_rs}"), row=curr_sub_row, col=1)
+            fig_tv.add_trace(grp.Scatter(x=df_tv.index, y=df_tv["RS_EMA20"], mode="lines", line=dict(color="#f59e0b", width=1.3, dash="dash"), name="EMA 20 RS"), row=curr_sub_row, col=1)
+            fig_tv.add_hline(y=100.0, line_dash="dot", line_color="rgba(255,255,255,0.25)", row=curr_sub_row, col=1)
+            fig_tv.update_yaxes(title_text=f"RS ({tv_bench_rs})", row=curr_sub_row, col=1)
+        curr_sub_row += 1
 
     fig_tv.update_layout(
         template="plotly_dark",
-        height=720 + (95 * max(0, n_osc - 1)),
+        height=760 + (95 * max(0, n_osc - 1)),
         margin=dict(l=20, r=20, t=20, b=15),
         xaxis_rangeslider_visible=False,
         clickmode="event+select",
@@ -4288,10 +4313,9 @@ if scelta_modulo == "🧪 TradingView Pro":
         spikesnap="cursor",
         spikedash="dash",
         spikecolor="rgba(148, 163, 184, 0.90)",
-        spikethickness=1,
-        secondary_y=False
+        spikethickness=1
     )
-    fig_tv.update_yaxes(type="log" if tv_log_scale else "linear", row=1, col=1, secondary_y=False)
+    fig_tv.update_yaxes(type="log" if tv_log_scale else "linear", row=1, col=1)
 
     ev_tv = st.plotly_chart(
         fig_tv,
