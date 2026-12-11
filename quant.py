@@ -4282,7 +4282,7 @@ if scelta_modulo == "🧪 TradingView Pro":
     fig_tv.update_layout(
         template="plotly_dark",
         height=760 + (95 * max(0, n_osc - 1)),
-        margin=dict(l=20, r=20, t=20, b=15),
+        margin=dict(l=20, r=20, t=20, b=35),
         xaxis_rangeslider_visible=False,
         clickmode="event+select",
         dragmode="pan",
@@ -4291,8 +4291,6 @@ if scelta_modulo == "🧪 TradingView Pro":
         hoverdistance=-1,
         legend=dict(orientation="h", yanchor="bottom", y=1.01, xanchor="right", x=1)
     )
-
-    fig_tv.update_traces(xaxis="x")
 
     fig_tv.update_xaxes(
         range=(d_start, d_future),
@@ -4304,6 +4302,13 @@ if scelta_modulo == "🧪 TradingView Pro":
         spikedash="dash",
         spikecolor="rgba(148, 163, 184, 0.90)",
         spikethickness=1
+    )
+
+    # Rende visibili le etichette di mesi e giorni sull'asse X dell'ultimo pannello in basso
+    fig_tv.update_xaxes(
+        showticklabels=True,
+        tickformat="%d %b %Y",
+        row=n_rows_tv, col=1
     )
 
     fig_tv.update_yaxes(
