@@ -2171,17 +2171,16 @@ if scelta_modulo == "🏠 Home Page":
 
         b1, b2 = st.columns(2)
         with b1:
-            def _go_tv_pop():
+            if st.button("🧪 Apri Grafico Completo in TradingView Pro", type="primary", use_container_width=True, key=f"pop_tv_{simbolo_m}"):
                 st.session_state["tv_test_tk"] = simbolo_m
-                st.session_state["menu_navigazione_moduli"] = "🧪 TradingView Pro"
                 naviga_a("🧪 TradingView Pro")
-            st.button("🧪 Apri Grafico Completo in TradingView Pro", type="primary", use_container_width=True, on_click=_go_tv_pop, key=f"pop_tv_{simbolo_m}")
+                st.rerun()
         with b2:
-            def _go_8p_pop():
+            if st.button("🧭 Analizza negli 8 Pilastri", use_container_width=True, key=f"pop_8p_{simbolo_m}"):
                 st.session_state["s8_custom_tk_in"] = simbolo_m
-                st.session_state["menu_navigazione_moduli"] = "🧭 Scanner Quantitativo 8-Pilastri"
+                st.session_state["auto_run_s8"] = True
                 naviga_a("🧭 Scanner Quantitativo 8-Pilastri")
-            st.button("🧭 Analizza negli 8 Pilastri", use_container_width=True, on_click=_go_8p_pop, key=f"pop_8p_{simbolo_m}")
+                st.rerun()
 
     st.markdown("""
     <style>
