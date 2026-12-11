@@ -37,5 +37,18 @@
         "Regola": "Rottura Livello Orizzontale (28.53$)",
         "Soglia_Corpo_Pct": 80.0,
         "Stato": "ATTIVO"
+    },
+    "INTU_1wk_horizontal_3": {
+        "Ticker": "INTU",
+        "Timeframe_Label": "Settimanale (1W)",
+        "Timeframe": "1wk",
+        "Tipo_Geometria": "horizontal",
+        "x0": "2026-02-23",
+        "x1": "2026-12-07 00:00:00",
+        "y0": 374.95001220703125,
+        "y1": 374.95001220703125,
+        "Regola": "Rottura Livello Orizzontale (374.95)",
+        "Soglia_Corpo_Pct": 80.0,
+        "Stato": "ATTIVO"
     }
 }
