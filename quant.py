@@ -3829,7 +3829,7 @@ if scelta_modulo == "🧪 TradingView Pro":
             tv_bb = st.checkbox("Bande di Bollinger (20, 2)", value=False, key="tv_test_bb")
         with ind_col2:
             tv_vwap = st.checkbox("VWAP Ancorato al Periodo", value=False, key="tv_test_vwap")
-            tv_vol = st.checkbox("Istogramma Volumi (Integrato)", value=True, key="tv_test_vol")
+            tv_vol = st.checkbox("Istogramma Volumi (Separato)", value=True, key="tv_test_vol")
             tv_swings = st.checkbox("🔺🔻 Mostra Swing High / Low", value=False, key="tv_test_swings")
             tv_choch_smc = st.checkbox("📐 Setup SMC: CHoCH + BOS + Fib OTE", value=False, key="tv_choch_smc_chk")
             tv_swing_order = st.slider(
@@ -3852,18 +3852,18 @@ if scelta_modulo == "🧪 TradingView Pro":
             if "Z-Score (±2)" in tv_sub_osc_list:
                 tv_z_win = st.slider("Finestra Z-Score (Candele):", min_value=20, max_value=100, value=50, step=5, key="tv_z_win_sl")
             tv_rr_ratio = st.selectbox("Rapporto R:R Default:", [1.5, 2.0, 2.5, 3.0, 4.0], index=2, key="tv_test_rr_mult")
-
-    # 3. MENU A SCOMPARSA: STRUMENTI DI ANALISI GRAFICA (PREZZO & TEMPO)
-    with st.expander("✏️ Strumenti di Disegno (Clicca sul Grafico per Tracciare)", expanded=True):
+    # 3. MENU STRUMENTI DI DISEGNO (CALAMITA AUTOMATICA SULLE CANDELE)
+    with st.expander("✏️ Strumenti di Disegno (Seleziona e Clicca Direttamente sugli Stoppini)", expanded=True):
         tv_tool = st.radio(
             "Seleziona strumento:",
             [
+                "🖱️ Cursore Libero (Sposta & Zooma)",
                 "📐 Trendline Diagonale (2 Clic)",
                 "➖ Livello Orizzontale Prezzo (1 Clic)",
-                "⏳ Linea Verticale Temporale (1 Clic sulla Data)",
+                "⏳ Linea Verticale Temporale (1 Clic)",
                 "⬜ Rettangolo Zona (2 Clic)",
                 "🌀 Ritracciamento Fibonacci (2 Clic: Min -> Max)",
-                "🎯 Posizione Long/Short R:R + Size (2 Clic: Entry -> Stop Loss)"
+                "🎯 Posizione Long/Short R:R + Size (2 Clic: Entry -> SL)"
             ],
             horizontal=True,
             key="tv_test_tool"
@@ -3878,6 +3878,8 @@ if scelta_modulo == "🧪 TradingView Pro":
         st.session_state["tv_pt_a"] = None
     if "tv_last_tool" not in st.session_state:
         st.session_state["tv_last_tool"] = tv_tool
+    if "tv_draw_seq" not in st.session_state:
+        st.session_state["tv_draw_seq"] = 0
 
     if st.session_state["tv_last_tool"] != tv_tool:
         st.session_state["tv_pt_a"] = None
@@ -3925,7 +3927,6 @@ if scelta_modulo == "🧪 TradingView Pro":
     v_last_tv = float(vol_s.iloc[-1])
     v_sma_last_tv = float(vol_sma20_tv.iloc[-1]) if len(vol_sma20_tv) >= 20 else 0.0
     rvol_now_tv = (v_last_tv / v_sma_last_tv) if (v_sma_last_tv > 0 and not np.isnan(v_sma_last_tv)) else 1.0
-
     log_c_tv = np.log(close_s.dropna().to_numpy())
     hurst_tv = 0.50
     if len(log_c_tv) >= 50:
@@ -4013,7 +4014,7 @@ if scelta_modulo == "🧪 TradingView Pro":
         df_tv["Z_Score_MA9"] = df_tv["Z_Score"].rolling(9).mean()
 
     if "Forza Relativa vs Benchmark (RS)" in tv_sub_osc_list:
-        df_b_rs = yf.download(tickers=tv_bench_rs, period=tv_per, interval=tv_tf, auto_adjust=False, multi_level_index=False, progress=False)
+        df_b_rs = yf.download(tickers=tv_bench_rs, period=per_dl_full, interval=tv_tf, auto_adjust=False, multi_level_index=False, progress=False)
         if df_b_rs is not None and not df_b_rs.empty:
             df_b_rs.columns = [str(c).strip() for c in df_b_rs.columns]
             b_close = df_b_rs["Close"].astype(float).reindex(df_tv.index).ffill().bfill()
@@ -4025,8 +4026,7 @@ if scelta_modulo == "🧪 TradingView Pro":
         else:
             df_tv["RS_Line"] = 100.0
             df_tv["RS_EMA20"] = 100.0
-
-    # 5. GRAFICO UNICO CON UN SOLO ASSE X NATIVO (PUNTATORE UNIFICATO GARANTITO)
+    # 5. GRAFICO UNICO CON UN SOLO ASSE X NATIVO & CALAMITA AUTOMATICA
     has_vol = tv_vol and vol_s.sum() > 0
     n_osc = len(tv_sub_osc_list)
 
@@ -4034,7 +4034,6 @@ if scelta_modulo == "🧪 TradingView Pro":
     h_osc_tot = min(0.42, 0.14 * n_osc) if n_osc > 0 else 0.0
     gap_y = 0.02
 
-    # Calcolo domini verticali [bottom, top] dal basso verso l'alto
     domini_osc = []
     cursore_y = 0.0
     if n_osc > 0:
@@ -4052,7 +4051,7 @@ if scelta_modulo == "🧪 TradingView Pro":
 
     fig_tv = grp.Figure()
 
-    # Candele principali (yaxis = y)
+    # Traccia 0: Candele principali (yaxis = y)
     fig_tv.add_trace(grp.Candlestick(
         x=df_tv.index, open=open_s, high=high_s, low=low_s, close=close_s,
         increasing_line_color="#089981", increasing_fillcolor="#089981",
@@ -4065,7 +4064,6 @@ if scelta_modulo == "🧪 TradingView Pro":
     d_end = df_tv.index.max()
     d_future = d_end + (step_tempo * 30)
 
-    # Calcola l'inizio della finestra visibile iniziale (partendo dai giorni nostri)
     mappa_giorni_vista = {
         "5d": 5, "1mo": 30, "60d": 60, "3mo": 90,
         "6mo": 180, "1y": 365, "2y": 730, "5y": 1825
@@ -4075,27 +4073,29 @@ if scelta_modulo == "🧪 TradingView Pro":
     else:
         d_view_start = d_start
 
-    # Calibra la griglia di disegno sugli ultimi 400 periodi per mantenere il grafico leggero
-    df_recent_grid = df_tv.tail(400)
-    range_vis = float(high_s.max()) - float(low_s.min())
-    pad_g = max(range_vis * 0.15, float(low_s.min()) * 0.01)
-    p_min_g = max(0.00001, float(low_s.min()) - pad_g)
-    p_max_g = float(high_s.max()) + pad_g
+    df_recent_grid = df_tv.tail(500)
+    range_vis = float(df_recent_grid["High"].max()) - float(df_recent_grid["Low"].min())
+    pad_g = max(range_vis * 0.15, float(df_recent_grid["Low"].min()) * 0.01)
+    p_min_g = max(0.00001, float(df_recent_grid["Low"].min()) - pad_g)
+    p_max_g = float(df_recent_grid["High"].max()) + pad_g
 
-    # Calamita (Magnet Mode): 4 vertici reali (High, Low, Open, Close) per ogni candela
-    xm = list(df_tv.index) * 4
-    ym = (
-        [float(v) for v in high_s]
-        + [float(v) for v in low_s]
-        + [float(v) for v in open_s]
-        + [float(v) for v in close_s]
-    )
+    # Traccia 1: Calamita Automatica (High & Low di ogni candela + Date Future)
+    date_future_list = [d_end + step_tempo * k for k in range(1, 31)]
+    xm = list(df_tv.index) * 2 + date_future_list
+    ym = [float(v) for v in high_s] + [float(v) for v in low_s] + [p_now_tv] * len(date_future_list)
+
+    is_tool_attivo = "Cursore Libero" not in tv_tool
 
     fig_tv.add_trace(grp.Scatter(
         x=xm, y=ym, mode="markers",
-        marker=dict(size=18, color="rgba(0,0,0,0)"),
+        marker=dict(
+            size=20 if is_tool_attivo else 6,
+            color="rgba(56, 189, 248, 0.28)" if is_tool_attivo else "rgba(0,0,0,0)",
+            line=dict(width=0)
+        ),
         showlegend=False,
-        hovertemplate="🧲 Aggancio Candela: <b>%{y:." + str(dec_tv) + "f}</b><extra></extra>",
+        hovertemplate="🧲 Aggancio: <b>%{y:." + str(dec_tv) + "f}</b> (%{x|%d %b %Y})<extra></extra>" if is_tool_attivo else None,
+        hoverinfo="all" if is_tool_attivo else "skip",
         yaxis="y"
     ))
 
@@ -4163,7 +4163,6 @@ if scelta_modulo == "🧪 TradingView Pro":
                     fig_tv.add_annotation(x=d_start, y=pml, text=f"PML: {pml:.{dec_tv}f}", showarrow=False, xanchor="left", yshift=-10, font=dict(color="#f59e0b", size=9), xref="x", yref="y")
         except Exception:
             pass
-
     db_geo_view, _, _ = gestisci_alert_cloud(azione="leggi")
     t_fut_s = d_future.timestamp()
     rischio_usd_tv = float(tv_capitale) * (float(tv_rischio_pct) / 100.0)
@@ -4239,7 +4238,6 @@ if scelta_modulo == "🧪 TradingView Pro":
     if st.session_state["tv_pt_a"] is not None:
         pa = st.session_state["tv_pt_a"]
         fig_tv.add_trace(grp.Scatter(x=[pa["x"]], y=[pa["y"]], mode="markers", marker=dict(color="#facc15", size=14, symbol="cross"), showlegend=False, yaxis="y"))
-
     y_init_min = float(df_recent_grid["Low"].min()) * 0.96
     y_init_max = float(df_recent_grid["High"].max()) * 1.04
     if tv_log_scale:
@@ -4262,7 +4260,6 @@ if scelta_modulo == "🧪 TradingView Pro":
             spikethickness=1
         )
     }
-
 
     next_y_num = 2
 
@@ -4317,14 +4314,6 @@ if scelta_modulo == "🧪 TradingView Pro":
 
         next_y_num += 1
 
-    mod_interazione = st.radio(
-        "🖱️ Azione del Mouse sul Grafico:",
-        ["🧲 Disegna con Calamita su Candele (1° Clic)", "✋ Sposta & Zooma Grafico (Pan)"],
-        horizontal=True,
-        key="tv_mouse_mode_sel"
-    )
-    is_disegno = "Disegna" in mod_interazione
-
     fig_tv.update_layout(
         template="plotly_dark",
         height=760 + (95 * max(0, n_osc - 1)),
@@ -4343,33 +4332,34 @@ if scelta_modulo == "🧪 TradingView Pro":
             spikethickness=1
         ),
         clickmode="event+select",
-        dragmode="select" if is_disegno else "pan",
-        hovermode="closest" if is_disegno else "x unified",
+        dragmode="select" if is_tool_attivo else "pan",
+        hovermode="closest" if is_tool_attivo else "x unified",
         spikedistance=-1,
-        hoverdistance=30,
+        hoverdistance=35,
         legend=dict(orientation="h", yanchor="bottom", y=1.01, xanchor="right", x=1),
         **layout_y_axes
     )
-
 
     ev_tv = st.plotly_chart(
         fig_tv,
         use_container_width=True,
         config={"scrollZoom": True},
-        key=f"tv_lab_chart_{tv_ticker}_{tv_tf}_{len(st.session_state['tv_shapes_list'])}_{st.session_state['tv_pt_a'] is not None}",
+        key=f"tv_lab_chart_{tv_ticker}_{tv_tf}_{st.session_state['tv_draw_seq']}_{is_tool_attivo}",
         on_select="rerun",
         selection_mode="points"
     )
 
-    if ev_tv is not None:
+    if is_tool_attivo and ev_tv is not None:
         sel_tv = ev_tv.get("selection", {}) if isinstance(ev_tv, dict) else getattr(ev_tv, "selection", {})
         pts_tv = sel_tv.get("points", []) if isinstance(sel_tv, dict) else getattr(sel_tv, "points", [])
         if len(pts_tv) > 0:
-            pt_click = pts_tv[-1]
+            pts_mag = [p for p in pts_tv if p.get("curve_number") == 1]
+            pt_click = pts_mag[-1] if pts_mag else pts_tv[-1]
             x_clk = str(pt_click.get("x", ""))
             y_clk = float(pt_click.get("y", 0.0))
 
             if x_clk and y_clk > 0:
+                st.session_state["tv_draw_seq"] += 1
                 if "Orizzontale" in tv_tool:
                     st.session_state["tv_shapes_list"].append({"ticker": tv_ticker, "type": "horizontal", "x0": x_clk, "y0": y_clk})
                     st.rerun()
@@ -4394,7 +4384,9 @@ if scelta_modulo == "🧪 TradingView Pro":
                             })
                             st.session_state["tv_pt_a"] = None
                             st.rerun()
-
+                        else:
+                            st.session_state["tv_pt_a"] = {"x": x_clk, "y": y_clk}
+                            st.rerun()
     # 6. CALCOLATORE R:R & CONTROLLI DISEGNO
     if "Posizione" in tv_tool:
         with st.expander("🎯 Calcolatore Esatto Posizione & Size (Entry / Stop Loss / Take Profit)", expanded=True):
@@ -4415,6 +4407,7 @@ if scelta_modulo == "🧪 TradingView Pro":
             with btn_rr1:
                 if st.button("➕ Disegna Posizione con Size sul Grafico", type="secondary", use_container_width=True, key="tv_btn_draw_rr"):
                     if man_entry != man_sl:
+                        st.session_state["tv_draw_seq"] += 1
                         st.session_state["tv_shapes_list"].append({
                             "ticker": tv_ticker, "type": "rr_tool",
                             "x0": str(d_end), "y0": man_entry,
@@ -4437,11 +4430,12 @@ if scelta_modulo == "🧪 TradingView Pro":
     ctrl1, ctrl2, ctrl3 = st.columns(3)
     with ctrl1:
         if st.session_state["tv_pt_a"]:
-            st.info(f"📍 Primo punto fissato a **{st.session_state['tv_pt_a']['y']:.{dec_tv}f}** — Clicca il secondo punto.")
+            st.info(f"📍 Primo punto fissato a **{st.session_state['tv_pt_a']['y']:.{dec_tv}f}** — Clicca il secondo stoppino.")
         else:
             st.caption("💡 Verde = Alert Prezzo attivi | Viola = Alert Temporali attivi.")
     with ctrl2:
         if st.button("↩️ Annulla Ultimo Disegno", use_container_width=True):
+            st.session_state["tv_draw_seq"] += 1
             if st.session_state["tv_pt_a"] is not None:
                 st.session_state["tv_pt_a"] = None
             elif st.session_state["tv_shapes_list"]:
@@ -4449,10 +4443,10 @@ if scelta_modulo == "🧪 TradingView Pro":
             st.rerun()
     with ctrl3:
         if st.button("🗑️ Pulisci Nuovi Disegni", use_container_width=True):
+            st.session_state["tv_draw_seq"] += 1
             st.session_state["tv_pt_a"] = None
             st.session_state["tv_shapes_list"] = [s for s in st.session_state["tv_shapes_list"] if s["ticker"] != tv_ticker]
             st.rerun()
-
     # 7. ARMATURA ALERT DA DISEGNI & INDICATORI (SYNC GITHUB)
     st.markdown("---")
     st.markdown("##### 🔔 1. Arma Alert da Disegni (Prezzo & Linee Temporali Verticali)")
@@ -4552,7 +4546,6 @@ if scelta_modulo == "🧪 TradingView Pro":
             else:
                 st.warning(f"⚠️ Salvati in locale ({aggiunti_tv} alert), ma sync GitHub non riuscito: {msg_gh_tv}")
             st.rerun()
-
     st.markdown("##### 🧠 2. Arma Alert su Indicatori & Regimi (Senza Disegnare Linee)")
     ind_a1, ind_a2 = st.columns([2.2, 1.3])
     with ind_a1:
@@ -4634,7 +4627,6 @@ if scelta_modulo == "🧪 TradingView Pro":
                         )
                         carica_dati_home_live.clear()
                         st.rerun()
-
 
 # ==========================================
 # TAB 02: ANALISI GARCH Volatilità (PARTE 1/3)
