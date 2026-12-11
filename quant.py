@@ -3819,7 +3819,7 @@ if scelta_modulo == "🧪 TradingView Pro":
         with ind_col1:
             tv_log_scale = st.checkbox("📐 Scala Logaritmica", value=False, key="tv_test_log")
             tv_show_vp = st.checkbox("📊 Mostra 3 Volume Profile (POC)", value=True, key="tv_test_vp")
-            tv_show_htf = st.checkbox("🏛️ Livelli Istituzionali (PWH/PWL & PMH/PML)", value=True, key="tv_test_htf")
+            tv_show_htf = st.checkbox("🏛️ Livelli Istituzionali (PWH/PWL & PMH/PML)", value=False, key="tv_test_htf")
             tv_ema_scelte = st.multiselect(
                 "Medie Mobili Esponenziali (EMA):",
                 options=["EMA 20", "EMA 50", "EMA 100", "EMA 200"],
@@ -4080,10 +4080,11 @@ if scelta_modulo == "🧪 TradingView Pro":
 
     fig_tv.add_trace(grp.Scatter(
         x=xm, y=ym, mode="markers",
-        marker=dict(size=14, opacity=0.005, color="#38bdf8"),
+        marker=dict(size=14, color="rgba(0,0,0,0)"),
         showlegend=False,
         hoverinfo="skip"
     ), row=1, col=1, secondary_y=False)
+
 
     colori_ema = {"EMA20": "#38bdf8", "EMA50": "#f59e0b", "EMA100": "#a855f7", "EMA200": "#ef4444"}
     for col_e, col_hex in colori_ema.items():
