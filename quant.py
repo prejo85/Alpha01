@@ -4286,7 +4286,8 @@ if scelta_modulo == "🧪 TradingView Pro":
         xaxis_rangeslider_visible=False,
         clickmode="event+select",
         dragmode="pan",
-        hovermode="x",
+        hovermode="x unified",
+        hoversubplots="axis",
         spikedistance=-1,
         hoverdistance=-1,
         legend=dict(orientation="h", yanchor="bottom", y=1.01, xanchor="right", x=1)
