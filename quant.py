@@ -3883,9 +3883,16 @@ if scelta_modulo == "🧪 TradingView Pro":
         st.session_state["tv_pt_a"] = None
         st.session_state["tv_last_tool"] = tv_tool
 
-    # 4. DOWNLOAD DATI & CALCOLO METRICHE QUANTITATIVE
+    # 4. DOWNLOAD STORICO COMPLETO IN MEMORIA PER SCORRIMENTO FLUIDO
+    if tv_tf == "15m":
+        per_dl_full = "60d"
+    elif tv_tf in ["1h", "4h"]:
+        per_dl_full = "730d"
+    else:
+        per_dl_full = "max"
+
     if tv_tf == "4h":
-        df_raw_1h = yf.download(tickers=tv_ticker, period=tv_per, interval="1h", auto_adjust=False, multi_level_index=False, progress=False)
+        df_raw_1h = yf.download(tickers=tv_ticker, period=per_dl_full, interval="1h", auto_adjust=False, multi_level_index=False, progress=False)
         if df_raw_1h is not None and not df_raw_1h.empty:
             df_raw_1h.columns = [str(c).strip() for c in df_raw_1h.columns]
             agg_rules = {"Open": "first", "High": "max", "Low": "min", "Close": "last", "Volume": "sum"}
@@ -3893,7 +3900,7 @@ if scelta_modulo == "🧪 TradingView Pro":
         else:
             df_tv = pd.DataFrame()
     else:
-        df_tv = yf.download(tickers=tv_ticker, period=tv_per, interval=tv_tf, auto_adjust=False, multi_level_index=False, progress=False)
+        df_tv = yf.download(tickers=tv_ticker, period=per_dl_full, interval=tv_tf, auto_adjust=False, multi_level_index=False, progress=False)
 
     if df_tv is None or df_tv.empty:
         st.error("❌ Impossibile caricare i dati per il ticker/timeframe selezionato.")
@@ -4058,12 +4065,24 @@ if scelta_modulo == "🧪 TradingView Pro":
     d_end = df_tv.index.max()
     d_future = d_end + (step_tempo * 30)
 
-    range_vis = float(high_s.max()) - float(low_s.min())
-    pad_g = max(range_vis * 0.15, float(low_s.min()) * 0.01)
-    p_min_g = max(0.00001, float(low_s.min()) - pad_g)
-    p_max_g = float(high_s.max()) + pad_g
+    # Calcola l'inizio della finestra visibile iniziale (partendo dai giorni nostri)
+    mappa_giorni_vista = {
+        "5d": 5, "1mo": 30, "60d": 60, "3mo": 90,
+        "6mo": 180, "1y": 365, "2y": 730, "5y": 1825
+    }
+    if tv_per in mappa_giorni_vista:
+        d_view_start = max(d_start, d_end - pd.Timedelta(days=mappa_giorni_vista[tv_per]))
+    else:
+        d_view_start = d_start
+
+    # Calibra la griglia di disegno sugli ultimi 400 periodi per mantenere il grafico leggero
+    df_recent_grid = df_tv.tail(400)
+    range_vis = float(df_recent_grid["High"].max()) - float(df_recent_grid["Low"].min())
+    pad_g = max(range_vis * 0.15, float(df_recent_grid["Low"].min()) * 0.01)
+    p_min_g = max(0.00001, float(df_recent_grid["Low"].min()) - pad_g)
+    p_max_g = float(df_recent_grid["High"].max()) + pad_g
     livelli_y_liberi = np.linspace(p_min_g, p_max_g, 80)
-    date_griglia = list(df_tv.index[::max(1, len(df_tv) // 65)]) + [d_end + step_tempo * k for k in range(1, 30)]
+    date_griglia = list(df_recent_grid.index[::max(1, len(df_recent_grid) // 65)]) + [d_end + step_tempo * k for k in range(1, 30)]
 
     xm, ym = [], []
     for dt_g in date_griglia:
@@ -4220,10 +4239,19 @@ if scelta_modulo == "🧪 TradingView Pro":
         pa = st.session_state["tv_pt_a"]
         fig_tv.add_trace(grp.Scatter(x=[pa["x"]], y=[pa["y"]], mode="markers", marker=dict(color="#facc15", size=14, symbol="cross"), showlegend=False, yaxis="y"))
 
+    y_init_min = float(df_recent_grid["Low"].min()) * 0.96
+    y_init_max = float(df_recent_grid["High"].max()) * 1.04
+    if tv_log_scale:
+        y_init_range = [np.log10(max(1e-5, y_init_min)), np.log10(max(1e-4, y_init_max))]
+    else:
+        y_init_range = [y_init_min, y_init_max]
+
     layout_y_axes = {
         "yaxis": dict(
             domain=dominio_main,
             type="log" if tv_log_scale else "linear",
+            range=y_init_range,
+            autorange=True,
             fixedrange=False,
             showspikes=True,
             spikemode="across+toaxis",
@@ -4233,6 +4261,7 @@ if scelta_modulo == "🧪 TradingView Pro":
             spikethickness=1
         )
     }
+
 
     next_y_num = 2
 
