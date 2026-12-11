@@ -4077,24 +4077,25 @@ if scelta_modulo == "🧪 TradingView Pro":
 
     # Calibra la griglia di disegno sugli ultimi 400 periodi per mantenere il grafico leggero
     df_recent_grid = df_tv.tail(400)
-    range_vis = float(df_recent_grid["High"].max()) - float(df_recent_grid["Low"].min())
-    pad_g = max(range_vis * 0.15, float(df_recent_grid["Low"].min()) * 0.01)
-    p_min_g = max(0.00001, float(df_recent_grid["Low"].min()) - pad_g)
-    p_max_g = float(df_recent_grid["High"].max()) + pad_g
-    livelli_y_liberi = np.linspace(p_min_g, p_max_g, 80)
-    date_griglia = list(df_recent_grid.index[::max(1, len(df_recent_grid) // 65)]) + [d_end + step_tempo * k for k in range(1, 30)]
+    range_vis = float(high_s.max()) - float(low_s.min())
+    pad_g = max(range_vis * 0.15, float(low_s.min()) * 0.01)
+    p_min_g = max(0.00001, float(low_s.min()) - pad_g)
+    p_max_g = float(high_s.max()) + pad_g
 
-    xm, ym = [], []
-    for dt_g in date_griglia:
-        for y_g in livelli_y_liberi:
-            xm.append(dt_g)
-            ym.append(float(y_g))
+    # Calamita (Magnet Mode): 4 vertici reali (High, Low, Open, Close) per ogni candela
+    xm = list(df_tv.index) * 4
+    ym = (
+        [float(v) for v in high_s]
+        + [float(v) for v in low_s]
+        + [float(v) for v in open_s]
+        + [float(v) for v in close_s]
+    )
 
     fig_tv.add_trace(grp.Scatter(
         x=xm, y=ym, mode="markers",
-        marker=dict(size=14, color="rgba(0,0,0,0)"),
+        marker=dict(size=18, color="rgba(0,0,0,0)"),
         showlegend=False,
-        hoverinfo="skip",
+        hovertemplate="🧲 Aggancio Candela: <b>%{y:." + str(dec_tv) + "f}</b><extra></extra>",
         yaxis="y"
     ))
 
@@ -4316,12 +4317,20 @@ if scelta_modulo == "🧪 TradingView Pro":
 
         next_y_num += 1
 
+    mod_interazione = st.radio(
+        "🖱️ Azione del Mouse sul Grafico:",
+        ["🧲 Disegna con Calamita su Candele (1° Clic)", "✋ Sposta & Zooma Grafico (Pan)"],
+        horizontal=True,
+        key="tv_mouse_mode_sel"
+    )
+    is_disegno = "Disegna" in mod_interazione
+
     fig_tv.update_layout(
         template="plotly_dark",
         height=760 + (95 * max(0, n_osc - 1)),
         margin=dict(l=20, r=20, t=20, b=35),
         xaxis=dict(
-            range=[d_start, d_future],
+            range=[d_view_start, d_future],
             fixedrange=False,
             rangeslider=dict(visible=False),
             showticklabels=True,
@@ -4334,13 +4343,14 @@ if scelta_modulo == "🧪 TradingView Pro":
             spikethickness=1
         ),
         clickmode="event+select",
-        dragmode="pan",
-        hovermode="x unified",
+        dragmode="select" if is_disegno else "pan",
+        hovermode="closest" if is_disegno else "x unified",
         spikedistance=-1,
-        hoverdistance=-1,
+        hoverdistance=30,
         legend=dict(orientation="h", yanchor="bottom", y=1.01, xanchor="right", x=1),
         **layout_y_axes
     )
+
 
     ev_tv = st.plotly_chart(
         fig_tv,
