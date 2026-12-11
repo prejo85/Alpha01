@@ -19,31 +19,11 @@
         "Strategia": "FinecoX Manuale",
         "Data_Apertura": "2026-12-07 21:29"
     },
-    "G.MI_LONG_20261207_212937": {
-        "Ticker_Puro": "G.MI",
-        "Direzione": "LONG",
-        "Taglia_Pz": 10.0,
-        "Prezzo_Ingresso": 36.76,
-        "Stop_Loss": 0.0,
-        "Take_Profit": 0.0,
-        "Strategia": "FinecoX Manuale",
-        "Data_Apertura": "2026-12-07 21:29"
-    },
     "IP.MI_LONG_20261207_213000": {
         "Ticker_Puro": "IP.MI",
         "Direzione": "LONG",
         "Taglia_Pz": 75.0,
         "Prezzo_Ingresso": 37.11,
-        "Stop_Loss": 0.0,
-        "Take_Profit": 0.0,
-        "Strategia": "FinecoX Manuale",
-        "Data_Apertura": "2026-12-07 21:30"
-    },
-    "NEXI.MI_LONG_20261207_213031": {
-        "Ticker_Puro": "NEXI.MI",
-        "Direzione": "LONG",
-        "Taglia_Pz": 100.0,
-        "Prezzo_Ingresso": 4.01,
         "Stop_Loss": 0.0,
         "Take_Profit": 0.0,
         "Strategia": "FinecoX Manuale",
