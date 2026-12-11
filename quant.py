@@ -4292,23 +4292,25 @@ if scelta_modulo == "🧪 TradingView Pro":
         legend=dict(orientation="h", yanchor="bottom", y=1.01, xanchor="right", x=1)
     )
 
-    fig_tv.update_xaxes(
-        range=(d_start, d_future),
-        fixedrange=False,
-        matches="x",
-        showspikes=True,
-        spikemode="across+toaxis",
-        spikesnap="cursor",
-        spikedash="dash",
-        spikecolor="rgba(148, 163, 184, 0.90)",
-        spikethickness=1
-    )
+    # Unisce candele, volumi e tutti gli oscillatori sotto un unico asse X
+    fig_tv.update_traces(xaxis="x")
 
-    # Rende visibili le etichette di mesi e giorni sull'asse X dell'ultimo pannello in basso
-    fig_tv.update_xaxes(
-        showticklabels=True,
-        tickformat="%d %b %Y",
-        row=n_rows_tv, col=1
+    # Configura l'asse X unico con linea continua su tutto il foglio e date visibili in basso
+    fig_tv.update_layout(
+        xaxis=dict(
+            range=(d_start, d_future),
+            fixedrange=False,
+            showticklabels=True,
+            tickformat="%d %b %H:%M" if tv_tf in ["15m", "1h", "4h"] else "%d %b %Y",
+            anchor="free",
+            position=0.0,
+            showspikes=True,
+            spikemode="across+toaxis",
+            spikesnap="cursor",
+            spikedash="dash",
+            spikecolor="rgba(148, 163, 184, 0.90)",
+            spikethickness=1
+        )
     )
 
     fig_tv.update_yaxes(
