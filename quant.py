@@ -3813,7 +3813,7 @@ if scelta_modulo == "🧪 TradingView Pro":
     with tv_c5:
         tv_rischio_pct = st.number_input("Rischio %:", min_value=0.1, max_value=10.0, value=1.0, step=0.25, key="tv_test_risk")
 
-    # 2. MENU A SCOMPARSA: INDICATORI TECNICI, POC, HTF & OSCILLATORI
+    # 2. MENU A SCOMPARSA: INDICATORI TECNICI, POC, HTF & OSCILLATORI MULTIPLI
     with st.expander("📊 Indicatori Tecnici, Livelli HTF, Forza Relativa & Oscillatori", expanded=False):
         ind_col1, ind_col2, ind_col3 = st.columns(3)
         with ind_col1:
@@ -3839,19 +3839,20 @@ if scelta_modulo == "🧪 TradingView Pro":
                 key="tv_swing_ord"
             )
         with ind_col3:
-            tv_sub_osc = st.radio(
-                "Oscillatore Inferiore (Sincronizzato):",
-                options=["Forza Relativa vs Benchmark (RS)", "RSI (14)", "MACD (12, 26, 9)", "Z-Score (±2)", "Nessuno"],
-                index=0,
-                key="tv_test_osc"
+            tv_sub_osc_list = st.multiselect(
+                "Oscillatori Inferiori (Seleziona 1 o più):",
+                options=["Forza Relativa vs Benchmark (RS)", "RSI (14)", "MACD (12, 26, 9)", "Z-Score (±2)"],
+                default=["Forza Relativa vs Benchmark (RS)", "RSI (14)"],
+                key="tv_test_osc_multi"
             )
             tv_bench_rs = "SPY"
-            if tv_sub_osc == "Forza Relativa vs Benchmark (RS)":
+            if "Forza Relativa vs Benchmark (RS)" in tv_sub_osc_list:
                 tv_bench_rs = st.selectbox("Benchmark RS:", ["SPY", "QQQ", "FTSEMIB.MI", "BTC-USD"], index=0, key="tv_rs_bench_sel")
             tv_z_win = 50
-            if tv_sub_osc == "Z-Score (±2)":
+            if "Z-Score (±2)" in tv_sub_osc_list:
                 tv_z_win = st.slider("Finestra Z-Score (Candele):", min_value=20, max_value=100, value=50, step=5, key="tv_z_win_sl")
             tv_rr_ratio = st.selectbox("Rapporto R:R Default:", [1.5, 2.0, 2.5, 3.0, 4.0], index=2, key="tv_test_rr_mult")
+
     # 3. MENU A SCOMPARSA: STRUMENTI DI ANALISI GRAFICA (PREZZO & TEMPO)
     with st.expander("✏️ Strumenti di Disegno (Clicca sul Grafico per Tracciare)", expanded=True):
         tv_tool = st.radio(
@@ -3917,6 +3918,7 @@ if scelta_modulo == "🧪 TradingView Pro":
     v_last_tv = float(vol_s.iloc[-1])
     v_sma_last_tv = float(vol_sma20_tv.iloc[-1]) if len(vol_sma20_tv) >= 20 else 0.0
     rvol_now_tv = (v_last_tv / v_sma_last_tv) if (v_sma_last_tv > 0 and not np.isnan(v_sma_last_tv)) else 1.0
+
     log_c_tv = np.log(close_s.dropna().to_numpy())
     hurst_tv = 0.50
     if len(log_c_tv) >= 50:
@@ -3970,18 +3972,20 @@ if scelta_modulo == "🧪 TradingView Pro":
         tp = (high_s + low_s + close_s) / 3.0
         df_tv["VWAP"] = (tp * vol_s).cumsum() / vol_s.cumsum().replace(0, np.nan)
 
-    if tv_sub_osc == "RSI (14)":
+    if "RSI (14)" in tv_sub_osc_list:
         delta = close_s.diff()
         gain = delta.where(delta > 0, 0).rolling(14).mean()
         loss = (-delta.where(delta < 0, 0)).rolling(14).mean()
         df_tv["RSI"] = 100 - (100 / (1 + (gain / loss.replace(0, 1e-5))))
-    elif tv_sub_osc == "MACD (12, 26, 9)":
+
+    if "MACD (12, 26, 9)" in tv_sub_osc_list:
         ema12 = close_s.ewm(span=12, adjust=False).mean()
         ema26 = close_s.ewm(span=26, adjust=False).mean()
         df_tv["MACD"] = ema12 - ema26
         df_tv["MACD_SIG"] = df_tv["MACD"].ewm(span=9, adjust=False).mean()
         df_tv["MACD_HIST"] = df_tv["MACD"] - df_tv["MACD_SIG"]
-    elif tv_sub_osc == "Z-Score (±2)":
+
+    if "Z-Score (±2)" in tv_sub_osc_list:
         n_z = min(tv_z_win, max(10, len(close_s) // 2))
         x_z = np.arange(n_z)
         sx, sx2 = x_z.sum(), (x_z**2).sum()
@@ -4000,7 +4004,8 @@ if scelta_modulo == "🧪 TradingView Pro":
         std_res = np.sqrt(np.clip(vy - (2 * m_z * cov_z) + (m_z**2 * vx), 1e-5, None))
         df_tv["Z_Score"] = ((close_s - p_teo) / std_res).fillna(0.0)
         df_tv["Z_Score_MA9"] = df_tv["Z_Score"].rolling(9).mean()
-    elif tv_sub_osc == "Forza Relativa vs Benchmark (RS)":
+
+    if "Forza Relativa vs Benchmark (RS)" in tv_sub_osc_list:
         df_b_rs = yf.download(tickers=tv_bench_rs, period=tv_per, interval=tv_tf, auto_adjust=False, multi_level_index=False, progress=False)
         if df_b_rs is not None and not df_b_rs.empty:
             df_b_rs.columns = [str(c).strip() for c in df_b_rs.columns]
@@ -4013,23 +4018,27 @@ if scelta_modulo == "🧪 TradingView Pro":
         else:
             df_tv["RS_Line"] = 100.0
             df_tv["RS_EMA20"] = 100.0
-    # 5. GRAFICO UNICO SINCRONIZZATO (CANDELE + VOLUMI INTEGRATI + OSCILLATORE)
-    has_vol = tv_vol and vol_s.sum() > 0
-    has_osc = tv_sub_osc != "Nessuno"
 
-    if has_osc:
-        fig_tv = make_subplots(
-            rows=2, cols=1,
-            shared_xaxes=True,
-            vertical_spacing=0.015,
-            row_heights=[0.76, 0.24],
-            specs=[[{"secondary_y": True}], [{"secondary_y": False}]]
-        )
+    # 5. GRAFICO UNICO SINCRONIZZATO (CANDELE + VOLUMI + N OSCILLATORI)
+    has_vol = tv_vol and vol_s.sum() > 0
+    n_osc = len(tv_sub_osc_list)
+    n_rows_tv = 1 + n_osc
+
+    if n_osc > 0:
+        h_osc = min(0.46, 0.15 * n_osc)
+        r_heights_tv = [round(1.0 - h_osc, 2)] + [round(h_osc / n_osc, 2)] * n_osc
+        specs_tv = [[{"secondary_y": True}]] + [[{"secondary_y": False}] for _ in range(n_osc)]
     else:
-        fig_tv = make_subplots(
-            rows=1, cols=1,
-            specs=[[{"secondary_y": True}]]
-        )
+        r_heights_tv = [1.0]
+        specs_tv = [[{"secondary_y": True}]]
+
+    fig_tv = make_subplots(
+        rows=n_rows_tv, cols=1,
+        shared_xaxes=True,
+        vertical_spacing=0.012,
+        row_heights=r_heights_tv,
+        specs=specs_tv
+    )
 
     fig_tv.add_trace(grp.Candlestick(
         x=df_tv.index, open=open_s, high=high_s, low=low_s, close=close_s,
@@ -4075,6 +4084,7 @@ if scelta_modulo == "🧪 TradingView Pro":
         showlegend=False,
         hoverinfo="skip"
     ), row=1, col=1, secondary_y=False)
+
     colori_ema = {"EMA20": "#38bdf8", "EMA50": "#f59e0b", "EMA100": "#a855f7", "EMA200": "#ef4444"}
     for col_e, col_hex in colori_ema.items():
         if col_e in df_tv.columns:
@@ -4139,6 +4149,7 @@ if scelta_modulo == "🧪 TradingView Pro":
                     fig_tv.add_annotation(x=d_start, y=pml, text=f"PML: {pml:.{dec_tv}f}", showarrow=False, xanchor="left", yshift=-10, font=dict(color="#f59e0b", size=9), row=1, col=1)
         except Exception:
             pass
+
     db_geo_view, _, _ = gestisci_alert_cloud(azione="leggi")
     t_fut_s = d_future.timestamp()
     rischio_usd_tv = float(tv_capitale) * (float(tv_rischio_pct) / 100.0)
@@ -4214,34 +4225,37 @@ if scelta_modulo == "🧪 TradingView Pro":
     if st.session_state["tv_pt_a"] is not None:
         pa = st.session_state["tv_pt_a"]
         fig_tv.add_trace(grp.Scatter(x=[pa["x"]], y=[pa["y"]], mode="markers", marker=dict(color="#facc15", size=14, symbol="cross"), showlegend=False), row=1, col=1, secondary_y=False)
-    if has_osc:
-        if tv_sub_osc == "RSI (14)":
-            fig_tv.add_trace(grp.Scatter(x=df_tv.index, y=df_tv["RSI"], mode="lines", line=dict(color="#a855f7", width=1.6), name="RSI 14"), row=2, col=1)
-            fig_tv.add_hline(y=70, line_dash="dot", line_color="#ef4444", row=2, col=1)
-            fig_tv.add_hline(y=30, line_dash="dot", line_color="#22c55e", row=2, col=1)
-            fig_tv.update_yaxes(title_text="RSI", range=(0, 100), row=2, col=1)
-        elif tv_sub_osc == "MACD (12, 26, 9)":
+
+    curr_osc_row = 2
+    for osc_nome in tv_sub_osc_list:
+        if osc_nome == "RSI (14)":
+            fig_tv.add_trace(grp.Scatter(x=df_tv.index, y=df_tv["RSI"], mode="lines", line=dict(color="#a855f7", width=1.6), name="RSI 14"), row=curr_osc_row, col=1)
+            fig_tv.add_hline(y=70, line_dash="dot", line_color="#ef4444", row=curr_osc_row, col=1)
+            fig_tv.add_hline(y=30, line_dash="dot", line_color="#22c55e", row=curr_osc_row, col=1)
+            fig_tv.update_yaxes(title_text="RSI", range=(0, 100), row=curr_osc_row, col=1)
+        elif osc_nome == "MACD (12, 26, 9)":
             hist_cols = ["#089981" if v >= 0 else "#f23645" for v in df_tv["MACD_HIST"].fillna(0)]
-            fig_tv.add_trace(grp.Bar(x=df_tv.index, y=df_tv["MACD_HIST"], marker_color=hist_cols, name="MACD Hist", showlegend=False), row=2, col=1)
-            fig_tv.add_trace(grp.Scatter(x=df_tv.index, y=df_tv["MACD"], mode="lines", line=dict(color="#38bdf8", width=1.5), name="MACD"), row=2, col=1)
-            fig_tv.add_trace(grp.Scatter(x=df_tv.index, y=df_tv["MACD_SIG"], mode="lines", line=dict(color="#f59e0b", width=1.5), name="Signal"), row=2, col=1)
-            fig_tv.update_yaxes(title_text="MACD", row=2, col=1)
-        elif tv_sub_osc == "Z-Score (±2)":
-            fig_tv.add_trace(grp.Scatter(x=df_tv.index, y=df_tv["Z_Score"], mode="lines", line=dict(color="#38bdf8", width=1.6), name="Z-Score"), row=2, col=1)
-            fig_tv.add_trace(grp.Scatter(x=df_tv.index, y=df_tv["Z_Score_MA9"], mode="lines", line=dict(color="#f59e0b", width=1.5), name="SMA 9 Z-Score"), row=2, col=1)
-            fig_tv.add_hline(y=2.0, line_dash="dash", line_color="#22c55e", row=2, col=1)
-            fig_tv.add_hline(y=0.0, line_dash="solid", line_color="rgba(255,255,255,0.2)", row=2, col=1)
-            fig_tv.add_hline(y=-2.0, line_dash="dash", line_color="#ef4444", row=2, col=1)
-            fig_tv.update_yaxes(title_text="Z-Score", range=(-4.5, 4.5), row=2, col=1)
-        elif tv_sub_osc == "Forza Relativa vs Benchmark (RS)" and "RS_Line" in df_tv.columns:
-            fig_tv.add_trace(grp.Scatter(x=df_tv.index, y=df_tv["RS_Line"], mode="lines", line=dict(color="#22c55e", width=1.8), name=f"RS vs {tv_bench_rs}"), row=2, col=1)
-            fig_tv.add_trace(grp.Scatter(x=df_tv.index, y=df_tv["RS_EMA20"], mode="lines", line=dict(color="#f59e0b", width=1.3, dash="dash"), name="EMA 20 RS"), row=2, col=1)
-            fig_tv.add_hline(y=100.0, line_dash="dot", line_color="rgba(255,255,255,0.25)", row=2, col=1)
-            fig_tv.update_yaxes(title_text=f"RS ({tv_bench_rs})", row=2, col=1)
+            fig_tv.add_trace(grp.Bar(x=df_tv.index, y=df_tv["MACD_HIST"], marker_color=hist_cols, name="MACD Hist", showlegend=False), row=curr_osc_row, col=1)
+            fig_tv.add_trace(grp.Scatter(x=df_tv.index, y=df_tv["MACD"], mode="lines", line=dict(color="#38bdf8", width=1.5), name="MACD"), row=curr_osc_row, col=1)
+            fig_tv.add_trace(grp.Scatter(x=df_tv.index, y=df_tv["MACD_SIG"], mode="lines", line=dict(color="#f59e0b", width=1.5), name="Signal"), row=curr_osc_row, col=1)
+            fig_tv.update_yaxes(title_text="MACD", row=curr_osc_row, col=1)
+        elif osc_nome == "Z-Score (±2)":
+            fig_tv.add_trace(grp.Scatter(x=df_tv.index, y=df_tv["Z_Score"], mode="lines", line=dict(color="#38bdf8", width=1.6), name="Z-Score"), row=curr_osc_row, col=1)
+            fig_tv.add_trace(grp.Scatter(x=df_tv.index, y=df_tv["Z_Score_MA9"], mode="lines", line=dict(color="#f59e0b", width=1.5), name="SMA 9 Z"), row=curr_osc_row, col=1)
+            fig_tv.add_hline(y=2.0, line_dash="dash", line_color="#22c55e", row=curr_osc_row, col=1)
+            fig_tv.add_hline(y=0.0, line_dash="solid", line_color="rgba(255,255,255,0.2)", row=curr_osc_row, col=1)
+            fig_tv.add_hline(y=-2.0, line_dash="dash", line_color="#ef4444", row=curr_osc_row, col=1)
+            fig_tv.update_yaxes(title_text="Z-Score", range=(-4.5, 4.5), row=curr_osc_row, col=1)
+        elif osc_nome == "Forza Relativa vs Benchmark (RS)" and "RS_Line" in df_tv.columns:
+            fig_tv.add_trace(grp.Scatter(x=df_tv.index, y=df_tv["RS_Line"], mode="lines", line=dict(color="#22c55e", width=1.8), name=f"RS vs {tv_bench_rs}"), row=curr_osc_row, col=1)
+            fig_tv.add_trace(grp.Scatter(x=df_tv.index, y=df_tv["RS_EMA20"], mode="lines", line=dict(color="#f59e0b", width=1.3, dash="dash"), name="EMA 20 RS"), row=curr_osc_row, col=1)
+            fig_tv.add_hline(y=100.0, line_dash="dot", line_color="rgba(255,255,255,0.25)", row=curr_osc_row, col=1)
+            fig_tv.update_yaxes(title_text=f"RS ({tv_bench_rs})", row=curr_osc_row, col=1)
+        curr_osc_row += 1
 
     fig_tv.update_layout(
         template="plotly_dark",
-        height=760,
+        height=720 + (95 * max(0, n_osc - 1)),
         margin=dict(l=20, r=20, t=20, b=15),
         xaxis_rangeslider_visible=False,
         clickmode="event+select",
@@ -4251,6 +4265,8 @@ if scelta_modulo == "🧪 TradingView Pro":
         hoverdistance=-1,
         legend=dict(orientation="h", yanchor="bottom", y=1.01, xanchor="right", x=1)
     )
+
+    fig_tv.update_traces(xaxis="x")
 
     fig_tv.update_xaxes(
         range=(d_start, d_future),
@@ -4318,6 +4334,7 @@ if scelta_modulo == "🧪 TradingView Pro":
                             })
                             st.session_state["tv_pt_a"] = None
                             st.rerun()
+
     # 6. CALCOLATORE R:R & CONTROLLI DISEGNO
     if "Posizione" in tv_tool:
         with st.expander("🎯 Calcolatore Esatto Posizione & Size (Entry / Stop Loss / Take Profit)", expanded=True):
@@ -4375,6 +4392,7 @@ if scelta_modulo == "🧪 TradingView Pro":
             st.session_state["tv_pt_a"] = None
             st.session_state["tv_shapes_list"] = [s for s in st.session_state["tv_shapes_list"] if s["ticker"] != tv_ticker]
             st.rerun()
+
     # 7. ARMATURA ALERT DA DISEGNI & INDICATORI (SYNC GITHUB)
     st.markdown("---")
     st.markdown("##### 🔔 1. Arma Alert da Disegni (Prezzo & Linee Temporali Verticali)")
@@ -4474,6 +4492,7 @@ if scelta_modulo == "🧪 TradingView Pro":
             else:
                 st.warning(f"⚠️ Salvati in locale ({aggiunti_tv} alert), ma sync GitHub non riuscito: {msg_gh_tv}")
             st.rerun()
+
     st.markdown("##### 🧠 2. Arma Alert su Indicatori & Regimi (Senza Disegnare Linee)")
     ind_a1, ind_a2 = st.columns([2.2, 1.3])
     with ind_a1:
@@ -4555,6 +4574,7 @@ if scelta_modulo == "🧪 TradingView Pro":
                         )
                         carica_dati_home_live.clear()
                         st.rerun()
+
 
 # ==========================================
 # TAB 02: ANALISI GARCH Volatilità (PARTE 1/3)
