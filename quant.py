@@ -11105,10 +11105,13 @@ if scelta_modulo == "💤 Aziende da Coma":
                         st.session_state["jump_to_modulo"] = "🧪 TradingView Pro"
                     st.button(f"🧪 Apri {tk_cm_foc} su TradingView Pro", type="primary", use_container_width=True, on_click=_go_tv_cm, key=f"btn_cm_tv_{tk_cm_foc}")
 
+                scala_log_cm = st.checkbox("📐 Usa Scala Logaritmica sul grafico prezzi", value=False, key=f"chk_log_cm_{tk_cm_foc}")
+
                 df_foc_cm = yf.download(tickers=tk_cm_foc, period="max", interval="1d", auto_adjust=False, multi_level_index=False, progress=False)
                 if df_foc_cm is not None and len(df_foc_cm) > 1260:
                     df_foc_cm.columns = [str(c).strip() for c in df_foc_cm.columns]
                     c_fc = df_foc_cm["Close"].astype(float).dropna()
+                    c_fc = c_fc[c_fc > 0]
                     h_fc = df_foc_cm["High"].astype(float).reindex(c_fc.index).ffill()
 
                     p_st_f, _, _, _, _ = calc_vp(df_foc_cm, div=100)
@@ -11126,19 +11129,19 @@ if scelta_modulo == "💤 Aziende da Coma":
                         vertical_spacing=0.08,
                         row_heights=[0.42, 0.30, 0.28],
                         subplot_titles=(
-                            f"1. Prezzo Storico ({tk_cm_foc} — Scala Log) & I 3 POC (Tutti Sotto il Prezzo)",
+                            f"1. Prezzo Storico ({tk_cm_foc}) & I 3 POC (Tutti Sotto il Prezzo)",
                             "2. Rolling Returns Annui a 5 Anni (1.260g — Sempre Sopra lo Zero)",
                             "3. Studio degli Eccessi: Z-Score (50g) ultimi 5 Anni (Sotto -1.5 = Zona Coma / Opportunità)"
                         )
                     )
 
                     fig_cm.add_trace(grp.Scatter(x=c_fc.index, y=c_fc, mode="lines", name="Prezzo", line=dict(color="#38bdf8", width=1.8)), row=1, col=1)
-                    if p_st_f:
-                        fig_cm.add_hline(y=p_st_f, line_color="#ef4444", line_width=1.6, annotation_text=f"POC Storico: {p_st_f:.2f}", row=1, col=1)
-                    if p_ath_f:
-                        fig_cm.add_hline(y=p_ath_f, line_color="#f59e0b", line_dash="dash", line_width=1.6, annotation_text=f"POC ATH: {p_ath_f:.2f}", row=1, col=1)
-                    if p_rec_f:
-                        fig_cm.add_hline(y=p_rec_f, line_color="#22c55e", line_dash="dot", line_width=1.6, annotation_text=f"POC 90g: {p_rec_f:.2f}", row=1, col=1)
+                    if p_st_f and p_st_f > 0:
+                        fig_cm.add_hline(y=float(p_st_f), line_color="#ef4444", line_width=1.6, annotation_text=f"POC Storico: {p_st_f:.2f}", row=1, col=1)
+                    if p_ath_f and p_ath_f > 0:
+                        fig_cm.add_hline(y=float(p_ath_f), line_color="#f59e0b", line_dash="dash", line_width=1.6, annotation_text=f"POC ATH: {p_ath_f:.2f}", row=1, col=1)
+                    if p_rec_f and p_rec_f > 0:
+                        fig_cm.add_hline(y=float(p_rec_f), line_color="#22c55e", line_dash="dot", line_width=1.6, annotation_text=f"POC 90g: {p_rec_f:.2f}", row=1, col=1)
 
                     fig_cm.add_trace(grp.Scatter(x=roll_5y_f.index, y=roll_5y_f, mode="lines", name="Rolling 5Y %", line=dict(color="#22c55e", width=1.8), fill="tozeroy", fillcolor="rgba(34,197,94,0.14)"), row=2, col=1)
                     fig_cm.add_hline(y=0.0, line_color="#ef4444", line_dash="dash", row=2, col=1)
@@ -11148,9 +11151,10 @@ if scelta_modulo == "💤 Aziende da Coma":
                     fig_cm.add_hline(y=0.0, line_color="rgba(255,255,255,0.3)", row=3, col=1)
                     fig_cm.add_hline(y=-1.5, line_color="#22c55e", line_dash="dash", annotation_text="Zona Coma / Sconto (-1.5)", row=3, col=1)
 
-                    fig_cm.update_yaxes(type="log", row=1, col=1)
-                    fig_cm.update_layout(template="plotly_dark", height=760, margin=dict(l=20, r=20, t=30, b=20), showlegend=False)
-                    applica_crosshair_tv(fig_cm, hovermode="x", sync_all_x=False)
-                    st.plotly_chart(fig_cm, use_container_width=True, key=f"chart_coma_{tk_cm_foc}", config={"scrollZoom": True})
+                    if scala_log_cm:
+                        fig_cm.update_yaxes(type="log", row=1, col=1)
+                    fig_cm.update_layout(template="plotly_dark", height=760, margin=dict(l=20, r=20, t=30, b=20), showlegend=False, hovermode="x")
+                    st.plotly_chart(fig_cm, use_container_width=True, key=f"chart_coma_{tk_cm_foc}_{scala_log_cm}", config={"scrollZoom": True})
+
             else:
                 st.info("Nessun titolo supera tutti i filtri contemporaneamente in questo paniere. Prova a deselezionare **✅ Mostra solo Aziende Promosse** per vedere i titoli più vicini ai criteri.")
