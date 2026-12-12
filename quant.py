@@ -10949,6 +10949,65 @@ if scelta_modulo == "💤 Aziende da Coma":
     # MODULO: AZIENDE DA COMA — MOTORE DI SCREENING (PARTE 2/3)
     # ==========================================================================
     if st.button("💤 Avvia Screener 'Aziende da Coma' (≥20Y + 3 POC + Rolling 5Y + Eccessi)", type="primary", use_container_width=True, key="coma_btn_run"):
+    def _analizza_vp_momentum_inviolati(df_in, z_win=50):
+        """
+        Individua i punti di cambio momentum (Z-Score incrocia al rialzo SMA 9 da zona scarica),
+        calcola il Volume Profile da quel punto fino ad oggi e verifica se il POC
+        non viene MAI più violato/incontrato al ribasso dal prezzo successivo.
+        """
+        c = df_in["Close"].astype(float)
+        ma = c.rolling(z_win).mean()
+        sd = c.rolling(z_win).std().replace(0, 1e-6)
+        z = (c - ma) / sd
+        z_ma9 = z.rolling(9).mean()
+
+        # Punti di cambio momentum rialzista (uscita da fase di stasi/coma)
+        cross_up = (z > z_ma9) & (z.shift(1) <= z_ma9.shift(1)) & (z.shift(1) <= -0.5)
+        idx_eventi = [i for i, flag in enumerate(cross_up.values) if flag and i >= z_win and i < len(df_in) - 60]
+
+        # Filtra eventi distanti almeno 180 sedute l'uno dall'altro per avere VP distinti
+        ancore = []
+        ultimo_i = -999
+        for i in idx_eventi:
+            if i - ultimo_i >= 180:
+                ancore.append(i)
+                ultimo_i = i
+
+        vp_list = []
+        tutti_inviolati = True
+        for idx_start in ancore:
+            df_sub = df_in.iloc[idx_start:]
+            poc_v, vah_v, val_v, pr_bins, vl_bins = calc_vp(df_sub, div=80)
+            if poc_v is None:
+                continue
+
+            # Verifica quando il prezzo supera il POC e controlla che DOPO non ci torni mai più sotto
+            c_sub = df_sub["Close"].astype(float)
+            sopra_idx = np.where(c_sub.values > poc_v)[0]
+            if len(sopra_idx) == 0:
+                inviolato = False
+            else:
+                primo_superamento = int(sopra_idx[0])
+                prezzi_dopo = c_sub.iloc[primo_superamento + 1:]
+                # Il POC non deve mai incontrare/essere perforato dal prezzo successivo
+                inviolato = bool((prezzi_dopo > poc_v).all()) if len(prezzi_dopo) > 0 else True
+
+            if not inviolato:
+                tutti_inviolati = False
+
+            vp_list.append({
+                "idx_start": idx_start,
+                "data_start": df_in.index[idx_start],
+                "poc": float(poc_v),
+                "vah": float(vah_v),
+                "val": float(val_v),
+                "prices": pr_bins,
+                "vols": vl_bins,
+                "inviolato": inviolato
+            })
+
+        return vp_list, tutti_inviolati
+        
         lista_target_cm = [t.strip().upper() for t in coma_custom_tk.split(",") if t.strip()] if coma_custom_tk else [t.strip().upper() for t in coma_tickers_str.split(",") if t.strip()][:coma_max_tk]
 
         if not lista_target_cm:
@@ -11040,7 +11099,8 @@ if scelta_modulo == "💤 Aziende da Coma":
                     else:
                         stato_eccesso = "🟢 EQUILIBRIO / TREND ORDINATO"
 
-                    promossa = tutti_poc_sotto and (pct_pos_5y >= float(coma_min_wr5y))
+                    vp_mom_list, tutti_poc_inviolati = _analizza_vp_momentum_inviolati(df_t)
+                    promossa = (len(vp_mom_list) >= 2) and tutti_poc_inviolati and (pct_pos_5y >= float(coma_min_wr5y))
 
                     risultati_coma.append({
                         "Ticker": tk,
@@ -11069,6 +11129,7 @@ if scelta_modulo == "💤 Aziende da Coma":
     # ==========================================================================
     # MODULO: AZIENDE DA COMA — TABELLA & STUDIO GRAFICO ECCESSI (PARTE 3/3)
     # ==========================================================================
+
     if "coma_df_cache" in st.session_state:
         df_cm_all = st.session_state["coma_df_cache"].copy()
         if df_cm_all.empty:
@@ -11081,7 +11142,7 @@ if scelta_modulo == "💤 Aziende da Coma":
             st.success(f"📊 **{st.session_state.get('coma_scan_lbl', '')}:** Su **{len(df_cm_all)}** titoli con ≥{coma_min_anni} anni di storico, **{n_prom}** soddisfano tutti i criteri!")
 
             if not df_cm_view.empty:
-                st.caption("💡 Clicca su una riga per aprire lo **Studio degli Eccessi, i 3 POC e la Curva Rolling 5Y** del titolo.")
+                st.caption("💡 Clicca su una riga per aprire lo **Studio degli Eccessi, i Volume Profile ancorati ai cambi di momentum e la Curva Rolling 5Y**.")
                 ev_cm = st.dataframe(
                     df_cm_view.drop(columns=["_promossa"]),
                     use_container_width=True,
@@ -11097,28 +11158,29 @@ if scelta_modulo == "💤 Aziende da Coma":
                 tk_cm_foc = str(riga_cm["Ticker"])
 
                 st.markdown("---")
-                hc_cm1, hc_cm2 = st.columns([2.5, 1.1])
+                hc_cm1, hc_cm2, hc_cm3 = st.columns([2.1, 1.0, 1.1])
                 with hc_cm1:
                     st.markdown(f"#### 🔍 Radiografia Storica & Studio degli Eccessi: **{tk_cm_foc}** — *{riga_cm['Descrizione']}*")
                 with hc_cm2:
+                    st.markdown("<div style='padding-top: 8px;'></div>", unsafe_allow_html=True)
+                    scala_log_cm = st.checkbox("📐 Scala Logaritmica", value=False, key=f"chk_log_cm_{tk_cm_foc}")
+                with hc_cm3:
                     def _go_tv_cm(s_tk=tk_cm_foc):
                         st.session_state["tv_test_tk"] = s_tk
                         st.session_state["menu_navigazione_moduli"] = "🧪 TradingView Pro"
                         st.session_state["jump_to_modulo"] = "🧪 TradingView Pro"
                     st.button(f"🧪 Apri {tk_cm_foc} su TradingView Pro", type="primary", use_container_width=True, on_click=_go_tv_cm, key=f"btn_cm_tv_{tk_cm_foc}")
 
-                scala_log_cm = st.checkbox("📐 Usa Scala Logaritmica sul grafico prezzi", value=False, key=f"chk_log_cm_{tk_cm_foc}")
-
                 df_foc_cm = yf.download(tickers=tk_cm_foc, period="max", interval="1d", auto_adjust=False, multi_level_index=False, progress=False)
                 if df_foc_cm is not None and len(df_foc_cm) > 1260:
                     df_foc_cm.columns = [str(c).strip() for c in df_foc_cm.columns]
-                    c_fc = df_foc_cm["Close"].astype(float).dropna()
+                    df_foc_cm = df_foc_cm.dropna(subset=["Close", "High", "Low", "Volume"]).copy()
+                    c_fc = df_foc_cm["Close"].astype(float)
                     c_fc = c_fc[c_fc > 0]
-                    h_fc = df_foc_cm["High"].astype(float).reindex(c_fc.index).ffill()
+                    df_foc_cm = df_foc_cm.loc[c_fc.index]
 
-                    p_st_f, _, _, _, _ = calc_vp(df_foc_cm, div=100)
-                    p_ath_f, _, _, _, _ = calc_vp(df_foc_cm.loc[h_fc.idxmax():], div=80)
-                    p_rec_f, _, _, _, _ = calc_vp(df_foc_cm.tail(90), div=60)
+                    vp_mom_foc, _ = _analizza_vp_momentum_inviolati(df_foc_cm)
+                    tot_giorni_graf = max(1, (c_fc.index.max() - c_fc.index.min()).days)
 
                     roll_5y_f = ((((c_fc / c_fc.shift(1260)) ** (1.0 / 5.0)) - 1.0) * 100.0).reindex(c_fc.index)
                     ma50_f = c_fc.rolling(50).mean()
@@ -11126,34 +11188,48 @@ if scelta_modulo == "💤 Aziende da Coma":
                     z_fc = ((c_fc - ma50_f) / sd50_f).reindex(c_fc.index)
 
                     fig_cm = grp.Figure()
-
-                    # Pannello 1 (Alto: Prezzo & 3 POC) -> yaxis = "y"
                     fig_cm.add_trace(grp.Scatter(
                         x=c_fc.index, y=c_fc, mode="lines",
                         name=f"Prezzo {tk_cm_foc}", line=dict(color="#38bdf8", width=1.8),
                         yaxis="y"
                     ))
-                    for p_val, p_col, p_lbl, p_dash in [
-                        (p_st_f, "#ef4444", "POC Storico", "solid"),
-                        (p_ath_f, "#f59e0b", "POC ATH", "dash"),
-                        (p_rec_f, "#22c55e", "POC 90g", "dot"),
-                    ]:
-                        if p_val and p_val > 0:
-                            fig_cm.add_shape(
-                                type="line", x0=c_fc.index.min(), x1=c_fc.index.max(),
-                                y0=float(p_val), y1=float(p_val),
-                                line=dict(color=p_col, width=1.6, dash=p_dash),
-                                xref="x", yref="y"
-                            )
-                            fig_cm.add_annotation(
-                                x=c_fc.index.max(), y=float(p_val),
-                                text=f"{p_lbl}: {p_val:.2f}", showarrow=False,
-                                xanchor="right", yshift=9,
-                                font=dict(color=p_col, size=9, weight="bold"),
-                                bgcolor="rgba(15,23,42,0.85)", xref="x", yref="y"
-                            )
 
-                    # Pannello 2 (Centro: Rolling Returns 5Y) -> yaxis = "y2"
+                    for k_vp, item_vp in enumerate(vp_mom_foc):
+                        d_ancora = item_vp["data_start"]
+                        poc_lvl = item_vp["poc"]
+                        col_poc = "#22c55e" if item_vp["inviolato"] else "#ef4444"
+
+                        fig_cm.add_shape(
+                            type="line", x0=d_ancora, x1=c_fc.index.max(),
+                            y0=poc_lvl, y1=poc_lvl,
+                            line=dict(color=col_poc, width=1.8, dash="solid" if item_vp["inviolato"] else "dot"),
+                            xref="x", yref="y"
+                        )
+                        fig_cm.add_annotation(
+                            x=c_fc.index.max(), y=poc_lvl,
+                            text=f"POC #{k_vp+1} ({d_ancora.strftime('%Y')}): {poc_lvl:.2f} {'✅' if item_vp['inviolato'] else '❌'}",
+                            showarrow=False, xanchor="right", yshift=9,
+                            font=dict(color=col_poc, size=9, weight="bold"),
+                            bgcolor="rgba(15,23,42,0.85)", xref="x", yref="y"
+                        )
+
+                        v_bins = item_vp["vols"]
+                        p_bins = item_vp["prices"]
+                        if v_bins and max(v_bins) > 0:
+                            m_v = max(v_bins)
+                            step_b = max(1, len(v_bins) // 35)
+                            for b_i in range(0, len(v_bins), step_b):
+                                idx_end_b = min(b_i + step_b, len(v_bins) - 1)
+                                w_days = int(max(1, (float(v_bins[b_i]) / m_v) * (tot_giorni_graf * 0.08)))
+                                in_va = item_vp["val"] <= p_bins[b_i] <= item_vp["vah"]
+                                fig_cm.add_shape(
+                                    type="rect",
+                                    x0=d_ancora, x1=d_ancora + pd.Timedelta(days=w_days),
+                                    y0=float(p_bins[b_i]), y1=float(p_bins[idx_end_b]),
+                                    fillcolor="rgba(56, 189, 248, 0.25)" if in_va else "rgba(148, 163, 184, 0.10)",
+                                    line=dict(width=0), xref="x", yref="y"
+                                )
+
                     fig_cm.add_trace(grp.Scatter(
                         x=roll_5y_f.index, y=roll_5y_f, mode="lines",
                         name="Rolling 5Y (%)", line=dict(color="#22c55e", width=1.8),
@@ -11166,7 +11242,6 @@ if scelta_modulo == "💤 Aziende da Coma":
                         xref="x", yref="y2"
                     )
 
-                    # Pannello 3 (Basso: Studio Eccessi Z-Score 50g) -> yaxis = "y3"
                     fig_cm.add_trace(grp.Scatter(
                         x=z_fc.index, y=z_fc, mode="lines",
                         name="Z-Score (50g)", line=dict(color="#a855f7", width=1.8),
@@ -11186,7 +11261,7 @@ if scelta_modulo == "💤 Aziende da Coma":
 
                     fig_cm.update_layout(
                         template="plotly_dark",
-                        height=760,
+                        height=780,
                         margin=dict(l=20, r=20, t=25, b=25),
                         dragmode="pan",
                         hovermode="x unified",
@@ -11200,5 +11275,19 @@ if scelta_modulo == "💤 Aziende da Coma":
                     )
 
                     st.plotly_chart(fig_cm, use_container_width=True, key=f"chart_coma_{tk_cm_foc}_{scala_log_cm}", config={"scrollZoom": True})
+
+                    if vp_mom_foc:
+                        st.markdown("##### 📊 Dettaglio Volume Profile Ancorati ai Cambi di Momentum")
+                        righe_vp_det = []
+                        for idx_v, it in enumerate(vp_mom_foc):
+                            righe_vp_det.append({
+                                "VP #": f"VP #{idx_v + 1}",
+                                "Data Cambio Momentum": it["data_start"].strftime("%Y-%m-%d"),
+                                "Livello POC": round(it["poc"], 2),
+                                "VAL / VAH": f"{it['val']:.2f} – {it['vah']:.2f}",
+                                "Distanza Prezzo Attuale %": f"{((float(c_fc.iloc[-1]) - it['poc']) / it['poc']) * 100.0:+.1f}%",
+                                "Integrità Storica POC": "✅ MAI VIOLATO DAL PREZZO" if it["inviolato"] else "❌ PERFORATO IN SEGUITO"
+                            })
+                        st.dataframe(pd.DataFrame(righe_vp_det), use_container_width=True, hide_index=True)
             else:
                 st.info("Nessun titolo supera tutti i filtri contemporaneamente in questo paniere. Prova a deselezionare **✅ Mostra solo Aziende Promosse** per vedere i titoli più vicini ai criteri.")
