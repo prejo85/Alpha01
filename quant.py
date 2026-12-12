@@ -11118,43 +11118,85 @@ if scelta_modulo == "💤 Aziende da Coma":
                     p_ath_f, _, _, _, _ = calc_vp(df_foc_cm.loc[h_fc.idxmax():], div=80)
                     p_rec_f, _, _, _, _ = calc_vp(df_foc_cm.tail(90), div=60)
 
-                    roll_5y_f = ((((c_fc / c_fc.shift(1260)) ** (1.0 / 5.0)) - 1.0) * 100.0).dropna()
+                    roll_5y_f = ((((c_fc / c_fc.shift(1260)) ** (1.0 / 5.0)) - 1.0) * 100.0).reindex(c_fc.index)
                     ma50_f = c_fc.rolling(50).mean()
                     sd50_f = c_fc.rolling(50).std().replace(0, 1e-6)
-                    z_fc = ((c_fc - ma50_f) / sd50_f).dropna()
+                    z_fc = ((c_fc - ma50_f) / sd50_f).reindex(c_fc.index)
 
-                    fig_cm = make_subplots(
-                        rows=3, cols=1,
-                        shared_xaxes=True,
-                        vertical_spacing=0.06,
-                        row_heights=[0.44, 0.28, 0.28],
-                        subplot_titles=(
-                            f"1. Prezzo Storico ({tk_cm_foc}) & I 3 POC (Tutti Sotto il Prezzo)",
-                            "2. Rolling Returns Annui a 5 Anni (1.260g — Sempre Sopra lo Zero)",
-                            "3. Studio degli Eccessi: Z-Score (50g) Storico (Sotto -1.5 = Zona Coma / Opportunità)"
-                        )
+                    fig_cm = grp.Figure()
+
+                    # Pannello 1 (Alto: Prezzo & 3 POC) -> yaxis = "y"
+                    fig_cm.add_trace(grp.Scatter(
+                        x=c_fc.index, y=c_fc, mode="lines",
+                        name=f"Prezzo {tk_cm_foc}", line=dict(color="#38bdf8", width=1.8),
+                        yaxis="y"
+                    ))
+                    for p_val, p_col, p_lbl, p_dash in [
+                        (p_st_f, "#ef4444", "POC Storico", "solid"),
+                        (p_ath_f, "#f59e0b", "POC ATH", "dash"),
+                        (p_rec_f, "#22c55e", "POC 90g", "dot"),
+                    ]:
+                        if p_val and p_val > 0:
+                            fig_cm.add_shape(
+                                type="line", x0=c_fc.index.min(), x1=c_fc.index.max(),
+                                y0=float(p_val), y1=float(p_val),
+                                line=dict(color=p_col, width=1.6, dash=p_dash),
+                                xref="x", yref="y"
+                            )
+                            fig_cm.add_annotation(
+                                x=c_fc.index.max(), y=float(p_val),
+                                text=f"{p_lbl}: {p_val:.2f}", showarrow=False,
+                                xanchor="right", yshift=9,
+                                font=dict(color=p_col, size=9, weight="bold"),
+                                bgcolor="rgba(15,23,42,0.85)", xref="x", yref="y"
+                            )
+
+                    # Pannello 2 (Centro: Rolling Returns 5Y) -> yaxis = "y2"
+                    fig_cm.add_trace(grp.Scatter(
+                        x=roll_5y_f.index, y=roll_5y_f, mode="lines",
+                        name="Rolling 5Y (%)", line=dict(color="#22c55e", width=1.8),
+                        fill="tozeroy", fillcolor="rgba(34,197,94,0.14)",
+                        yaxis="y2"
+                    ))
+                    fig_cm.add_shape(
+                        type="line", x0=c_fc.index.min(), x1=c_fc.index.max(),
+                        y0=0.0, y1=0.0, line=dict(color="#ef4444", width=1.2, dash="dash"),
+                        xref="x", yref="y2"
                     )
 
-                    fig_cm.add_trace(grp.Scatter(x=c_fc.index, y=c_fc, mode="lines", name="Prezzo", line=dict(color="#38bdf8", width=1.8)), row=1, col=1)
-                    if p_st_f and p_st_f > 0:
-                        fig_cm.add_hline(y=float(p_st_f), line_color="#ef4444", line_width=1.6, annotation_text=f"POC Storico: {p_st_f:.2f}", row=1, col=1)
-                    if p_ath_f and p_ath_f > 0:
-                        fig_cm.add_hline(y=float(p_ath_f), line_color="#f59e0b", line_dash="dash", line_width=1.6, annotation_text=f"POC ATH: {p_ath_f:.2f}", row=1, col=1)
-                    if p_rec_f and p_rec_f > 0:
-                        fig_cm.add_hline(y=float(p_rec_f), line_color="#22c55e", line_dash="dot", line_width=1.6, annotation_text=f"POC 90g: {p_rec_f:.2f}", row=1, col=1)
+                    # Pannello 3 (Basso: Studio Eccessi Z-Score 50g) -> yaxis = "y3"
+                    fig_cm.add_trace(grp.Scatter(
+                        x=z_fc.index, y=z_fc, mode="lines",
+                        name="Z-Score (50g)", line=dict(color="#a855f7", width=1.8),
+                        yaxis="y3"
+                    ))
+                    for z_lvl, z_col, z_dash in [(2.0, "#ef4444", "dash"), (0.0, "rgba(255,255,255,0.3)", "solid"), (-1.5, "#22c55e", "dash")]:
+                        fig_cm.add_shape(
+                            type="line", x0=c_fc.index.min(), x1=c_fc.index.max(),
+                            y0=z_lvl, y1=z_lvl, line=dict(color=z_col, width=1.2, dash=z_dash),
+                            xref="x", yref="y3"
+                        )
 
-                    fig_cm.add_trace(grp.Scatter(x=roll_5y_f.index, y=roll_5y_f, mode="lines", name="Rolling 5Y %", line=dict(color="#22c55e", width=1.8), fill="tozeroy", fillcolor="rgba(34,197,94,0.14)"), row=2, col=1)
-                    fig_cm.add_hline(y=0.0, line_color="#ef4444", line_dash="dash", row=2, col=1)
+                    spike_cfg = dict(
+                        showspikes=True, spikemode="across+toaxis", spikesnap="cursor",
+                        spikedash="dash", spikecolor="rgba(148, 163, 184, 0.90)", spikethickness=1
+                    )
 
-                    fig_cm.add_trace(grp.Scatter(x=z_fc.index, y=z_fc, mode="lines", name="Z-Score 50g", line=dict(color="#a855f7", width=1.8)), row=3, col=1)
-                    fig_cm.add_hline(y=2.0, line_color="#ef4444", line_dash="dash", annotation_text="Eccesso Euforico (+2.0)", row=3, col=1)
-                    fig_cm.add_hline(y=0.0, line_color="rgba(255,255,255,0.3)", row=3, col=1)
-                    fig_cm.add_hline(y=-1.5, line_color="#22c55e", line_dash="dash", annotation_text="Zona Coma / Sconto (-1.5)", row=3, col=1)
+                    fig_cm.update_layout(
+                        template="plotly_dark",
+                        height=760,
+                        margin=dict(l=20, r=20, t=25, b=25),
+                        dragmode="pan",
+                        hovermode="x unified",
+                        spikedistance=-1,
+                        hoverdistance=-1,
+                        showlegend=False,
+                        xaxis=dict(fixedrange=False, **spike_cfg),
+                        yaxis=dict(domain=[0.56, 1.0], title="Prezzo", type="log" if scala_log_cm else "linear", fixedrange=False, **spike_cfg),
+                        yaxis2=dict(domain=[0.28, 0.52], title="Roll 5Y (%)", fixedrange=False, **spike_cfg),
+                        yaxis3=dict(domain=[0.0, 0.24], title="Z-Score (50)", fixedrange=False, **spike_cfg),
+                    )
 
-                    if scala_log_cm:
-                        fig_cm.update_yaxes(type="log", row=1, col=1)
-                    fig_cm.update_layout(template="plotly_dark", height=760, margin=dict(l=20, r=20, t=30, b=20), showlegend=False, dragmode="pan")
-                    applica_crosshair_tv(fig_cm, hovermode="x", sync_all_x=True)
                     st.plotly_chart(fig_cm, use_container_width=True, key=f"chart_coma_{tk_cm_foc}_{scala_log_cm}", config={"scrollZoom": True})
             else:
                 st.info("Nessun titolo supera tutti i filtri contemporaneamente in questo paniere. Prova a deselezionare **✅ Mostra solo Aziende Promosse** per vedere i titoli più vicini ai criteri.")
