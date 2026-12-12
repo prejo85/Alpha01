@@ -10905,12 +10905,12 @@ if scelta_modulo == "📊 Comparazione Asset":
 # ==============================================================================
 if scelta_modulo == "💤 Aziende da Coma":
 
-    st.subheader("💤 Aziende da Coma — Screener Compounder ≥20Y, Triple-POC & Studio Eccessi")
+    st.subheader("💤 Aziende da Coma — Screener Compounder ≥20Y, VP Momentum & Studio Eccessi")
 
     with st.expander("📖 Guida Operativa: I 4 Filtri di Selezione & Studio degli Eccessi", expanded=False):
         st.markdown("""
-        * **1. Storico $\ge 20$ Anni:** Scarta automaticamente i titoli giovani; accetta solo società che hanno superato almeno due decenni di cicli di mercato.
-        * **2. Triple-POC Sempre Sotto il Prezzo:** Verifica che **POC Storico**, **POC dall'ATH** e **POC Recente (90g)** siano tutti sotto la quotazione attuale (nessuna resistenza volumetrica sopra la testa).
+        * **1. Storico ≥ 20 Anni:** Scarta automaticamente i titoli giovani; accetta solo società che hanno superato almeno due decenni di cicli di mercato.
+        * **2. Volume Profile su Cambi di Momentum & POC Inviolati:** Traccia un VP da ogni uscita dal "coma" (cambio momentum Z-Score) e verifica che i loro **POC non siano mai più stati perforati dal prezzo successivo**.
         * **3. Rolling Returns 5 Anni (1.260g) Positivi:** Calcola tutte le finestre mobili a 5 anni della storia del titolo e verifica che abbiano chiuso in positivo (default **100% delle finestre**).
         * **4. Studio degli Eccessi (Z-Score, RSI, SMA 200):** Misura se il titolo sta attraversando una fase di pausa/ritracciamento (**"in coma"** — Z-Score negativo o RSI scarico) per comprarlo a sconto, oppure se è in **eccesso euforico**.
         """)
@@ -10946,26 +10946,18 @@ if scelta_modulo == "💤 Aziende da Coma":
         key="coma_custom_in"
     ).strip().upper()
     # ==========================================================================
-    # MODULO: AZIENDE DA COMA — MOTORE DI SCREENING (PARTE 2/3)
+    # MODULO: AZIENDE DA COMA — FUNZIONE VP MOMENTUM (BLOCCO 2)
     # ==========================================================================
-    if st.button("💤 Avvia Screener 'Aziende da Coma' (≥20Y + 3 POC + Rolling 5Y + Eccessi)", type="primary", use_container_width=True, key="coma_btn_run"):
     def _analizza_vp_momentum_inviolati(df_in, z_win=50):
-        """
-        Individua i punti di cambio momentum (Z-Score incrocia al rialzo SMA 9 da zona scarica),
-        calcola il Volume Profile da quel punto fino ad oggi e verifica se il POC
-        non viene MAI più violato/incontrato al ribasso dal prezzo successivo.
-        """
         c = df_in["Close"].astype(float)
         ma = c.rolling(z_win).mean()
         sd = c.rolling(z_win).std().replace(0, 1e-6)
         z = (c - ma) / sd
         z_ma9 = z.rolling(9).mean()
 
-        # Punti di cambio momentum rialzista (uscita da fase di stasi/coma)
         cross_up = (z > z_ma9) & (z.shift(1) <= z_ma9.shift(1)) & (z.shift(1) <= -0.5)
         idx_eventi = [i for i, flag in enumerate(cross_up.values) if flag and i >= z_win and i < len(df_in) - 60]
 
-        # Filtra eventi distanti almeno 180 sedute l'uno dall'altro per avere VP distinti
         ancore = []
         ultimo_i = -999
         for i in idx_eventi:
@@ -10981,7 +10973,6 @@ if scelta_modulo == "💤 Aziende da Coma":
             if poc_v is None:
                 continue
 
-            # Verifica quando il prezzo supera il POC e controlla che DOPO non ci torni mai più sotto
             c_sub = df_sub["Close"].astype(float)
             sopra_idx = np.where(c_sub.values > poc_v)[0]
             if len(sopra_idx) == 0:
@@ -10989,7 +10980,6 @@ if scelta_modulo == "💤 Aziende da Coma":
             else:
                 primo_superamento = int(sopra_idx[0])
                 prezzi_dopo = c_sub.iloc[primo_superamento + 1:]
-                # Il POC non deve mai incontrare/essere perforato dal prezzo successivo
                 inviolato = bool((prezzi_dopo > poc_v).all()) if len(prezzi_dopo) > 0 else True
 
             if not inviolato:
@@ -11007,7 +10997,8 @@ if scelta_modulo == "💤 Aziende da Coma":
             })
 
         return vp_list, tutti_inviolati
-        
+
+    if st.button("💤 Avvia Screener 'Aziende da Coma' (≥20Y + VP Momentum + Rolling 5Y + Eccessi)", type="primary", use_container_width=True, key="coma_btn_run"):
         lista_target_cm = [t.strip().upper() for t in coma_custom_tk.split(",") if t.strip()] if coma_custom_tk else [t.strip().upper() for t in coma_tickers_str.split(",") if t.strip()][:coma_max_tk]
 
         if not lista_target_cm:
@@ -11055,22 +11046,12 @@ if scelta_modulo == "💤 Aziende da Coma":
                     ath_val = float(h_s.max())
                     dd_ath = ((p_now - ath_val) / ath_val) * 100.0 if ath_val > 0 else 0.0
 
-                    # 1. Calcolo 3 POC (Storico, Dall'ATH, Recente 90g)
-                    p_stor, _, _, _, _ = calc_vp(df_t, div=90)
-                    d_ath = h_s.idxmax()
-                    df_ath = df_t.loc[d_ath:] if len(df_t.loc[d_ath:]) >= 10 else df_t.tail(15)
-                    p_ath, _, _, _, _ = calc_vp(df_ath, div=70)
-                    p_rec, _, _, _, _ = calc_vp(df_t.tail(90), div=60)
-
-                    if None in (p_stor, p_ath, p_rec):
+                    # 1. Volume Profile su Cambi di Momentum & Verifica POC Inviolati
+                    vp_mom_list, tutti_poc_inviolati = _analizza_vp_momentum_inviolati(df_t)
+                    if not vp_mom_list:
                         continue
 
-                    tutti_poc_sotto = (p_now > p_stor) and (p_now > p_ath) and (p_now > p_rec)
-                    dist_min_poc = min(
-                        ((p_now - p_stor) / p_stor) * 100.0,
-                        ((p_now - p_ath) / p_ath) * 100.0,
-                        ((p_now - p_rec) / p_rec) * 100.0
-                    )
+                    dist_min_poc = min(((p_now - item["poc"]) / item["poc"]) * 100.0 for item in vp_mom_list)
 
                     # 2. Rolling Returns 5 Anni (1260g)
                     roll_5y = (((c_s / c_s.shift(win_5y)) ** (1.0 / 5.0)) - 1.0) * 100.0
@@ -11099,7 +11080,6 @@ if scelta_modulo == "💤 Aziende da Coma":
                     else:
                         stato_eccesso = "🟢 EQUILIBRIO / TREND ORDINATO"
 
-                    vp_mom_list, tutti_poc_inviolati = _analizza_vp_momentum_inviolati(df_t)
                     promossa = (len(vp_mom_list) >= 2) and tutti_poc_inviolati and (pct_pos_5y >= float(coma_min_wr5y))
 
                     risultati_coma.append({
@@ -11109,7 +11089,7 @@ if scelta_modulo == "💤 Aziende da Coma":
                         "_promossa": promossa,
                         "Anni Storico": anni_storico,
                         "Prezzo": round(p_now, 2),
-                        "3 POC Sotto Prezzo": "🟢 SÌ (Tutti e 3)" if tutti_poc_sotto else "🔴 NO",
+                        "VP Momentum (# / Stato)": f"{len(vp_mom_list)} VP ({'🟢 Mai Violati' if tutti_poc_inviolati else '🔴 Perforati'})",
                         "Margine POC Più Vicino %": round(dist_min_poc, 2),
                         "Roll 5Y Positivi %": round(pct_pos_5y, 1),
                         "Min Roll 5Y (CAGR %)": round(min_roll_5y, 2),
@@ -11126,6 +11106,7 @@ if scelta_modulo == "💤 Aziende da Coma":
         barra_cm.empty()
         st.session_state["coma_df_cache"] = pd.DataFrame(risultati_coma) if risultati_coma else pd.DataFrame()
         st.session_state["coma_scan_lbl"] = f"{coma_macro} — {coma_borsa}"
+
     # ==========================================================================
     # MODULO: AZIENDE DA COMA — TABELLA & STUDIO GRAFICO ECCESSI (PARTE 3/3)
     # ==========================================================================
