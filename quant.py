@@ -1652,6 +1652,7 @@ opzioni_menu = [
     "🤖 Esecuzione OMS / EMS (Bracket API)",
     "📐 Strategia CHoCH + BOS + Fibonacci",  
     "📊 Comparazione Asset",  
+    "💤 Aziende da Coma",
 ]
 
 if "modulo_attivo" not in st.session_state:
@@ -1991,6 +1992,11 @@ descrizioni_moduli = {
         "**Dashboard Interattiva Multi-Asset:** Confronta asset finanziari su lunghe serie storiche (anche dal 1950). "
         "Include scorciatoie rapide, checklist dinamica con Export/Import CSV, Price Comparison in scala logaritmica, "
         "Rolling Returns (1–20 anni), distribuzione rendimenti, curva Drawdown Underwater e Heatmap di correlazione."
+    ),
+    "💤 Aziende da Coma": (
+        "**Screener Compounder Secolari & Studio degli Eccessi:** Filtra i panieri per isolare aziende con almeno 20 anni di storico, "
+        "tutti i 3 POC (Storico, ATH, Recente) sempre sotto il prezzo, Rolling Returns a 5 anni positivi e misurazione degli eccessi "
+        "(Z-Score, RSI, Distanza SMA 200) per individuare i punti di ingresso."
     ),
 
 }
@@ -2502,6 +2508,12 @@ if scelta_modulo == "🏠 Home Page":
                     "desc": "Fusione completa tra Scanner 5-Fattori e Semaforo Quantitativo (ATH, RS, PAC 36M, SMA 200, Hurst, Triple-POC, Shuffle, Ergodicità e VaR).",
                     "key_btn": "go_8pilastri_cat"
                 },
+                {
+                    "titolo": "💤 Aziende da Coma",
+                    "desc": "Screener ≥20Y storico, tutti i 3 POC sotto il prezzo, Rolling 5Y positivi e studio degli eccessi.",
+                    "key_btn": "go_coma_cat"
+                },
+
             ]
         },
         "📉 Area Rischio, Volatilità & Drawdown": {
@@ -2725,6 +2737,12 @@ CATEGORIE_PAGINE = {
                 "desc": "Fusione completa tra Scanner 5-Fattori e Semaforo Quantitativo (ATH, RS, PAC 36M, SMA 200, Hurst, Triple-POC, Shuffle, Ergodicità e VaR).",
                 "key_btn": "go_8pilastri_sub"
             },
+                {
+                    "titolo": "💤 Aziende da Coma",
+                    "desc": "Screener ≥20Y storico, tutti i 3 POC sotto il prezzo, Rolling 5Y positivi e studio degli eccessi.",
+                    "key_btn": "go_coma_sub"
+                },
+
         ]
     },
     "📉 Area Rischio, Volatilità & Drawdown": {
