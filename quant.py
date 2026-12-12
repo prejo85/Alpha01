@@ -11121,17 +11121,17 @@ if scelta_modulo == "💤 Aziende da Coma":
                     roll_5y_f = ((((c_fc / c_fc.shift(1260)) ** (1.0 / 5.0)) - 1.0) * 100.0).dropna()
                     ma50_f = c_fc.rolling(50).mean()
                     sd50_f = c_fc.rolling(50).std().replace(0, 1e-6)
-                    z_fc = ((c_fc - ma50_f) / sd50_f).tail(1260)
+                    z_fc = ((c_fc - ma50_f) / sd50_f).dropna()
 
                     fig_cm = make_subplots(
                         rows=3, cols=1,
-                        shared_xaxes=False,
-                        vertical_spacing=0.08,
-                        row_heights=[0.42, 0.30, 0.28],
+                        shared_xaxes=True,
+                        vertical_spacing=0.06,
+                        row_heights=[0.44, 0.28, 0.28],
                         subplot_titles=(
                             f"1. Prezzo Storico ({tk_cm_foc}) & I 3 POC (Tutti Sotto il Prezzo)",
                             "2. Rolling Returns Annui a 5 Anni (1.260g — Sempre Sopra lo Zero)",
-                            "3. Studio degli Eccessi: Z-Score (50g) ultimi 5 Anni (Sotto -1.5 = Zona Coma / Opportunità)"
+                            "3. Studio degli Eccessi: Z-Score (50g) Storico (Sotto -1.5 = Zona Coma / Opportunità)"
                         )
                     )
 
@@ -11153,8 +11153,8 @@ if scelta_modulo == "💤 Aziende da Coma":
 
                     if scala_log_cm:
                         fig_cm.update_yaxes(type="log", row=1, col=1)
-                    fig_cm.update_layout(template="plotly_dark", height=760, margin=dict(l=20, r=20, t=30, b=20), showlegend=False, hovermode="x")
+                    fig_cm.update_layout(template="plotly_dark", height=760, margin=dict(l=20, r=20, t=30, b=20), showlegend=False, dragmode="pan")
+                    applica_crosshair_tv(fig_cm, hovermode="x", sync_all_x=True)
                     st.plotly_chart(fig_cm, use_container_width=True, key=f"chart_coma_{tk_cm_foc}_{scala_log_cm}", config={"scrollZoom": True})
-
             else:
                 st.info("Nessun titolo supera tutti i filtri contemporaneamente in questo paniere. Prova a deselezionare **✅ Mostra solo Aziende Promosse** per vedere i titoli più vicini ai criteri.")
