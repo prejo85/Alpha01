@@ -2765,6 +2765,11 @@ CATEGORIE_PAGINE = {
                 "desc": "Monitora esposizione Lorda/Netta, correlazione live tra posizioni aperte e ribilanciamento Risk-Parity.",
                 "key_btn": "go_pf_live_sub"
             },
+            {
+                "titolo": "📊 Comparazione Asset",
+                "desc": "Confronto storico multi-asset (dal 1950): scala log, Rolling Returns 1–20Y, Drawdown Underwater e Heatmap.",
+                "key_btn": "go_comp_asset_sub"
+            },
         ]
     },
     "🔬 Area Statistica, Regimi & Stagionalità": {
