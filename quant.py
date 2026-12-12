@@ -10561,12 +10561,16 @@ if scelta_modulo == "📊 Comparazione Asset":
         st.session_state["comp_asset_watchlist"] = ["^GSPC", "^NDX", "GC=F", "TLT", "BTC-USD"]
 
     SCORCIATOIE_COMP = {
+        "🏆 Compounder Quality USA (SO, HEI, WTW, FAST, CPRT, LIN, AME, APD, DCI, ORLY, APH)": [
+            "SO", "HEI", "WTW", "FAST", "CPRT", "LIN", "AME", "APD", "DCI", "ORLY", "APH"
+        ],
         "🌐 Macro Cross-Asset (S&P 500, Nasdaq, Oro, Bond, BTC)": ["^GSPC", "^NDX", "GC=F", "TLT", "BTC-USD"],
         "🇺🇸 Indici USA Storici (S&P 500, Dow Jones, Nasdaq, Russell)": ["^GSPC", "^DJI", "^IXIC", "^RUT"],
         "🇪🇺 Indici Europa vs USA (S&P 500, DAX, FTSE MIB, CAC 40)": ["^GSPC", "^GDAXI", "FTSEMIB.MI", "^FCHI"],
         "💻 Big Tech & Semiconduttori (AAPL, MSFT, NVDA, AMZN, GOOGL)": ["AAPL", "MSFT", "NVDA", "AMZN", "GOOGL"],
         "🛢️ Materie Prime & Valute (Oro, Argento, Petrolio WTI, EUR/USD)": ["GC=F", "SI=F", "CL=F", "EURUSD=X"],
     }
+
 
     sc_col1, sc_col2 = st.columns([2.2, 1.0])
     with sc_col1:
