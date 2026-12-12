@@ -1843,9 +1843,8 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 logo_b64 = _get_base64_bg("logo_fmjp.png")
-
 # ==============================================================================
-# TOP NAVIGATION BAR WEB: RICERCA GLOBALE, MENU A TENDINA & NOTIFICHE LIVE
+# TOP NAVIGATION BAR WEB: LOGO FMJP, MENU A TENDINA, RICERCA & NOTIFICHE LIVE
 # ==============================================================================
 db_al_nav, _, _ = gestisci_alert_cloud(azione="leggi")
 db_pf_nav = carica_json_cloud("posizioni_z.json")
@@ -1868,15 +1867,25 @@ for k_p, v_p in db_pf_nav.items():
     if isinstance(v_p, dict) and v_p.get("Direzione") in ["LONG", "SHORT"]:
         notifiche_attive.append(("⚖️ Posizione", str(v_p.get("Ticker_Puro", "")).upper(), f"{v_p.get('Direzione')} {v_p.get('Taglia_Pz')} pz @ {v_p.get('Prezzo_Ingresso')}"))
 
-# Barra superiore stile Web App
-top_b1, top_b2, top_b3, top_b4, top_b5 = st.columns([1.15, 1.55, 1.45, 0.85, 0.65])
+# Barra superiore stile Web App con Logo FMJP integrato
+top_b1, top_b2, top_b3, top_b4, top_b5 = st.columns([1.45, 1.50, 1.40, 0.80, 0.65])
 
 with top_b1:
-    if st.button("🏠 QUANTANALISYS", use_container_width=True, key="nav_logo_home"):
-        naviga_a("🏠 Home Page")
-        st.rerun()
+    l_c1, l_c2 = st.columns([0.45, 0.55])
+    with l_c1:
+        if logo_b64:
+            st.markdown(
+                f"<img src='data:image/png;base64,{logo_b64}' style='width: 58px; border-radius: 10px; box-shadow: 0 3px 12px rgba(56,189,248,0.28);'>",
+                unsafe_allow_html=True
+            )
+    with l_c2:
+        st.markdown("<div style='padding-top: 8px;'></div>", unsafe_allow_html=True)
+        if st.button("🏠 Home", use_container_width=True, key="nav_logo_home"):
+            naviga_a("🏠 Home Page")
+            st.rerun()
 
 with top_b2:
+    st.markdown("<div style='padding-top: 8px;'></div>", unsafe_allow_html=True)
     moduli_selezionabili = [m for m in opzioni_menu if not m.startswith(("📊 Area", "🤖 Area", "📉 Area", "💼 Area", "🔬 Area", "🎯 Area", "🧪 Area", "📡 Area"))]
     idx_curr_m = moduli_selezionabili.index(scelta_modulo) if scelta_modulo in moduli_selezionabili else 0
     scelta_tendina = st.selectbox(
@@ -1891,6 +1900,7 @@ with top_b2:
         st.rerun()
 
 with top_b3:
+    st.markdown("<div style='padding-top: 8px;'></div>", unsafe_allow_html=True)
     cerca_globale = st.text_input(
         "Cerca Ticker o Studio:",
         value="",
@@ -1900,6 +1910,7 @@ with top_b3:
     ).strip()
 
 with top_b4:
+    st.markdown("<div style='padding-top: 8px;'></div>", unsafe_allow_html=True)
     n_not = len(notifiche_attive)
     lbl_bell = f"🔔 ({n_not})" if n_not > 0 else "🔔 (0)"
     with st.popover(lbl_bell, use_container_width=True):
@@ -1918,9 +1929,42 @@ with top_b4:
             st.info("Nessuna notifica urgente attiva.")
 
 with top_b5:
+    st.markdown("<div style='padding-top: 8px;'></div>", unsafe_allow_html=True)
     if st.button("🔒 Esci", use_container_width=True, key="top_nav_logout"):
         st.session_state["autenticato"] = False
         st.rerun()
+
+# Intestazione contestuale subito sotto la barra (Home Page vs Modulo Interno)
+if scelta_modulo == "🏠 Home Page":
+    st.session_state["cronologia_moduli"] = []
+    st.markdown("""
+    <div style='padding: 6px 0 4px 0;'>
+        <h1 style='margin:0; font-size: 2.0rem; color: #f8fafc;'>ANALISI QUANTISTICA DEI MERCATI</h1>
+        <p style='margin:2px 0 0 0; color: #94a3b8; font-size: 14px;'>Sala Operativa Quantitativa, Monitor Alert & Rotazione Capitali</p>
+    </div>
+    """, unsafe_allow_html=True)
+else:
+    bar_sub1, bar_sub2 = st.columns([1.3, 3.7])
+    with bar_sub1:
+        crono = st.session_state.get("cronologia_moduli", [])
+        if len(crono) > 0:
+            prev_mod = crono[-1]
+            def _torna_indietro():
+                if st.session_state["cronologia_moduli"]:
+                    dest_back = st.session_state["cronologia_moduli"].pop()
+                    st.session_state["modulo_attivo"] = dest_back
+                    st.session_state["menu_navigazione_moduli"] = dest_back
+            nome_breve_prev = prev_mod.split(" ", 1)[1] if " " in prev_mod else prev_mod
+            st.button(
+                f"⬅️ Torna a {nome_breve_prev}",
+                type="secondary",
+                use_container_width=True,
+                key=f"btn_back_prev_{scelta_modulo}",
+                on_click=_torna_indietro
+            )
+    with bar_sub2:
+        st.title(f"{scelta_modulo}")
+
 
 # Gestione Ricerca Globale Istantanea (Ticker o Nome Studio)
 if cerca_globale:
