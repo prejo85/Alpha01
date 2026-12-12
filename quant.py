@@ -2664,11 +2664,13 @@ if scelta_modulo == "🏠 Home Page":
         for idx_cat, (nome_cat, info_cat) in enumerate(riga_cat):
             with cols_cat[idx_cat]:
                 elenco_nomi = " • ".join([m["titolo"].split(" ", 1)[1] for m in info_cat["moduli"]])
+                num_studi_reali = len(info_cat["moduli"])
+                badge_auto = f"{num_studi_reali} Studi Attivi" if num_studi_reali != 1 else "1 Studio Attivo"
                 st.markdown(f"""
                 <div style='background: linear-gradient(145deg, rgba(15, 23, 42, 0.85) 0%, rgba(17, 24, 39, 0.95) 100%); border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 14px; padding: 18px; min-height: 185px; margin-bottom: 10px; box-shadow: 0 6px 20px rgba(0,0,0,0.35);'>
                     <div style='display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;'>
                         <span style='font-size: 16px; font-weight: 700; color: #38bdf8;'>{nome_cat}</span>
-                        <span style='background: rgba(56, 189, 248, 0.15); color: #7dd3fc; font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 999px;'>{info_cat['badge']}</span>
+                        <span style='background: rgba(56, 189, 248, 0.15); color: #7dd3fc; font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 999px; white-space: nowrap;'>{badge_auto}</span>
                     </div>
                     <div style='font-size: 13px; color: #cbd5e1; line-height: 1.5; margin-bottom: 12px;'>{info_cat['sottotitolo']}</div>
                     <div style='font-size: 11.5px; color: #94a3b8; border-top: 1px solid rgba(148, 163, 184, 0.15); padding-top: 8px;'>
