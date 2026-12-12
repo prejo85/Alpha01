@@ -1650,7 +1650,8 @@ opzioni_menu = [
     "🛡️ Screener Indici & VIX",
     "📉 Drop Giornaliero Cumulato",
     "🤖 Esecuzione OMS / EMS (Bracket API)",
-    "📐 Strategia CHoCH + BOS + Fibonacci",    
+    "📐 Strategia CHoCH + BOS + Fibonacci",  
+    "📊 Comparazione Asset",  
 ]
 
 if "modulo_attivo" not in st.session_state:
@@ -1986,6 +1987,12 @@ descrizioni_moduli = {
         "e **Rischio Statistico** (Shuffle Drift, Ergodicità/Kelly, Volatilità/Poisson, Monte Carlo VaR 95%) in uno **Score 0–100**, "
         "mostrando lo studio completo e gli 8 grafici per ogni titolo cliccato."
     ),
+    "📊 Comparazione Asset": (
+        "**Dashboard Interattiva Multi-Asset:** Confronta asset finanziari su lunghe serie storiche (anche dal 1950). "
+        "Include scorciatoie rapide, checklist dinamica con Export/Import CSV, Price Comparison in scala logaritmica, "
+        "Rolling Returns (1–20 anni), distribuzione rendimenti, curva Drawdown Underwater e Heatmap di correlazione."
+    ),
+
 }
 
 if scelta_modulo in descrizioni_moduli:
@@ -2538,6 +2545,11 @@ if scelta_modulo == "🏠 Home Page":
                     "titolo": "⚖️ Gestione Portafoglio Live (Gross/Net & Corr)",
                     "desc": "Monitora esposizione Lorda/Netta, correlazione live tra posizioni aperte e ribilanciamento Risk-Parity.",
                     "key_btn": "go_pf_live_cat"
+                },
+                {
+                    "titolo": "📊 Comparazione Asset",
+                    "desc": "Confronto storico multi-asset (dal 1950): scala log, Rolling Returns 1–20Y, Drawdown Underwater e Heatmap.",
+                    "key_btn": "go_comp_asset"
                 },
             ]
         },
@@ -10527,3 +10539,334 @@ if scelta_modulo == "🤖 Esecuzione OMS / EMS (Bracket API)":
             if st.button("🗑️ Svuota Coda Ordini", use_container_width=True, key="t40_btn_clear_log"):
                 st.session_state["oms_order_log"] = []
                 st.rerun()        
+
+# ==============================================================================
+# MODULO AUTONOMO: COMPARAZIONE ASSET MULTI-ORIZZONTE (PARTE 1/3)
+# ==============================================================================
+if scelta_modulo == "📊 Comparazione Asset":
+
+    st.subheader("📊 Comparazione Asset — Analisi Storica Multi-Orizzonte & Correlazione")
+
+    with st.expander("📖 Guida Rapida: Come Funziona e Come Leggere i 6 Output", expanded=False):
+        st.markdown("""
+        * **Scorciatoie & Watchlist Dinamica:** Usa i pulsanti rapidi (`SPX`, `NDX`, `Oro`, `BTC`, ecc.) oppure aggiungi/rimuovi singoli ticker e salva la tua lista in CSV.
+        * **Data di Inizio (default 01/01/1950):** Allinea automaticamente il confronto alla data scelta (o alla prima quotazione disponibile per gli asset più recenti).
+        * **1. Price Comparison (Log Scale):** Confronta la crescita percentuale partendo da Base 100 senza distorsioni tra prezzi bassi e alti.
+        * **2. Rolling Returns (1–20 anni) & Distribuzione:** Mostra la costanza dei rendimenti annualizzati su finestre mobili e la loro dispersione statistica.
+        * **3. Drawdown Storico (Underwater) & Max Underwater (gg):** Misura la profondità dei crolli e il numero massimo di giorni passati sotto il picco precedente.
+        * **4. Heatmap di Correlazione:** Evidenzia quali strumenti si muovono insieme (`+1`) e quali fungono da copertura (`-1`).
+        """)
+
+    if "comp_asset_watchlist" not in st.session_state:
+        st.session_state["comp_asset_watchlist"] = ["^GSPC", "^NDX", "GC=F", "TLT", "BTC-USD"]
+
+    SCORCIATOIE_COMP = {
+        "🌐 Macro Cross-Asset (S&P 500, Nasdaq, Oro, Bond, BTC)": ["^GSPC", "^NDX", "GC=F", "TLT", "BTC-USD"],
+        "🇺🇸 Indici USA Storici (S&P 500, Dow Jones, Nasdaq, Russell)": ["^GSPC", "^DJI", "^IXIC", "^RUT"],
+        "🇪🇺 Indici Europa vs USA (S&P 500, DAX, FTSE MIB, CAC 40)": ["^GSPC", "^GDAXI", "FTSEMIB.MI", "^FCHI"],
+        "💻 Big Tech & Semiconduttori (AAPL, MSFT, NVDA, AMZN, GOOGL)": ["AAPL", "MSFT", "NVDA", "AMZN", "GOOGL"],
+        "🛢️ Materie Prime & Valute (Oro, Argento, Petrolio WTI, EUR/USD)": ["GC=F", "SI=F", "CL=F", "EURUSD=X"],
+    }
+
+    sc_col1, sc_col2 = st.columns([2.2, 1.0])
+    with sc_col1:
+        preset_comp_sel = st.selectbox(
+            "⚡ Scorciatoie Panieri Rapidi:",
+            options=list(SCORCIATOIE_COMP.keys()),
+            key="comp_preset_sel"
+        )
+    with sc_col2:
+        st.markdown("<div style='padding-top: 28px;'></div>", unsafe_allow_html=True)
+        if st.button("📥 Carica Paniere Selezionato", use_container_width=True, key="comp_btn_load_preset"):
+            st.session_state["comp_asset_watchlist"] = list(SCORCIATOIE_COMP[preset_comp_sel])
+            st.rerun()
+
+    with st.container(border=True):
+        st.markdown("##### 🗂️ Lista Asset Personalizzata & Gestione CSV")
+        add_c1, add_c2, add_c3 = st.columns([1.4, 0.8, 1.8])
+        with add_c1:
+            nuovo_tk_comp = st.text_input(
+                "Aggiungi Ticker (es. AAPL, ^GSPC, GC=F, ENEL.MI):",
+                value="",
+                placeholder="Scrivi simbolo e premi Aggiungi...",
+                key="comp_add_tk_in"
+            ).strip().upper()
+        with add_c2:
+            st.markdown("<div style='padding-top: 28px;'></div>", unsafe_allow_html=True)
+            if st.button("➕ Aggiungi", use_container_width=True, key="comp_btn_add_tk"):
+                if nuovo_tk_comp and nuovo_tk_comp not in st.session_state["comp_asset_watchlist"]:
+                    st.session_state["comp_asset_watchlist"].append(nuovo_tk_comp)
+                    st.rerun()
+        with add_c3:
+            st.markdown("<div style='padding-top: 28px;'></div>", unsafe_allow_html=True)
+            if st.button("🗑️ Svuota Lista", use_container_width=True, key="comp_btn_clear_list"):
+                st.session_state["comp_asset_watchlist"] = []
+                st.rerun()
+
+        asset_attivi_comp = st.multiselect(
+            "✅ Checklist Asset Attivi nel Confronto (deseleziona per escludere temporaneamente):",
+            options=st.session_state["comp_asset_watchlist"],
+            default=st.session_state["comp_asset_watchlist"],
+            key="comp_checklist_active"
+        )
+
+        csv_c1, csv_c2, csv_c3 = st.columns([1.1, 1.3, 1.6])
+        with csv_c1:
+            df_wl_export = pd.DataFrame({"Ticker": st.session_state["comp_asset_watchlist"]})
+            st.download_button(
+                "📤 Esporta Watchlist (CSV)",
+                data=df_wl_export.to_csv(index=False).encode("utf-8"),
+                file_name="watchlist_comparazione_asset.csv",
+                mime="text/csv",
+                use_container_width=True
+            )
+        with csv_c2:
+            up_wl_csv = st.file_uploader("📥 Importa CSV Watchlist:", type=["csv"], label_visibility="collapsed", key="comp_up_csv")
+            if up_wl_csv is not None:
+                try:
+                    df_imp = pd.read_csv(up_wl_csv)
+                    col_t = "Ticker" if "Ticker" in df_imp.columns else df_imp.columns[0]
+                    tks_imp = [str(x).strip().upper() for x in df_imp[col_t].dropna().tolist() if str(x).strip()]
+                    if tks_imp:
+                        st.session_state["comp_asset_watchlist"] = list(dict.fromkeys(tks_imp))
+                        st.toast(f"Importati {len(tks_imp)} ticker dal CSV!", icon="✅")
+                        st.rerun()
+                except Exception as ex_c:
+                    st.error(f"Errore lettura CSV: {ex_c}")
+        with csv_c3:
+            incolla_raw = st.text_input(
+                "Oppure Copia & Incolla lista (separati da virgola):",
+                value="",
+                placeholder="Es: SPY, QQQ, GLD, TLT",
+                label_visibility="collapsed",
+                key="comp_paste_raw"
+            )
+            if incolla_raw.strip():
+                tks_p = [t.strip().upper() for t in incolla_raw.split(",") if t.strip()]
+                if tks_p and set(tks_p) != set(st.session_state["comp_asset_watchlist"]):
+                    st.session_state["comp_asset_watchlist"] = list(dict.fromkeys(tks_p))
+                    st.rerun()
+    # ==========================================================================
+    # MODULO AUTONOMO: COMPARAZIONE ASSET MULTI-ORIZZONTE (PARTE 2/3)
+    # ==========================================================================
+    p_c1, p_c2, p_c3 = st.columns([1.1, 1.3, 1.1])
+    with p_c1:
+        data_inizio_comp = st.date_input(
+            "📅 Data di Inizio Analisi:",
+            value=pd.to_datetime("1950-01-01"),
+            min_value=pd.to_datetime("1920-01-01"),
+            max_value=pd.Timestamp.now().date(),
+            key="comp_start_date"
+        )
+    with p_c2:
+        mappa_roll_comp = {
+            "1 Anno (252g)": 252,
+            "2 Anni (504g)": 504,
+            "5 Anni (1260g)": 1260,
+            "10 Anni (2520g)": 2520,
+            "15 Anni (3780g)": 3780,
+            "20 Anni (5040g)": 5040,
+        }
+        roll_scelta_comp = st.selectbox(
+            "🔄 Finestra Rolling Returns:",
+            options=list(mappa_roll_comp.keys()),
+            index=2,
+            key="comp_roll_sel"
+        )
+        win_roll_days = mappa_roll_comp[roll_scelta_comp]
+    with p_c3:
+        allineamento_comune = st.checkbox(
+            "🔗 Allinea alla data comune più recente",
+            value=False,
+            help="Se attivo, taglia lo storico di tutti gli asset alla data di nascita del titolo più giovane.",
+            key="comp_align_common"
+        )
+
+    @st.cache_data(ttl=3600, show_spinner=False)
+    def _scarica_storico_comp(tickers_tuple, start_str):
+        raw_d = yf.download(
+            tickers=list(tickers_tuple),
+            start=start_str,
+            interval="1d",
+            auto_adjust=True,
+            progress=False
+        )
+        if raw_d is None or raw_d.empty:
+            return pd.DataFrame()
+        if isinstance(raw_d.columns, pd.MultiIndex):
+            df_c = raw_d["Close"].copy()
+        elif "Close" in raw_d.columns:
+            df_c = raw_d[["Close"]].rename(columns={"Close": tickers_tuple[0]})
+        else:
+            df_c = raw_d.copy()
+        if isinstance(df_c, pd.Series):
+            df_c = df_c.to_frame(name=tickers_tuple[0])
+        df_c.index = pd.to_datetime(df_c.index).tz_localize(None)
+        return df_c.sort_index().ffill()
+
+    if st.button("🚀 Avvia Comparazione Storica Multi-Asset", type="primary", use_container_width=True, key="comp_btn_run"):
+        if not asset_attivi_comp:
+            st.error("❌ Seleziona almeno un asset nella checklist per avviare l'analisi.")
+            st.stop()
+
+        with st.spinner(f"Download serie storiche dal {data_inizio_comp.strftime('%d/%m/%Y')} ed elaborazione metriche..."):
+            df_comp = _scarica_storico_comp(tuple(asset_attivi_comp), data_inizio_comp.strftime("%Y-%m-%d"))
+
+        if df_comp.empty:
+            st.error("❌ Nessun dato trovato per i ticker selezionati.")
+            st.stop()
+
+        trovati = [c for c in asset_attivi_comp if c in df_comp.columns and df_comp[c].dropna().shape[0] > 10]
+        mancanti = [c for c in asset_attivi_comp if c not in trovati]
+        if mancanti:
+            st.warning(f"⚠️ Ticker non disponibili o con storico insufficiente (esclusi): **{', '.join(mancanti)}**")
+        if not trovati:
+            st.stop()
+
+        df_comp = df_comp[trovati].dropna(how="all")
+        if allineamento_comune:
+            df_comp = df_comp.dropna(how="any")
+
+        st.markdown("##### 📈 1. Price Comparison (Base 100 — Scala Logaritmica)")
+        fig_c_log = grp.Figure()
+        for tk in trovati:
+            s_v = df_comp[tk].dropna()
+            if len(s_v) > 2:
+                fig_c_log.add_trace(grp.Scatter(
+                    x=s_v.index,
+                    y=(s_v / float(s_v.iloc[0])) * 100.0,
+                    mode="lines",
+                    name=f"{tk} ({s_v.index[0].strftime('%Y')})"
+                ))
+        fig_c_log.update_layout(
+            template="plotly_dark",
+            yaxis_type="log",
+            yaxis_title="Indice Base 100 (Log)",
+            height=430,
+            margin=dict(l=20, r=20, t=20, b=20),
+            legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1)
+        )
+        applica_crosshair_tv(fig_c_log, hovermode="x", sync_all_x=False)
+        st.plotly_chart(fig_c_log, use_container_width=True, key="comp_chart_log", config={"scrollZoom": True})
+
+        st.markdown(f"##### 🔄 2. Rolling Returns Annui ({roll_scelta_comp}) & Distribuzione")
+        col_r1, col_r2 = st.columns([1.45, 1.0])
+        fig_c_roll = grp.Figure()
+        fig_c_hist = grp.Figure()
+        anni_f = win_roll_days / 252.0
+
+        for tk in trovati:
+            s_v = df_comp[tk].dropna()
+            if len(s_v) > win_roll_days:
+                r_roll = (((s_v / s_v.shift(win_roll_days)) ** (1.0 / anni_f)) - 1.0) * 100.0
+                r_roll = r_roll.dropna()
+                fig_c_roll.add_trace(grp.Scatter(x=r_roll.index, y=r_roll, mode="lines", name=tk))
+                fig_c_hist.add_trace(grp.Histogram(x=r_roll, name=tk, opacity=0.55, nbinsx=35))
+
+        with col_r1:
+            fig_c_roll.add_hline(y=0, line_dash="dash", line_color="rgba(255,255,255,0.35)")
+            fig_c_roll.update_layout(
+                template="plotly_dark",
+                yaxis_title="CAGR Mobile (%)",
+                height=370,
+                margin=dict(l=15, r=15, t=20, b=15),
+                legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1)
+            )
+            applica_crosshair_tv(fig_c_roll, hovermode="x", sync_all_x=False)
+            st.plotly_chart(fig_c_roll, use_container_width=True, key="comp_chart_roll", config={"scrollZoom": True})
+
+        with col_r2:
+            fig_c_hist.update_layout(
+                template="plotly_dark",
+                barmode="overlay",
+                xaxis_title="Rendimento Annuo (%)",
+                height=370,
+                margin=dict(l=15, r=15, t=20, b=15),
+                showlegend=False
+            )
+            st.plotly_chart(fig_c_hist, use_container_width=True, key="comp_chart_hist", config={"scrollZoom": True})
+        # ======================================================================
+        # MODULO AUTONOMO: COMPARAZIONE ASSET MULTI-ORIZZONTE (PARTE 3/3)
+        # ======================================================================
+        st.markdown("##### 🌊 3. Drawdown Storico (Curva Underwater %)")
+        fig_c_uw = grp.Figure()
+        righe_stat_comp = []
+
+        for tk in trovati:
+            s_v = df_comp[tk].dropna()
+            if len(s_v) < 20:
+                continue
+            picco = s_v.cummax()
+            dd_s = ((s_v - picco) / picco) * 100.0
+            fig_c_uw.add_trace(grp.Scatter(x=dd_s.index, y=dd_s, mode="lines", name=tk))
+
+            sotto_picco = (s_v < picco).values
+            max_gg_uw, curr_gg = 0, 0
+            for fl in sotto_picco:
+                if fl:
+                    curr_gg += 1
+                    if curr_gg > max_gg_uw:
+                        max_gg_uw = curr_gg
+                else:
+                    curr_gg = 0
+
+            def _perf_finestra(gg):
+                if len(s_v) > gg:
+                    return f"{((float(s_v.iloc[-1]) / float(s_v.iloc[-gg - 1])) - 1.0) * 100.0:+.1f}%"
+                return "N/D"
+
+            anni_tot = max(0.1, len(s_v) / 252.0)
+            cagr_tot = (((float(s_v.iloc[-1]) / float(s_v.iloc[0])) ** (1.0 / anni_tot)) - 1.0) * 100.0
+
+            righe_stat_comp.append({
+                "Ticker": tk,
+                "Inizio Dati": s_v.index[0].strftime("%Y-%m-%d"),
+                "CAGR Storico": f"{cagr_tot:+.2f}%",
+                "1Y": _perf_finestra(252),
+                "2Y": _perf_finestra(504),
+                "5Y": _perf_finestra(1260),
+                "10Y": _perf_finestra(2520),
+                "15Y": _perf_finestra(3780),
+                "20Y": _perf_finestra(5040),
+                "Max Drawdown": f"{float(dd_s.min()):.1f}%",
+                "Max Underwater (gg)": f"{max_gg_uw} gg"
+            })
+
+        fig_c_uw.update_layout(
+            template="plotly_dark",
+            yaxis_title="Drawdown (%)",
+            height=360,
+            margin=dict(l=20, r=20, t=20, b=20),
+            legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1)
+        )
+        applica_crosshair_tv(fig_c_uw, hovermode="x", sync_all_x=False)
+        st.plotly_chart(fig_c_uw, use_container_width=True, key="comp_chart_uw", config={"scrollZoom": True})
+
+        st.markdown("##### 📋 4. Rendimenti Periodici (1Y → 20Y) & Massimo Periodo Underwater")
+        st.dataframe(pd.DataFrame(righe_stat_comp), use_container_width=True, hide_index=True)
+
+        if len(trovati) >= 2:
+            st.markdown("##### 🔥 5. Heatmap di Correlazione tra Asset (-1 a +1)")
+            rets_c = df_comp[trovati].pct_change().dropna(how="all")
+            corr_c = rets_c.corr(min_periods=20).fillna(0.0)
+            z_c = corr_c.values.astype(float)
+
+            fig_c_hm = grp.Figure(data=grp.Heatmap(
+                z=z_c,
+                x=list(corr_c.columns),
+                y=list(corr_c.index),
+                colorscale="RdBu",
+                zmin=-1.0,
+                zmax=1.0,
+                text=np.round(z_c, 2).astype(str),
+                texttemplate="%{text}",
+                textfont=dict(size=12, color="white"),
+                showscale=True
+            ))
+            fig_c_hm.update_layout(
+                template="plotly_dark",
+                height=420,
+                margin=dict(l=20, r=20, t=20, b=20),
+                yaxis=dict(autorange="reversed")
+            )
+            st.plotly_chart(fig_c_hm, use_container_width=True, key="comp_chart_heatmap", config={"scrollZoom": True})
