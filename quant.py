@@ -10897,3 +10897,260 @@ if scelta_modulo == "📊 Comparazione Asset":
                 yaxis=dict(autorange="reversed")
             )
             st.plotly_chart(fig_c_hm, use_container_width=True, key="comp_chart_heatmap", config={"scrollZoom": True})
+
+# ==============================================================================
+# MODULO: AZIENDE DA COMA — COMPOUNDER SECOLARI & STUDIO ECCESSI (PARTE 1/3)
+# ==============================================================================
+if scelta_modulo == "💤 Aziende da Coma":
+
+    st.subheader("💤 Aziende da Coma — Screener Compounder ≥20Y, Triple-POC & Studio Eccessi")
+
+    with st.expander("📖 Guida Operativa: I 4 Filtri di Selezione & Studio degli Eccessi", expanded=False):
+        st.markdown("""
+        * **1. Storico $\ge 20$ Anni:** Scarta automaticamente i titoli giovani; accetta solo società che hanno superato almeno due decenni di cicli di mercato.
+        * **2. Triple-POC Sempre Sotto il Prezzo:** Verifica che **POC Storico**, **POC dall'ATH** e **POC Recente (90g)** siano tutti sotto la quotazione attuale (nessuna resistenza volumetrica sopra la testa).
+        * **3. Rolling Returns 5 Anni (1.260g) Positivi:** Calcola tutte le finestre mobili a 5 anni della storia del titolo e verifica che abbiano chiuso in positivo (default **100% delle finestre**).
+        * **4. Studio degli Eccessi (Z-Score, RSI, SMA 200):** Misura se il titolo sta attraversando una fase di pausa/ritracciamento (**"in coma"** — Z-Score negativo o RSI scarico) per comprarlo a sconto, oppure se è in **eccesso euforico**.
+        """)
+
+    cm_c1, cm_c2, cm_c3 = st.columns(3)
+    with cm_c1:
+        coma_macro = st.selectbox("1️⃣ Macro Mercato:", list(GERARCHIA_MERCATI.keys()), key="coma_macro_sel")
+    with cm_c2:
+        coma_borse = list(GERARCHIA_MERCATI[coma_macro].keys())
+        coma_borsa = st.selectbox("2️⃣ Borsa / Indice:", coma_borse, key=f"coma_borsa_{coma_macro}")
+    with cm_c3:
+        coma_caps = GERARCHIA_MERCATI[coma_macro][coma_borsa]
+        coma_cap = st.selectbox("3️⃣ Capitalizzazione:", coma_caps, key=f"coma_cap_{coma_macro}_{coma_borsa}")
+
+    coma_tickers_str, coma_fonte = scarica_paniere_universale(coma_macro, coma_borsa, coma_cap)
+    st.caption(f"📌 **{coma_macro} — {coma_borsa} ({coma_cap})** | {coma_fonte}")
+
+    f_cm1, f_cm2, f_cm3, f_cm4 = st.columns(4)
+    with f_cm1:
+        coma_min_anni = st.number_input("Storico Minimo (Anni):", min_value=10, max_value=40, value=20, step=1, key="coma_min_yrs")
+    with f_cm2:
+        coma_min_wr5y = st.slider("Rolling 5Y Positivi Min (%):", min_value=80, max_value=100, value=100, step=5, key="coma_wr5y_sl")
+    with f_cm3:
+        coma_max_tk = st.slider("Max Titoli da Scansionare:", min_value=20, max_value=500, value=100, step=20, key="coma_max_tk_sl")
+    with f_cm4:
+        st.markdown("<div style='padding-top: 28px;'></div>", unsafe_allow_html=True)
+        coma_solo_promosse = st.checkbox("✅ Mostra solo Aziende Promosse", value=True, key="coma_chk_pass")
+
+    coma_custom_tk = st.text_input(
+        "Ticker specifici opzionali (lascia vuoto per scansionare il paniere selezionato):",
+        value="",
+        placeholder="Es: SO, HEI, WTW, FAST, CPRT, LIN, AME, APD, DCI, ORLY, APH",
+        key="coma_custom_in"
+    ).strip().upper()
+    # ==========================================================================
+    # MODULO: AZIENDE DA COMA — MOTORE DI SCREENING (PARTE 2/3)
+    # ==========================================================================
+    if st.button("💤 Avvia Screener 'Aziende da Coma' (≥20Y + 3 POC + Rolling 5Y + Eccessi)", type="primary", use_container_width=True, key="coma_btn_run"):
+        lista_target_cm = [t.strip().upper() for t in coma_custom_tk.split(",") if t.strip()] if coma_custom_tk else [t.strip().upper() for t in coma_tickers_str.split(",") if t.strip()][:coma_max_tk]
+
+        if not lista_target_cm:
+            st.error("❌ Nessun ticker valido trovato.")
+            st.stop()
+
+        min_giorni_req = int(coma_min_anni * 252)
+        win_5y = 1260
+        risultati_coma = []
+        barra_cm = st.progress(0.0, text="Download serie storiche secolari (MAX)...")
+
+        for i in range(0, len(lista_target_cm), 25):
+            blocco = lista_target_cm[i:i + 25]
+            barra_cm.progress(min(1.0, (i + len(blocco)) / len(lista_target_cm)), text=f"Analisi batch {i + 1}–{min(i + len(blocco), len(lista_target_cm))} di {len(lista_target_cm)}...")
+            try:
+                raw_cm = yf.download(
+                    tickers=blocco,
+                    period="max",
+                    interval="1d",
+                    group_by="ticker",
+                    auto_adjust=False,
+                    threads=False,
+                    progress=False
+                )
+            except Exception:
+                continue
+
+            for tk in blocco:
+                try:
+                    if isinstance(raw_cm.columns, pd.MultiIndex):
+                        if tk not in raw_cm.columns.get_level_values(0):
+                            continue
+                        df_t = raw_cm[tk].dropna(subset=["Close", "High", "Low", "Volume"])
+                    else:
+                        df_t = raw_cm.dropna(subset=["Close", "High", "Low", "Volume"])
+
+                    n_bars = len(df_t)
+                    anni_storico = round(n_bars / 252.0, 1)
+                    if n_bars < min_giorni_req:
+                        continue
+
+                    c_s = df_t["Close"].astype(float)
+                    h_s = df_t["High"].astype(float)
+                    p_now = float(c_s.iloc[-1])
+                    ath_val = float(h_s.max())
+                    dd_ath = ((p_now - ath_val) / ath_val) * 100.0 if ath_val > 0 else 0.0
+
+                    # 1. Calcolo 3 POC (Storico, Dall'ATH, Recente 90g)
+                    p_stor, _, _, _, _ = calc_vp(df_t, div=90)
+                    d_ath = h_s.idxmax()
+                    df_ath = df_t.loc[d_ath:] if len(df_t.loc[d_ath:]) >= 10 else df_t.tail(15)
+                    p_ath, _, _, _, _ = calc_vp(df_ath, div=70)
+                    p_rec, _, _, _, _ = calc_vp(df_t.tail(90), div=60)
+
+                    if None in (p_stor, p_ath, p_rec):
+                        continue
+
+                    tutti_poc_sotto = (p_now > p_stor) and (p_now > p_ath) and (p_now > p_rec)
+                    dist_min_poc = min(
+                        ((p_now - p_stor) / p_stor) * 100.0,
+                        ((p_now - p_ath) / p_ath) * 100.0,
+                        ((p_now - p_rec) / p_rec) * 100.0
+                    )
+
+                    # 2. Rolling Returns 5 Anni (1260g)
+                    roll_5y = (((c_s / c_s.shift(win_5y)) ** (1.0 / 5.0)) - 1.0) * 100.0
+                    roll_5y = roll_5y.dropna()
+                    if roll_5y.empty:
+                        continue
+                    pct_pos_5y = float((roll_5y > 0).mean() * 100.0)
+                    min_roll_5y = float(roll_5y.min())
+                    med_roll_5y = float(roll_5y.median())
+
+                    # 3. Studio degli Eccessi (Z-Score 50g, RSI 14, Distanza SMA 200)
+                    ma50 = c_s.rolling(50).mean()
+                    sd50 = c_s.rolling(50).std().replace(0, 1e-6)
+                    z_now = float(((c_s - ma50) / sd50).iloc[-1])
+
+                    dc = c_s.diff()
+                    rsi_now = float((100.0 - (100.0 / (1.0 + dc.where(dc > 0, 0).rolling(14).mean() / (-dc.where(dc < 0, 0)).rolling(14).mean().replace(0, 1e-5)))).iloc[-1])
+
+                    sma200 = float(c_s.rolling(200).mean().iloc[-1])
+                    dist_sma200 = ((p_now - sma200) / sma200) * 100.0 if sma200 > 0 else 0.0
+
+                    if z_now <= -1.2 or rsi_now <= 40.0:
+                        stato_eccesso = "💤 IN COMA / SCARICO (Opportunità)"
+                    elif z_now >= 1.8 or rsi_now >= 72.0:
+                        stato_eccesso = "🔥 ECCESSO EUFORICO (Attendi ritraccio)"
+                    else:
+                        stato_eccesso = "🟢 EQUILIBRIO / TREND ORDINATO"
+
+                    promossa = tutti_poc_sotto and (pct_pos_5y >= float(coma_min_wr5y))
+
+                    risultati_coma.append({
+                        "Ticker": tk,
+                        "Descrizione": _ottieni_descrizione_ticker(tk),
+                        "Esito Filtri": "✅ PROMOSSA" if promossa else "❌ SCARTATA",
+                        "_promossa": promossa,
+                        "Anni Storico": anni_storico,
+                        "Prezzo": round(p_now, 2),
+                        "3 POC Sotto Prezzo": "🟢 SÌ (Tutti e 3)" if tutti_poc_sotto else "🔴 NO",
+                        "Margine POC Più Vicino %": round(dist_min_poc, 2),
+                        "Roll 5Y Positivi %": round(pct_pos_5y, 1),
+                        "Min Roll 5Y (CAGR %)": round(min_roll_5y, 2),
+                        "Mediana Roll 5Y %": round(med_roll_5y, 2),
+                        "Regime Eccesso": stato_eccesso,
+                        "Z-Score (50)": round(z_now, 2),
+                        "RSI (14)": round(rsi_now, 1),
+                        "Dist. SMA200 %": round(dist_sma200, 1),
+                        "DD ATH %": round(dd_ath, 2)
+                    })
+                except Exception:
+                    continue
+
+        barra_cm.empty()
+        st.session_state["coma_df_cache"] = pd.DataFrame(risultati_coma) if risultati_coma else pd.DataFrame()
+        st.session_state["coma_scan_lbl"] = f"{coma_macro} — {coma_borsa}"
+    # ==========================================================================
+    # MODULO: AZIENDE DA COMA — TABELLA & STUDIO GRAFICO ECCESSI (PARTE 3/3)
+    # ==========================================================================
+    if "coma_df_cache" in st.session_state:
+        df_cm_all = st.session_state["coma_df_cache"].copy()
+        if df_cm_all.empty:
+            st.warning("⚠️ Nessun titolo nel paniere possiede lo storico minimo richiesto.")
+        else:
+            df_cm_view = df_cm_all[df_cm_all["_promossa"]].copy() if coma_solo_promosse else df_cm_all.copy()
+            df_cm_view = df_cm_view.sort_values(by=["_promossa", "Z-Score (50)"], ascending=[False, True]).reset_index(drop=True)
+
+            n_prom = int(df_cm_all["_promossa"].sum())
+            st.success(f"📊 **{st.session_state.get('coma_scan_lbl', '')}:** Su **{len(df_cm_all)}** titoli con ≥{coma_min_anni} anni di storico, **{n_prom}** soddisfano tutti i criteri!")
+
+            if not df_cm_view.empty:
+                st.caption("💡 Clicca su una riga per aprire lo **Studio degli Eccessi, i 3 POC e la Curva Rolling 5Y** del titolo.")
+                ev_cm = st.dataframe(
+                    df_cm_view.drop(columns=["_promossa"]),
+                    use_container_width=True,
+                    hide_index=True,
+                    on_select="rerun",
+                    selection_mode="single-row",
+                    key="coma_tabella_interattiva"
+                )
+
+                sel_cm = ev_cm.get("selection", {}).get("rows", []) if isinstance(ev_cm, dict) else getattr(ev_cm.selection, "rows", [])
+                idx_cm_sel = sel_cm[0] if (len(sel_cm) > 0 and sel_cm[0] < len(df_cm_view)) else 0
+                riga_cm = df_cm_view.iloc[idx_cm_sel]
+                tk_cm_foc = str(riga_cm["Ticker"])
+
+                st.markdown("---")
+                hc_cm1, hc_cm2 = st.columns([2.5, 1.1])
+                with hc_cm1:
+                    st.markdown(f"#### 🔍 Radiografia Storica & Studio degli Eccessi: **{tk_cm_foc}** — *{riga_cm['Descrizione']}*")
+                with hc_cm2:
+                    def _go_tv_cm(s_tk=tk_cm_foc):
+                        st.session_state["tv_test_tk"] = s_tk
+                        st.session_state["menu_navigazione_moduli"] = "🧪 TradingView Pro"
+                        st.session_state["jump_to_modulo"] = "🧪 TradingView Pro"
+                    st.button(f"🧪 Apri {tk_cm_foc} su TradingView Pro", type="primary", use_container_width=True, on_click=_go_tv_cm, key=f"btn_cm_tv_{tk_cm_foc}")
+
+                df_foc_cm = yf.download(tickers=tk_cm_foc, period="max", interval="1d", auto_adjust=False, multi_level_index=False, progress=False)
+                if df_foc_cm is not None and len(df_foc_cm) > 1260:
+                    df_foc_cm.columns = [str(c).strip() for c in df_foc_cm.columns]
+                    c_fc = df_foc_cm["Close"].astype(float).dropna()
+                    h_fc = df_foc_cm["High"].astype(float).reindex(c_fc.index).ffill()
+
+                    p_st_f, _, _, _, _ = calc_vp(df_foc_cm, div=100)
+                    p_ath_f, _, _, _, _ = calc_vp(df_foc_cm.loc[h_fc.idxmax():], div=80)
+                    p_rec_f, _, _, _, _ = calc_vp(df_foc_cm.tail(90), div=60)
+
+                    roll_5y_f = ((((c_fc / c_fc.shift(1260)) ** (1.0 / 5.0)) - 1.0) * 100.0).dropna()
+                    ma50_f = c_fc.rolling(50).mean()
+                    sd50_f = c_fc.rolling(50).std().replace(0, 1e-6)
+                    z_fc = ((c_fc - ma50_f) / sd50_f).tail(1260)
+
+                    fig_cm = make_subplots(
+                        rows=3, cols=1,
+                        shared_xaxes=False,
+                        vertical_spacing=0.08,
+                        row_heights=[0.42, 0.30, 0.28],
+                        subplot_titles=(
+                            f"1. Prezzo Storico ({tk_cm_foc} — Scala Log) & I 3 POC (Tutti Sotto il Prezzo)",
+                            "2. Rolling Returns Annui a 5 Anni (1.260g — Sempre Sopra lo Zero)",
+                            "3. Studio degli Eccessi: Z-Score (50g) ultimi 5 Anni (Sotto -1.5 = Zona Coma / Opportunità)"
+                        )
+                    )
+
+                    fig_cm.add_trace(grp.Scatter(x=c_fc.index, y=c_fc, mode="lines", name="Prezzo", line=dict(color="#38bdf8", width=1.8)), row=1, col=1)
+                    if p_st_f:
+                        fig_cm.add_hline(y=p_st_f, line_color="#ef4444", line_width=1.6, annotation_text=f"POC Storico: {p_st_f:.2f}", row=1, col=1)
+                    if p_ath_f:
+                        fig_cm.add_hline(y=p_ath_f, line_color="#f59e0b", line_dash="dash", line_width=1.6, annotation_text=f"POC ATH: {p_ath_f:.2f}", row=1, col=1)
+                    if p_rec_f:
+                        fig_cm.add_hline(y=p_rec_f, line_color="#22c55e", line_dash="dot", line_width=1.6, annotation_text=f"POC 90g: {p_rec_f:.2f}", row=1, col=1)
+
+                    fig_cm.add_trace(grp.Scatter(x=roll_5y_f.index, y=roll_5y_f, mode="lines", name="Rolling 5Y %", line=dict(color="#22c55e", width=1.8), fill="tozeroy", fillcolor="rgba(34,197,94,0.14)"), row=2, col=1)
+                    fig_cm.add_hline(y=0.0, line_color="#ef4444", line_dash="dash", row=2, col=1)
+
+                    fig_cm.add_trace(grp.Scatter(x=z_fc.index, y=z_fc, mode="lines", name="Z-Score 50g", line=dict(color="#a855f7", width=1.8)), row=3, col=1)
+                    fig_cm.add_hline(y=2.0, line_color="#ef4444", line_dash="dash", annotation_text="Eccesso Euforico (+2.0)", row=3, col=1)
+                    fig_cm.add_hline(y=0.0, line_color="rgba(255,255,255,0.3)", row=3, col=1)
+                    fig_cm.add_hline(y=-1.5, line_color="#22c55e", line_dash="dash", annotation_text="Zona Coma / Sconto (-1.5)", row=3, col=1)
+
+                    fig_cm.update_yaxes(type="log", row=1, col=1)
+                    fig_cm.update_layout(template="plotly_dark", height=760, margin=dict(l=20, r=20, t=30, b=20), showlegend=False)
+                    applica_crosshair_tv(fig_cm, hovermode="x", sync_all_x=False)
+                    st.plotly_chart(fig_cm, use_container_width=True, key=f"chart_coma_{tk_cm_foc}", config={"scrollZoom": True})
+            else:
+                st.info("Nessun titolo supera tutti i filtri contemporaneamente in questo paniere. Prova a deselezionare **✅ Mostra solo Aziende Promosse** per vedere i titoli più vicini ai criteri.")
