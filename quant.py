@@ -1844,80 +1844,125 @@ st.markdown("""
 
 logo_b64 = _get_base64_bg("logo_fmjp.png")
 
-if scelta_modulo == "🏠 Home Page":
-    st.session_state["cronologia_moduli"] = []
-    hdr_c1, hdr_c2, hdr_c3 = st.columns([0.85, 3.3, 0.85])
-    with hdr_c1:
-        if logo_b64:
-            st.markdown(
-                f"<img src='data:image/png;base64,{logo_b64}' style='width: 115px; border-radius: 12px; box-shadow: 0 4px 18px rgba(56,189,248,0.25);'>",
-                unsafe_allow_html=True
-            )
-    with hdr_c2:
-        st.markdown("""
-        <div style='padding-top: 6px;'>
-            <h1 style='margin:0; font-size: 2.1rem; color: #f8fafc;'>ANALISI QUANTISTICA DEI MERCATI</h1>
-            <p style='margin:2px 0 0 0; color: #94a3b8; font-size: 14px;'>Sala Operativa Quantitativa, Monitor Alert & Rotazione Capitali</p>
-        </div>
-        """, unsafe_allow_html=True)
-    with hdr_c3:
-        st.markdown("<div style='padding-top: 10px;'></div>", unsafe_allow_html=True)
-        if st.button("🔒 Logout", use_container_width=True, key="btn_logout_home"):
-            st.session_state["autenticato"] = False
-            st.rerun()
-else:
-    # Barra superiore in ogni modulo con Tasto Indietro allo studio precedente + Home Page
-    nav_c1, nav_c2, nav_c3 = st.columns([1.65, 2.7, 0.75])
-    with nav_c1:
-        if logo_b64:
-            st.markdown(
-                f"<div style='display:flex; align-items:center; gap:10px; margin-bottom:6px;'>"
-                f"<img src='data:image/png;base64,{logo_b64}' style='width: 40px; border-radius: 8px;'>"
-                f"<span style='color:#38bdf8; font-weight:700; font-size:13px;'>QUANTANALISYS</span></div>",
-                unsafe_allow_html=True
-            )
+# ==============================================================================
+# TOP NAVIGATION BAR WEB: RICERCA GLOBALE, MENU A TENDINA & NOTIFICHE LIVE
+# ==============================================================================
+db_al_nav, _, _ = gestisci_alert_cloud(azione="leggi")
+db_pf_nav = carica_json_cloud("posizioni_z.json")
 
-        crono = st.session_state.get("cronologia_moduli", [])
-        if len(crono) > 0:
-            prev_mod = crono[-1]
-            b_nav1, b_nav2 = st.columns([1.5, 0.9])
-            with b_nav1:
-                def _torna_indietro():
-                    if st.session_state["cronologia_moduli"]:
-                        dest_back = st.session_state["cronologia_moduli"].pop()
-                        st.session_state["modulo_attivo"] = dest_back
-                        st.session_state["menu_navigazione_moduli"] = dest_back
+notifiche_attive = []
+oggi_nav = pd.Timestamp.now().normalize()
 
-                nome_breve_prev = prev_mod.split(" ", 1)[1] if " " in prev_mod else prev_mod
-                st.button(
-                    f"⬅️ Torna a {nome_breve_prev}",
-                    type="primary",
-                    use_container_width=True,
-                    key=f"btn_back_prev_{scelta_modulo}",
-                    on_click=_torna_indietro
-                )
-            with b_nav2:
-                st.button(
-                    "🏠 Home",
-                    use_container_width=True,
-                    key=f"btn_back_home_{scelta_modulo}",
-                    on_click=lambda: naviga_a("🏠 Home Page")
-                )
+for k_n, v_n in db_al_nav.items():
+    if isinstance(v_n, dict) and v_n.get("Stato") == "ATTIVO":
+        tk_n = str(v_n.get("Ticker", "")).upper()
+        if v_n.get("Tipo_Geometria") == "vertical":
+            dt_sc = pd.to_datetime(str(v_n.get("x0", ""))[:10], errors="coerce")
+            gg_m = int((dt_sc - oggi_nav).days) if pd.notna(dt_sc) else 999
+            if gg_m <= 5:
+                notifiche_attive.append(("⏳ Scadenza", tk_n, f"{v_n.get('Regola')} (tra {gg_m}g)"))
         else:
-            st.button(
-                "🏠 Torna alla Home Page",
-                use_container_width=True,
-                key=f"btn_back_home_{scelta_modulo}",
-                on_click=lambda: naviga_a("🏠 Home Page")
-            )
+            notifiche_attive.append(("🔔 Alert", tk_n, f"{v_n.get('Regola')} ({v_n.get('Timeframe_Label', '')})"))
 
-    with nav_c2:
-        st.title(f"{scelta_modulo}")
-    with nav_c3:
-        st.markdown("<div style='padding-top: 14px;'></div>", unsafe_allow_html=True)
-        if st.button("🔒 Logout", use_container_width=True, key=f"btn_logout_{scelta_modulo}"):
-            st.session_state["autenticato"] = False
-            st.rerun()
+for k_p, v_p in db_pf_nav.items():
+    if isinstance(v_p, dict) and v_p.get("Direzione") in ["LONG", "SHORT"]:
+        notifiche_attive.append(("⚖️ Posizione", str(v_p.get("Ticker_Puro", "")).upper(), f"{v_p.get('Direzione')} {v_p.get('Taglia_Pz')} pz @ {v_p.get('Prezzo_Ingresso')}"))
+
+# Barra superiore stile Web App
+top_b1, top_b2, top_b3, top_b4, top_b5 = st.columns([1.15, 1.55, 1.45, 0.85, 0.65])
+
+with top_b1:
+    if st.button("🏠 QUANTANALISYS", use_container_width=True, key="nav_logo_home"):
+        naviga_a("🏠 Home Page")
+        st.rerun()
+
+with top_b2:
+    moduli_selezionabili = [m for m in opzioni_menu if not m.startswith(("📊 Area", "🤖 Area", "📉 Area", "💼 Area", "🔬 Area", "🎯 Area", "🧪 Area", "📡 Area"))]
+    idx_curr_m = moduli_selezionabili.index(scelta_modulo) if scelta_modulo in moduli_selezionabili else 0
+    scelta_tendina = st.selectbox(
+        "Menu Rapido Moduli:",
+        options=moduli_selezionabili,
+        index=idx_curr_m,
+        label_visibility="collapsed",
+        key="top_navbar_dropdown"
+    )
+    if scelta_tendina != scelta_modulo:
+        naviga_a(scelta_tendina)
+        st.rerun()
+
+with top_b3:
+    cerca_globale = st.text_input(
+        "Cerca Ticker o Studio:",
+        value="",
+        placeholder="🔍 Cerca ticker (es. NVDA) o studio...",
+        label_visibility="collapsed",
+        key="top_global_search"
+    ).strip()
+
+with top_b4:
+    n_not = len(notifiche_attive)
+    lbl_bell = f"🔔 ({n_not})" if n_not > 0 else "🔔 (0)"
+    with st.popover(lbl_bell, use_container_width=True):
+        st.markdown(f"##### 🔔 Centro Notifiche Live ({n_not})")
+        if notifiche_attive:
+            for tipo_n, tk_n, desc_n in notifiche_attive[:12]:
+                c_n1, c_n2 = st.columns([2.4, 1.0])
+                with c_n1:
+                    st.caption(f"**{tipo_n} • {tk_n}** — {desc_n}")
+                with c_n2:
+                    if st.button("Grafico", key=f"not_go_{tk_n}_{desc_n[:10]}"):
+                        st.session_state["tv_test_tk"] = tk_n
+                        naviga_a("🧪 TradingView Pro")
+                        st.rerun()
+        else:
+            st.info("Nessuna notifica urgente attiva.")
+
+with top_b5:
+    if st.button("🔒 Esci", use_container_width=True, key="top_nav_logout"):
+        st.session_state["autenticato"] = False
+        st.rerun()
+
+# Gestione Ricerca Globale Istantanea (Ticker o Nome Studio)
+if cerca_globale:
+    q_up = cerca_globale.upper()
+    q_low = cerca_globale.lower()
+    moduli_match = [m for m in moduli_selezionabili if q_low in m.lower()]
+
+    with st.container(border=True):
+        st.markdown(f"##### 🔎 Risultati Ricerca Rapida per `{cerca_globale}`")
+        r_s1, r_s2, r_s3, r_s4 = st.columns(4)
+        with r_s1:
+            if st.button(f"🧪 Grafico TV Pro ({q_up})", use_container_width=True, key="srch_tv"):
+                st.session_state["tv_test_tk"] = q_up
+                naviga_a("🧪 TradingView Pro")
+                st.rerun()
+        with r_s2:
+            if st.button(f"🚦 Verdetto 7-Studi ({q_up})", use_container_width=True, key="srch_verd"):
+                st.session_state["verdetto_jump_tk"] = q_up
+                naviga_a("🚦 Verdetto Quantitativo (Compra/Scarta)")
+                st.rerun()
+        with r_s3:
+            if st.button(f"🧭 Scanner 8-Pilastri ({q_up})", use_container_width=True, key="srch_8p"):
+                st.session_state["s8_custom_tk_in"] = q_up
+                naviga_a("🧭 Scanner Quantitativo 8-Pilastri")
+                st.rerun()
+        with r_s4:
+            if st.button(f"💤 Aziende da Coma ({q_up})", use_container_width=True, key="srch_coma"):
+                st.session_state["coma_custom_in"] = q_up
+                naviga_a("💤 Aziende da Coma")
+                st.rerun()
+
+        if moduli_match:
+            st.caption("📂 **Studi corrispondenti trovati:**")
+            cols_mm = st.columns(min(4, len(moduli_match)))
+            for idx_m, mod_m in enumerate(moduli_match[:4]):
+                with cols_mm[idx_m]:
+                    if st.button(mod_m, use_container_width=True, key=f"srch_mod_{idx_m}"):
+                        naviga_a(mod_m)
+                        st.rerun()
+
+st.markdown("---")
+
 
 
 # ==============================================================================
