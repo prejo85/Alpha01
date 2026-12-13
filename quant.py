@@ -2076,6 +2076,15 @@ if scelta_modulo == "🏠 Home Page":
                 "Invio Telegram": "SEMPRE (Report)",
                 "Cosa controlla / Funzione": "Pianificazione settimanale con regime S&P 500/VIX e Top 3 setup Breakout/Bottom filtrati da Random Forest AI"
             }
+            {
+                "Workflow GitHub": "Scanner Swing Trading Pro (Serale)",
+                "Script": "scanner_swing_serale.py",
+                "Orario (IT)": "18:05 (ITA) | 22:35 (USA)",
+                "Giorni": "Lun–Ven",
+                "Invio Telegram": "Solo su segnale",
+                "Cosa controlla / Funzione": "Checklist 4 Fasi (Fondamentali 5 min, Anti-Gap Earnings > 15g, POC 90g, Rottura Max 10g Marubozu/Engulfing e Position Sizing)"
+            },
+
         ])
         st.dataframe(df_bot_info, use_container_width=True, hide_index=True)
         st.caption("⏱️ Nota: nei momenti di punta GitHub Actions può impiegare 3–10 minuti per avviare il job dalla coda.")
