@@ -1,0 +1,41 @@
+name: Scanner Swing Trading Pro (Serale)
+
+on:
+  schedule:
+    - cron: "5 17 * * 1-5"
+    - cron: "35 21 * * 1-5"
+  workflow_dispatch:
+
+jobs:
+  run-swing-scanner:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          pip install --upgrade pip
+          pip install yfinance pandas numpy requests
+
+      - name: Esegui Scanner Swing Serale
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          SWING_CAPITALE: "10000"
+          SWING_RISCHIO_PCT: "1.0"
+          SWING_RR_TARGET: "2.0"
+        run: |
+          if [ "${{ github.event.schedule }}" = "5 17 * * 1-5" ]; then
+            MERCATO_SWING="ITA" python scanner_swing_serale.py
+          elif [ "${{ github.event.schedule }}" = "35 21 * * 1-5" ]; then
+            MERCATO_SWING="USA" python scanner_swing_serale.py
+          else
+            MERCATO_SWING="TUTTI" python scanner_swing_serale.py
+          fi
