@@ -11292,26 +11292,21 @@ if scelta_modulo == "💤 Aziende da Coma":
                 st.info("Nessun titolo supera tutti i filtri contemporaneamente in questo paniere. Prova a deselezionare **✅ Mostra solo Aziende Promosse** per vedere i titoli più vicini ai criteri.")
 
 # ==============================================================================
-# MODULO: CHECKLIST SWING TRADING PRO — BLOCCO 1/3 (GUIDA & CONTROLLI)
+# MODULO: CHECKLIST SWING TRADING PRO — BLOCCO 2 (GUIDA & CONTROLLI UI)
 # ==============================================================================
 if scelta_modulo == "🎯 Checklist Swing Trading Pro":
 
     st.subheader("🎯 Checklist Operativa Swing Trading (2–8 Settimane) & Piano d'Azione")
 
-    with st.expander("📖 Guida Dettagliata: Cosa Analizza Questo Studio & Come Usarlo", expanded=True):
+    with st.expander("📖 Guida Dettagliata: Cosa Analizza Questo Studio & Come Usarlo", expanded=False):
         st.markdown("""
         ### 🎯 Cosa fa questo studio e a cosa serve?
-        Trasforma la **Checklist Swing Trading a 4 Fasi** in un motore automatico che filtra i titoli ad alta reattività ed evita le trappole tipiche del trading di medio periodo (2–8 settimane):
+        Trasforma la **Checklist Swing Trading a 4 Fasi** in un motore automatico che filtra i titoli sani e reattivi ed evita le trappole tipiche del trading di medio periodo (2–8 settimane):
 
-        1. **🛡️ Fase 1 — Filtro Sicurezza (Anti-Gap & Solidità):** Scarta i titoli con trimestrale (*Earnings*) nei prossimi **15 giorni** per evitare gap notturni incontrollabili, e verifica che l'azienda sia in utile (`EPS > 0`) e ben scambiata.
-        2. **🌍 Fase 2 — Contesto & Reattività Storica:** Controlla che l'indice **S&P 500** non sia in crollo, misura l'**Esponente di Hurst (126g)** e calcola la **reattività media a 15 sedute** dopo gli eccessi ribassisti (`RSI < 30`) per preferire titoli che rimbalzano velocemente.
-        3. **⚡ Fase 3 — Trigger Tecnico & Volumi (Il Grilletto):** Non compra mai mentre il prezzo cade. Verifica il recupero del **POC Recente (90g)**, l'incrocio **Z-Score > SMA 9**, i volumi relativi (**RVOL**) e la rottura del massimo a 10 giorni con candela impulsiva (**Marubozu / Engulfing**).
-        4. **⚖️ Fase 4 — Gestione Rischio & Position Sizing:** Calcola lo **Stop Loss** (`1,5x ATR` / minimo di swing), il **Take Profit** (`R:R 1:2` o sul **POC dall'ATH** superiore) e il **numero esatto di azioni** da comprare per rischiare solo l'**1%–2% del capitale**.
-
-        ---
-
-        ### 💡 Come leggerlo
-        Puoi usare la **Scansione Multi-Paniere** per trovare i migliori setup del giorno oppure inserire un **Ticker Singolo** (es. `FFIV`). **Cliccando su qualsiasi riga della tabella**, si aprirà in basso il **Piano Operativo Narrativo** che ti spiega passo dopo passo cosa fare, i livelli esatti e la taglia da acquistare.
+        1. **🛡️ Fase 1 — Filtro Fondamentali (5 Minuti) & Anti-Gap Earnings:** Verifica crescita di **Fatturato e Utili**, **Free Cash Flow positivo**, **Debito Netto / EBITDA ≤ 3x** e blocca l'ingresso se la trimestrale dista meno di **15 giorni**.
+        2. **🌍 Fase 2 — Contesto & Reattività Storica:** Controlla che l'indice **S&P 500** non sia in crollo, misura l'**Esponente di Hurst (126g)** e calcola la variazione media a 15 sedute dopo gli eccessi ribassisti (`RSI < 30`).
+        3. **⚡ Fase 3 — Trigger Tecnico & Volumi (Il Grilletto):** Non compra mai mentre il prezzo cade. Verifica il recupero del **POC Recente (90g)**, i volumi relativi (**RVOL**) e la rottura del massimo a 10 giorni con candela impulsiva (**Marubozu / Engulfing**).
+        4. **⚖️ Fase 4 — Gestione Rischio & Position Sizing:** Calcola **Stop Loss**, **Take Profit** e **numero esatto di azioni** direttamente sul **Prezzo di Ingresso reale** (attuale se il trigger è attivo, oppure livello di breakout).
         """)
 
     sw_c1, sw_c2, sw_c3 = st.columns(3)
@@ -11348,39 +11343,117 @@ if scelta_modulo == "🎯 Checklist Swing Trading Pro":
     with f_sw2:
         st.markdown("<div style='padding-top: 28px;'></div>", unsafe_allow_html=True)
         sw_solo_verdi = st.checkbox("🟢 Mostra solo titoli con Semaforo Verde (Score ≥ 70)", value=False, key="sw_chk_solo_verdi")
-
     # ==========================================================================
-    # MODULO: CHECKLIST SWING TRADING PRO — BLOCCO 3A (FONDAMENTALI & EARNINGS)
+    # MODULO: CHECKLIST SWING TRADING PRO — BLOCCO 3A (FONDAMENTALI 5 MIN)
     # ==========================================================================
     @st.cache_data(ttl=14400, show_spinner=False)
     def _info_fondamentali_swing(tk_sym):
+        default_res = {
+            "gg_earn": 999, "earn_lbl": "⚪ N/A (Non Azione)", "fond_ok": True,
+            "score_fond": 15, "eps_str": "N/D", "pe_str": "N/D",
+            "rev_growth_str": "N/D", "earn_growth_str": "N/D",
+            "fcf_str": "N/D", "fcf_positivo": True,
+            "debito_ebitda_str": "N/D", "debito_ok": True,
+            "margine_op_str": "N/D", "sintesi_fond": "Asset non azionario (ETF / Crypto / Future)."
+        }
         if any(x in tk_sym for x in ["-USD", "=F", "=X", "^"]):
-            return 999, "⚪ N/A (Non Azione)", True, "N/D", "N/D"
-        gg_earn, earn_lbl, eps_ok, eps_str, pe_str = 999, "⚪ N/D", True, "N/D", "N/D"
+            return default_res
+
+        res = default_res.copy()
+        res["earn_lbl"] = "⚪ N/D"
+        punti_f = 0
+
         try:
             tk_obj = yf.Ticker(tk_sym)
+
+            # 1. Calendario Trimestrali (Anti-Gap)
             ed = tk_obj.get_earnings_dates(limit=6)
             if ed is not None and not ed.empty:
                 ed_i = pd.to_datetime(ed.index).tz_localize(None)
                 oggi_sw = pd.Timestamp.now().tz_localize(None)
                 fut = ed_i[ed_i >= oggi_sw]
                 if len(fut) > 0:
-                    gg_earn = int((fut.min() - oggi_sw).days)
-                    earn_lbl = (
-                        f"🚨 TRA {gg_earn}g ({fut.min().strftime('%d/%m')})"
-                        if gg_earn <= 15
-                        else f"✅ Tra {gg_earn}g ({fut.min().strftime('%d/%m')})"
+                    gg = int((fut.min() - oggi_sw).days)
+                    res["gg_earn"] = gg
+                    res["earn_lbl"] = (
+                        f"🚨 TRA {gg}g ({fut.min().strftime('%d/%m')})"
+                        if gg <= 15
+                        else f"✅ Tra {gg}g ({fut.min().strftime('%d/%m')})"
                     )
-            info_t = tk_obj.info if isinstance(tk_obj.info, dict) else {}
-            if info_t.get("trailingEps") is not None:
-                eps_v = float(info_t["trailingEps"])
-                eps_ok = eps_v > 0
-                eps_str = f"{eps_v:.2f}"
-            if info_t.get("trailingPE") is not None:
-                pe_str = f"{float(info_t['trailingPE']):.1f}x"
+
+            # 2. Dati di Bilancio & Multipli
+            info = tk_obj.info if isinstance(tk_obj.info, dict) else {}
+
+            eps_v = info.get("trailingEps")
+            if eps_v is not None:
+                res["eps_str"] = f"{float(eps_v):.2f}"
+                if float(eps_v) > 0:
+                    punti_f += 4
+
+            pe_v = info.get("trailingPE")
+            if pe_v is not None and float(pe_v) > 0:
+                res["pe_str"] = f"{float(pe_v):.1f}x"
+
+            rev_g = info.get("revenueGrowth")
+            if rev_g is not None:
+                rg_pct = float(rev_g) * 100.0
+                res["rev_growth_str"] = f"{rg_pct:+.1f}%"
+                if rg_pct > 0:
+                    punti_f += 4
+
+            earn_g = info.get("earningsGrowth")
+            if earn_g is not None:
+                eg_pct = float(earn_g) * 100.0
+                res["earn_growth_str"] = f"{eg_pct:+.1f}%"
+                if eg_pct > 0:
+                    punti_f += 3
+
+            op_m = info.get("operatingMargins")
+            if op_m is not None:
+                res["margine_op_str"] = f"{float(op_m) * 100.0:.1f}%"
+
+            # 3. Free Cash Flow & Rapporto Debito Netto / EBITDA
+            fcf_v = info.get("freeCashflow")
+            mcap_v = info.get("marketCap")
+            if fcf_v is not None:
+                fcf_num = float(fcf_v)
+                res["fcf_positivo"] = fcf_num > 0
+                fcf_mln = fcf_num / 1e6
+                fcf_yield = (fcf_num / float(mcap_v) * 100.0) if (mcap_v and float(mcap_v) > 0) else 0.0
+                res["fcf_str"] = (
+                    f"{fcf_mln:,.0f}M (Yield {fcf_yield:.1f}%)"
+                    if abs(fcf_mln) < 1000
+                    else f"{fcf_num/1e9:.2f}B (Yield {fcf_yield:.1f}%)"
+                )
+                if fcf_num > 0:
+                    punti_f += 5
+
+            tot_debt = float(info.get("totalDebt") or 0.0)
+            tot_cash = float(info.get("totalCash") or 0.0)
+            ebitda = float(info.get("ebitda") or 0.0)
+            if ebitda > 0:
+                net_debt_ebitda = (tot_debt - tot_cash) / ebitda
+                res["debito_ebitda_str"] = f"{net_debt_ebitda:.2f}x"
+                res["debito_ok"] = net_debt_ebitda <= 3.0
+                if net_debt_ebitda <= 3.0:
+                    punti_f += 4
+            elif tot_debt == 0:
+                res["debito_ebitda_str"] = "0.00x (Zero Debiti)"
+                res["debito_ok"] = True
+                punti_f += 4
+
+            res["score_fond"] = min(20, punti_f)
+            res["fond_ok"] = (res["score_fond"] >= 11) and res["fcf_positivo"] and res["debito_ok"]
+
+            if res["fond_ok"]:
+                res["sintesi_fond"] = "✅ Azienda sana e profittevole: cassa positiva e debito sotto controllo."
+            else:
+                res["sintesi_fond"] = "⚠️ Attenzione ai fondamentali: crescita debole, cassa negativa o debito elevato."
+
         except Exception:
             pass
-        return gg_earn, earn_lbl, eps_ok, eps_str, pe_str
+
+        return res
     # ==========================================================================
     # MODULO: CHECKLIST SWING TRADING PRO — BLOCCO 3B (MOTORE ANALISI SINGOLA)
     # ==========================================================================
@@ -11399,8 +11472,11 @@ if scelta_modulo == "🎯 Checklist Swing Trading Pro":
         p_now, p_prev = float(c_s.iloc[-1]), float(c_s.iloc[-2])
         o_now, h_now, l_now, o_prev = float(o_s.iloc[-1]), float(h_s.iloc[-1]), float(l_s.iloc[-1]), float(o_s.iloc[-2])
 
-        # Fase 1: Sicurezza & Fondamentali
-        gg_earn, earn_lbl, eps_ok, eps_str, pe_str = _info_fondamentali_swing(tk)
+        # Fase 1: Sicurezza & Fondamentali Completi (5 minuti)
+        fond = _info_fondamentali_swing(tk)
+        gg_earn = fond["gg_earn"]
+        earn_lbl = fond["earn_lbl"]
+
         vol_med_20 = float(v_s.tail(20).mean())
         rvol = float(v_s.iloc[-1] / vol_med_20) if vol_med_20 > 0 else 1.0
         liq_ok = (vol_med_20 * p_now) >= 3_000_000 or any(x in tk for x in ["-USD", "=F", "=X"])
@@ -11451,23 +11527,24 @@ if scelta_modulo == "🎯 Checklist Swing Trading Pro":
         sopra_poc90 = (poc_90 is not None) and (p_now >= poc_90)
         trigger_ok = (p_now > res_10g) and candela_ok and sopra_poc90
 
-        # Fase 4: Risk Management & Position Sizing
+        # Fase 4: Risk Management & Position Sizing (Calibrato su Entry Reale)
         tr = pd.concat([h_s - l_s, (h_s - c_s.shift(1)).abs(), (l_s - c_s.shift(1)).abs()], axis=1).max(axis=1)
         atr_14 = float(tr.rolling(14).mean().bfill().iloc[-1])
 
+        entry_rif = p_now if trigger_ok else res_10g
         swing_low_10g = float(l_s.tail(10).min())
-        sl_prezzo = min(p_now - (1.5 * atr_14), swing_low_10g * 0.995)
-        rischio_unit = max(0.01, p_now - sl_prezzo)
-        tp_prezzo = p_now + (rischio_unit * float(rr_target))
+        sl_prezzo = max(entry_rif - (2.0 * atr_14), min(entry_rif - (1.5 * atr_14), swing_low_10g * 0.995))
+        rischio_unit = max(0.01, entry_rif - sl_prezzo)
+        tp_prezzo = entry_rif + (rischio_unit * float(rr_target))
 
         rischio_euro = float(capitale) * (float(rischio_pct) / 100.0)
         taglia_pz = rischio_euro / rischio_unit
-        controvalore = taglia_pz * p_now
+        controvalore = taglia_pz * entry_rif
 
-        # Score Oggettivo 0-100
+        # Score Oggettivo 0-100 (Include Fondamentali 5 min fino a 20 pt)
         score = 0
-        score += 20 if gg_earn > 15 else -35
-        score += 15 if (eps_ok and liq_ok) else 0
+        score += 15 if gg_earn > 15 else -35
+        score += fond["score_fond"] if liq_ok else max(0, fond["score_fond"] - 5)
         score += 15 if spx_bull else 0
         score += 15 if sopra_poc90 else 0
         score += 10 if p_now > ema20_now else 0
@@ -11493,6 +11570,7 @@ if scelta_modulo == "🎯 Checklist Swing Trading Pro":
             "Stop Loss": round(sl_prezzo, dec),
             "Take Profit": round(tp_prezzo, dec),
             "Taglia (Pz)": round(taglia_pz, 2),
+            "Fondamentali": "✅ Sani" if fond["fond_ok"] else "⚠️ Deboli",
             "POC Recente (90g)": round(float(poc_90), dec) if poc_90 else None,
             "POC ATH": round(float(poc_ath), dec) if poc_ath else None,
             "Dist. SMA200 %": round(dist_sma200, 1),
@@ -11501,13 +11579,13 @@ if scelta_modulo == "🎯 Checklist Swing Trading Pro":
             "RVOL": f"{rvol:.2f}x",
             "Earnings": earn_lbl,
             "_dettagli": {
-                "dec": dec, "gg_earn": gg_earn, "earn_lbl": earn_lbl, "eps_ok": eps_ok,
-                "eps_str": eps_str, "pe_str": pe_str, "spx_bull": spx_bull,
+                "dec": dec, "gg_earn": gg_earn, "earn_lbl": earn_lbl,
+                "fond": fond, "spx_bull": spx_bull,
                 "sma200": sma200_now, "ema20": ema20_now, "dist_sma200": dist_sma200,
                 "ath_val": ath_val, "dd_ath": dd_ath, "rsi_now": rsi_now,
                 "reatt_15g": reatt_15g, "hurst_v": hurst_v, "poc_st": poc_st,
                 "poc_ath": poc_ath, "poc_90": poc_90, "res_10g": res_10g,
-                "candela_ok": candela_ok, "nome_candela": nome_candela,
+                "entry_rif": entry_rif, "candela_ok": candela_ok, "nome_candela": nome_candela,
                 "sopra_poc90": sopra_poc90, "trigger_ok": trigger_ok,
                 "atr_14": atr_14, "sl_prezzo": sl_prezzo, "tp_prezzo": tp_prezzo,
                 "rischio_euro": rischio_euro, "taglia_pz": taglia_pz,
@@ -11572,7 +11650,7 @@ if scelta_modulo == "🎯 Checklist Swing Trading Pro":
         else:
             st.warning("⚠️ Nessun titolo elaborato con storico sufficiente.")
     # ==========================================================================
-    # MODULO: CHECKLIST SWING TRADING PRO — BLOCCO 4A (TABELLA & PIANO D'AZIONE)
+    # MODULO: CHECKLIST SWING TRADING PRO — BLOCCO 4A-1 (TABELLA & TESTI)
     # ==========================================================================
     if "sw_chk_cache_df" in st.session_state and not st.session_state["sw_chk_cache_df"].empty:
         df_sw_all = st.session_state["sw_chk_cache_df"].copy()
@@ -11595,17 +11673,34 @@ if scelta_modulo == "🎯 Checklist Swing Trading Pro":
             idx_sw_sel = sel_sw[0] if (len(sel_sw) > 0 and sel_sw[0] < len(df_sw_view)) else 0
             riga_sw = df_sw_view.iloc[idx_sw_sel]
             det = riga_sw["_dettagli"]
+            fond = det["fond"]
             tk_foc = str(riga_sw["Ticker"])
             desc_foc = str(riga_sw["Descrizione"])
             dec = det["dec"]
             p_now = float(riga_sw["Prezzo"])
+            entry_op = float(det["entry_rif"])
 
             st.markdown("---")
 
-            # --- PREPARAZIONE TESTI (HTML PULITO PER SCHERMO + TESTO COMPLETO PER TELEGRAM) ---
             trend_sma_txt = "sopra" if p_now >= det["sma200"] else "sotto"
-            poc90_html = f"sopra il <b>POC Recente (${det['poc_90']:.{dec}f})</b> che funge da supporto immediato" if det["sopra_poc90"] else f"ancora sotto il <b>POC Recente (${det['poc_90']:.{dec}f})</b> che agisce da prima resistenza"
-            poc_ath_html = f"mentre il <b>POC dall'ATH</b> si trova a <b>${det['poc_ath']:.{dec}f}</b> (area di resistenza strutturale superiore)." if det["poc_ath"] else "."
+            poc90_html = (
+                f"sopra il <b>POC Recente (${det['poc_90']:.{dec}f})</b> che funge da supporto immediato"
+                if det["sopra_poc90"]
+                else f"ancora sotto il <b>POC Recente (${det['poc_90']:.{dec}f})</b> che agisce da prima resistenza"
+            )
+
+            if det["poc_ath"]:
+                if p_now >= det["poc_ath"]:
+                    poc_ath_html = f"mentre il <b>POC dall'ATH</b> si trova più in basso a <b>${det['poc_ath']:.{dec}f}</b> (forte supporto strutturale sottostante)."
+                else:
+                    poc_ath_html = f"mentre il <b>POC dall'ATH</b> si trova più in alto a <b>${det['poc_ath']:.{dec}f}</b> (resistenza strutturale superiore)."
+            else:
+                poc_ath_html = "."
+
+            if det["reatt_15g"] > 0:
+                reatt_html = f"ha reagito con un rimbalzo medio del <b>{det['reatt_15g']:+.1f}%</b> nelle 15 sedute successive"
+            else:
+                reatt_html = f"ha registrato una variazione media del <b>{det['reatt_15g']:+.1f}%</b> nelle 15 sedute successive (titolo che tende a consolidare con calma prima di ripartire)"
 
             if det["gg_earn"] <= 15:
                 azione_html = f"🛑 <b>COSA FARE ORA — NON ENTRARE:</b> Mancano solo <b>{det['gg_earn']} giorni</b> alla pubblicazione degli utili ({det['earn_lbl']}). Aspetta che esca la trimestrale per evitare un gap improvviso contro posizione."
@@ -11613,8 +11708,9 @@ if scelta_modulo == "🎯 Checklist Swing Trading Pro":
                 azione_html = f"🟢 <b>COSA FARE ORA — ENTRA A MERCATO (LONG):</b> Il titolo ha già rotto la resistenza a <b>${det['res_10g']:.{dec}f}</b> con <b>{det['nome_candela']}</b> sopra il POC Recente. Puoi acquistare <b>{det['taglia_pz']:.2f} azioni</b> intorno a <b>${p_now:.{dec}f}</b>."
             else:
                 azione_html = f"🟡 <b>COSA FARE ORA — NON ANTICIPARE, ATTENDI IL GRILLETTO:</b> Non comprare finché il prezzo non chiude una candela giornaliera decisa sopra <b>${det['res_10g']:.{dec}f}</b> (massimo ultimi 10 giorni) accompagnata da una candela impulsiva (<i>Marubozu</i> o <i>Bullish Engulfing</i>) e volumi sopra la media (<code>RVOL &gt; 1.2x</code>)."
-
-            # --- RIGA TITOLO A SINISTRA + PULSANTE TELEGRAM NEL RETTANGOLO A DESTRA ---
+            # ==================================================================
+            # MODULO: CHECKLIST SWING TRADING PRO — BLOCCO 4A-2 (TASTO TELEGRAM)
+            # ==================================================================
             hdr_sw_sx, hdr_sw_dx = st.columns([2.6, 1.0])
             with hdr_sw_sx:
                 st.markdown(f"### 📋 Piano Operativo Completo — **{desc_foc} (`{tk_foc}`)** | {riga_sw['Verdetto Swing']} (Score: **{riga_sw['Score']}/100**)")
@@ -11625,12 +11721,16 @@ if scelta_modulo == "🎯 Checklist Swing Trading Pro":
                     msg_completo_tg = (
                         f"📋 <b>Piano Operativo Completo — {desc_foc} (#{tag_pulito}) | {riga_sw['Verdetto Swing']} (Score: {riga_sw['Score']}/100)</b>\n\n"
                         f"🧭 <b>Diagnosi &amp; Istruzioni Operative per {tk_foc}:</b>\n\n"
-                        f"• <b>1. Prezzo, Trend &amp; Reattività:</b> <code>{tk_foc}</code> quota <b>${p_now:.{dec}f}</b>, scambiando <b>{trend_sma_txt} la SMA 200</b> (<code>${det['sma200']:.{dec}f}</code>, distanza <code>{det['dist_sma200']:+.1f}%</code>) e in drawdown del <code>{det['dd_ath']:.1f}%</code> rispetto al massimo storico (ATH <code>${det['ath_val']:.{dec}f}</code>). Storicamente, dopo un eccesso ribassista (RSI &lt; 30), il titolo ha reagito con un rimbalzo medio del <b>{det['reatt_15g']:+.1f}%</b> nelle 15 sedute successive (Regime Hurst: <code>H = {det['hurst_v']:.2f}</code>).\n\n"
-                        f"• <b>2. Filtro Fondamentali &amp; Trimestrali:</b> L'azienda presenta EPS <code>{det['eps_str']}</code> (P/E <code>{det['pe_str']}</code>) e stato calendario trimestrali: <b>{det['earn_lbl']}</b>.\n\n"
+                        f"• <b>1. Analisi Fondamentale (5 Min) &amp; Trimestrali:</b> {fond['sintesi_fond']} "
+                        f"Crescita Fatturato: <code>{fond['rev_growth_str']}</code> | Crescita Utili: <code>{fond['earn_growth_str']}</code> | "
+                        f"Free Cash Flow: <code>{fond['fcf_str']}</code> | Debito Netto/EBITDA: <code>{fond['debito_ebitda_str']}</code> | "
+                        f"Margine Op.: <code>{fond['margine_op_str']}</code> | EPS: <code>{fond['eps_str']}</code> (P/E <code>{fond['pe_str']}</code>) | "
+                        f"Trimestrale: <b>{det['earn_lbl']}</b>.\n\n"
+                        f"• <b>2. Prezzo, Trend &amp; Reattività:</b> <code>{tk_foc}</code> quota <b>${p_now:.{dec}f}</b>, scambiando <b>{trend_sma_txt} la SMA 200</b> (<code>${det['sma200']:.{dec}f}</code>, distanza <code>{det['dist_sma200']:+.1f}%</code>) e in drawdown del <code>{det['dd_ath']:.1f}%</code> rispetto al massimo storico (ATH <code>${det['ath_val']:.{dec}f}</code>). Storicamente, dopo un eccesso ribassista (RSI &lt; 30), il titolo {reatt_html} (Regime Hurst: <code>H = {det['hurst_v']:.2f}</code>).\n\n"
                         f"• <b>3. Nodi Volumetrici (Triple-POC):</b> Attualmente il prezzo si trova {poc90_html}, {poc_ath_html}\n\n"
-                        f"• <b>4. Piano Operativo Swing (ATR 14 = ${det['atr_14']:.{dec}f}):</b>\n"
+                        f"• <b>4. Piano Operativo Swing (ATR 14 = ${det['atr_14']:.{dec}f} | Livelli calcolati su Entry ${entry_op:.{dec}f}):</b>\n"
                         f"  — {azione_html}\n"
-                        f"  — 🛑 <b>Stop Loss Rigido:</b> Posizionalo a <b>${det['sl_prezzo']:.{dec}f}</b> (sotto i minimi di swing e a 1,5x ATR).\n"
+                        f"  — 🛑 <b>Stop Loss Rigido:</b> Posizionalo a <b>${det['sl_prezzo']:.{dec}f}</b> (sotto i minimi di swing e max 2,0x ATR).\n"
                         f"  — 🏁 <b>Take Profit (R:R 1:{det['rr_target']}):</b> Primo obiettivo a <b>${det['tp_prezzo']:.{dec}f}</b> (valuta di chiudere metà posizione lì e spostare lo stop in pari).\n"
                         f"  — ⚖️ <b>Taglia Esatta (Position Sizing):</b> Con il tuo conto da <b>{det['capitale']:,.0f}</b> e rischio max <b>{det['rischio_pct']}% ({det['rischio_euro']:.0f})</b>, devi comprare esattamente <b>{det['taglia_pz']:.2f} azioni</b> (controvalore <b>{det['controvalore']:,.0f}</b>)."
                     )
@@ -11638,17 +11738,18 @@ if scelta_modulo == "🎯 Checklist Swing Trading Pro":
                         st.toast(f"Piano operativo completo di {tk_foc} inviato su Telegram!", icon="✅")
                     else:
                         st.error("❌ Invio fallito: verifica che TELEGRAM_TOKEN sia configurato.")
-
-            # --- RIQUADRO BLU CON TESTO FORMATTATO ---
+            # ==================================================================
+            # MODULO: CHECKLIST SWING TRADING PRO — BLOCCO 4A-3 (BOX & KPI)
+            # ==================================================================
             st.markdown(f"""
             <div style='background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 14px; padding: 20px; line-height: 1.7; color: #e2e8f0; font-size: 14.5px; margin-bottom: 18px;'>
                 <p style='margin-top:0; font-size: 16px; color: #38bdf8;'><b>🧭 Diagnosi & Istruzioni Operative per {tk_foc}:</b></p>
-                <p>• <b>1. Prezzo, Trend & Reattività:</b> <code>{tk_foc}</code> quota <b>${p_now:.{dec}f}</b>, scambiando <b>{trend_sma_txt} la SMA 200</b> (<code>${det['sma200']:.{dec}f}</code>, distanza <code>{det['dist_sma200']:+.1f}%</code>) e in drawdown del <code>{det['dd_ath']:.1f}%</code> rispetto al massimo storico (ATH <code>${det['ath_val']:.{dec}f}</code>). Storicamente, dopo un eccesso ribassista (RSI &lt; 30), il titolo ha reagito con un rimbalzo medio del <b>{det['reatt_15g']:+.1f}%</b> nelle 15 sedute successive (Regime Hurst: <code>H = {det['hurst_v']:.2f}</code>).</p>
-                <p>• <b>2. Filtro Fondamentali & Trimestrali:</b> L'azienda presenta EPS <code>{det['eps_str']}</code> (P/E <code>{det['pe_str']}</code>) e stato calendario trimestrali: <b>{det['earn_lbl']}</b>.</p>
+                <p>• <b>1. Analisi Fondamentale (5 Min) & Trimestrali:</b> {fond['sintesi_fond']} Crescita Fatturato: <code>{fond['rev_growth_str']}</code> | Crescita Utili: <code>{fond['earn_growth_str']}</code> | Free Cash Flow: <code>{fond['fcf_str']}</code> | Debito Netto/EBITDA: <code>{fond['debito_ebitda_str']}</code> | Margine Op.: <code>{fond['margine_op_str']}</code> | EPS: <code>{fond['eps_str']}</code> (P/E <code>{fond['pe_str']}</code>) | Trimestrale: <b>{det['earn_lbl']}</b>.</p>
+                <p>• <b>2. Prezzo, Trend & Reattività:</b> <code>{tk_foc}</code> quota <b>${p_now:.{dec}f}</b>, scambiando <b>{trend_sma_txt} la SMA 200</b> (<code>${det['sma200']:.{dec}f}</code>, distanza <code>{det['dist_sma200']:+.1f}%</code>) e in drawdown del <code>{det['dd_ath']:.1f}%</code> rispetto al massimo storico (ATH <code>${det['ath_val']:.{dec}f}</code>). Storicamente, dopo un eccesso ribassista (RSI &lt; 30), il titolo {reatt_html} (Regime Hurst: <code>H = {det['hurst_v']:.2f}</code>).</p>
                 <p>• <b>3. Nodi Volumetrici (Triple-POC):</b> Attualmente il prezzo si trova {poc90_html}, {poc_ath_html}</p>
-                <p>• <b>4. Piano Operativo Swing (ATR 14 = ${det['atr_14']:.{dec}f}):</b><br>
+                <p>• <b>4. Piano Operativo Swing (ATR 14 = ${det['atr_14']:.{dec}f} | Livelli calcolati su Entry ${entry_op:.{dec}f}):</b><br>
                    &nbsp;&nbsp;— {azione_html}<br>
-                   &nbsp;&nbsp;— <b>🛑 Stop Loss Rigido:</b> Posizionalo a <b>${det['sl_prezzo']:.{dec}f}</b> (sotto i minimi di swing e a 1,5x ATR).<br>
+                   &nbsp;&nbsp;— <b>🛑 Stop Loss Rigido:</b> Posizionalo a <b>${det['sl_prezzo']:.{dec}f}</b> (sotto i minimi di swing e max 2,0x ATR).<br>
                    &nbsp;&nbsp;— <b>🏁 Take Profit (R:R 1:{det['rr_target']}):</b> Primo obiettivo a <b>${det['tp_prezzo']:.{dec}f}</b> (valuta di chiudere metà posizione lì e spostare lo stop in pari).<br>
                    &nbsp;&nbsp;— <b>⚖️ Taglia Esatta (Position Sizing):</b> Con il tuo conto da <b>{det['capitale']:,.0f}</b> e rischio max <b>{det['rischio_pct']}% ({det['rischio_euro']:.0f})</b>, devi comprare esattamente <b>{det['taglia_pz']:.2f} azioni</b> (controvalore <b>{det['controvalore']:,.0f}</b>).</p>
             </div>
@@ -11656,14 +11757,13 @@ if scelta_modulo == "🎯 Checklist Swing Trading Pro":
 
             k1, k2, k3, k4 = st.columns(4)
             with k1:
-                st.metric("🎯 Trigger Breakout (>10g)", f"${det['res_10g']:.{dec}f}", f"Attuale: ${p_now:.{dec}f} | {det['nome_candela']}")
+                st.metric("🎯 Entry / Trigger Breakout", f"${entry_op:.{dec}f}", f"Attuale: ${p_now:.{dec}f} | {det['nome_candela']}")
             with k2:
-                st.metric("🛑 Stop Loss", f"${det['sl_prezzo']:.{dec}f}", f"-{((p_now - det['sl_prezzo'])/p_now)*100:.2f}% (Rischio: {det['rischio_euro']:.0f})")
+                st.metric("🛑 Stop Loss", f"${det['sl_prezzo']:.{dec}f}", f"-{((entry_op - det['sl_prezzo'])/entry_op)*100:.2f}% (Rischio: {det['rischio_euro']:.0f})")
             with k3:
-                st.metric(f"🏁 Take Profit (1:{det['rr_target']})", f"${det['tp_prezzo']:.{dec}f}", f"+{((det['tp_prezzo'] - p_now)/p_now)*100:.2f}%")
+                st.metric(f"🏁 Take Profit (1:{det['rr_target']})", f"${det['tp_prezzo']:.{dec}f}", f"+{((det['tp_prezzo'] - entry_op)/entry_op)*100:.2f}%")
             with k4:
                 st.metric("⚖️ Taglia da Comprare", f"{det['taglia_pz']:.2f} Pz", f"Nozionale: {det['controvalore']:,.0f}")
-
             # ==================================================================
             # MODULO: CHECKLIST SWING TRADING PRO — BLOCCO 4B (GRAFICO & AZIONI)
             # ==================================================================
@@ -11704,5 +11804,5 @@ if scelta_modulo == "🎯 Checklist Swing Trading Pro":
                     type="primary",
                     use_container_width=True,
                     key=f"sw_btn_oms_{tk_foc}",
-                    on_click=lambda: invia_a_oms_finecox(tk_foc, max(p_now, det["res_10g"]), det["sl_prezzo"], det["tp_prezzo"], det["taglia_pz"], "BUY (Long)")
+                    on_click=lambda: invia_a_oms_finecox(tk_foc, entry_op, det["sl_prezzo"], det["tp_prezzo"], det["taglia_pz"], "BUY (Long)")
                 )
