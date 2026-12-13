@@ -2075,7 +2075,7 @@ if scelta_modulo == "🏠 Home Page":
                 "Giorni": "Sabato",
                 "Invio Telegram": "SEMPRE (Report)",
                 "Cosa controlla / Funzione": "Pianificazione settimanale con regime S&P 500/VIX e Top 3 setup Breakout/Bottom filtrati da Random Forest AI"
-            }
+            },
             {
                 "Workflow GitHub": "Scanner Swing Trading Pro (Serale)",
                 "Script": "scanner_swing_serale.py",
