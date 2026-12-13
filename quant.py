@@ -11601,27 +11601,53 @@ if scelta_modulo == "🎯 Checklist Swing Trading Pro":
             p_now = float(riga_sw["Prezzo"])
 
             st.markdown("---")
-            st.markdown(f"### 📋 Piano Operativo Completo — **{desc_foc} (`{tk_foc}`)** | {riga_sw['Verdetto Swing']} (Score: **{riga_sw['Score']}/100**)")
 
+            # --- PREPARAZIONE TESTI (HTML PULITO PER SCHERMO + TESTO COMPLETO PER TELEGRAM) ---
             trend_sma_txt = "sopra" if p_now >= det["sma200"] else "sotto"
-            poc90_txt = f"sopra il **POC Recente (${det['poc_90']:.{dec}f})** che funge da supporto immediato" if det["sopra_poc90"] else f"ancora sotto il **POC Recente (${det['poc_90']:.{dec}f})** che agisce da prima resistenza"
-            poc_ath_txt = f"mentre il **POC dall'ATH** si trova a **${det['poc_ath']:.{dec}f}** (area di resistenza strutturale superiore)." if det["poc_ath"] else "."
+            poc90_html = f"sopra il <b>POC Recente (${det['poc_90']:.{dec}f})</b> che funge da supporto immediato" if det["sopra_poc90"] else f"ancora sotto il <b>POC Recente (${det['poc_90']:.{dec}f})</b> che agisce da prima resistenza"
+            poc_ath_html = f"mentre il <b>POC dall'ATH</b> si trova a <b>${det['poc_ath']:.{dec}f}</b> (area di resistenza strutturale superiore)." if det["poc_ath"] else "."
 
             if det["gg_earn"] <= 15:
-                azione_concreta = f"🛑 **COSA FARE ORA — NON ENTRARE:** Mancano solo **{det['gg_earn']} giorni** alla pubblicazione degli utili ({det['earn_lbl']}). Aspetta che esca la trimestrale per evitare un gap improvviso contro posizione."
+                azione_html = f"🛑 <b>COSA FARE ORA — NON ENTRARE:</b> Mancano solo <b>{det['gg_earn']} giorni</b> alla pubblicazione degli utili ({det['earn_lbl']}). Aspetta che esca la trimestrale per evitare un gap improvviso contro posizione."
             elif det["trigger_ok"] and riga_sw["Score"] >= 70:
-                azione_concreta = f"🟢 **COSA FARE ORA — ENTRA A MERCATO (LONG):** Il titolo ha già rotto la resistenza a **${det['res_10g']:.{dec}f}** con **{det['nome_candela']}** sopra il POC Recente. Puoi acquistare **{det['taglia_pz']:.2f} azioni** intorno a **${p_now:.{dec}f}**."
+                azione_html = f"🟢 <b>COSA FARE ORA — ENTRA A MERCATO (LONG):</b> Il titolo ha già rotto la resistenza a <b>${det['res_10g']:.{dec}f}</b> con <b>{det['nome_candela']}</b> sopra il POC Recente. Puoi acquistare <b>{det['taglia_pz']:.2f} azioni</b> intorno a <b>${p_now:.{dec}f}</b>."
             else:
-                azione_concreta = f"🟡 **COSA FARE ORA — NON ANTICIPARE, ATTENDI IL GRILLETTO:** Non comprare finché il prezzo non chiude una candela giornaliera decisa sopra **${det['res_10g']:.{dec}f}** (massimo ultimi 10 giorni) accompagnata da una candela impulsiva (*Marubozu* o *Bullish Engulfing*) e volumi sopra la media (`RVOL > 1.2x`)."
+                azione_html = f"🟡 <b>COSA FARE ORA — NON ANTICIPARE, ATTENDI IL GRILLETTO:</b> Non comprare finché il prezzo non chiude una candela giornaliera decisa sopra <b>${det['res_10g']:.{dec}f}</b> (massimo ultimi 10 giorni) accompagnata da una candela impulsiva (<i>Marubozu</i> o <i>Bullish Engulfing</i>) e volumi sopra la media (<code>RVOL &gt; 1.2x</code>)."
 
+            # --- RIGA TITOLO A SINISTRA + PULSANTE TELEGRAM NEL RETTANGOLO A DESTRA ---
+            hdr_sw_sx, hdr_sw_dx = st.columns([2.6, 1.0])
+            with hdr_sw_sx:
+                st.markdown(f"### 📋 Piano Operativo Completo — **{desc_foc} (`{tk_foc}`)** | {riga_sw['Verdetto Swing']} (Score: **{riga_sw['Score']}/100**)")
+            with hdr_sw_dx:
+                st.markdown("<div style='padding-top: 6px;'></div>", unsafe_allow_html=True)
+                if st.button("📲 Invia tutto a Telegram", type="primary", use_container_width=True, key=f"btn_tg_box_{tk_foc}"):
+                    tag_pulito = tk_foc.replace(".MI", "").replace("-USD", "")
+                    msg_completo_tg = (
+                        f"📋 <b>Piano Operativo Completo — {desc_foc} (#{tag_pulito}) | {riga_sw['Verdetto Swing']} (Score: {riga_sw['Score']}/100)</b>\n\n"
+                        f"🧭 <b>Diagnosi &amp; Istruzioni Operative per {tk_foc}:</b>\n\n"
+                        f"• <b>1. Prezzo, Trend &amp; Reattività:</b> <code>{tk_foc}</code> quota <b>${p_now:.{dec}f}</b>, scambiando <b>{trend_sma_txt} la SMA 200</b> (<code>${det['sma200']:.{dec}f}</code>, distanza <code>{det['dist_sma200']:+.1f}%</code>) e in drawdown del <code>{det['dd_ath']:.1f}%</code> rispetto al massimo storico (ATH <code>${det['ath_val']:.{dec}f}</code>). Storicamente, dopo un eccesso ribassista (RSI &lt; 30), il titolo ha reagito con un rimbalzo medio del <b>{det['reatt_15g']:+.1f}%</b> nelle 15 sedute successive (Regime Hurst: <code>H = {det['hurst_v']:.2f}</code>).\n\n"
+                        f"• <b>2. Filtro Fondamentali &amp; Trimestrali:</b> L'azienda presenta EPS <code>{det['eps_str']}</code> (P/E <code>{det['pe_str']}</code>) e stato calendario trimestrali: <b>{det['earn_lbl']}</b>.\n\n"
+                        f"• <b>3. Nodi Volumetrici (Triple-POC):</b> Attualmente il prezzo si trova {poc90_html}, {poc_ath_html}\n\n"
+                        f"• <b>4. Piano Operativo Swing (ATR 14 = ${det['atr_14']:.{dec}f}):</b>\n"
+                        f"  — {azione_html}\n"
+                        f"  — 🛑 <b>Stop Loss Rigido:</b> Posizionalo a <b>${det['sl_prezzo']:.{dec}f}</b> (sotto i minimi di swing e a 1,5x ATR).\n"
+                        f"  — 🏁 <b>Take Profit (R:R 1:{det['rr_target']}):</b> Primo obiettivo a <b>${det['tp_prezzo']:.{dec}f}</b> (valuta di chiudere metà posizione lì e spostare lo stop in pari).\n"
+                        f"  — ⚖️ <b>Taglia Esatta (Position Sizing):</b> Con il tuo conto da <b>{det['capitale']:,.0f}</b> e rischio max <b>{det['rischio_pct']}% ({det['rischio_euro']:.0f})</b>, devi comprare esattamente <b>{det['taglia_pz']:.2f} azioni</b> (controvalore <b>{det['controvalore']:,.0f}</b>)."
+                    )
+                    if invia_messaggio_telegram_sbloccato(T_ID, msg_completo_tg):
+                        st.toast(f"Piano operativo completo di {tk_foc} inviato su Telegram!", icon="✅")
+                    else:
+                        st.error("❌ Invio fallito: verifica che TELEGRAM_TOKEN sia configurato.")
+
+            # --- RIQUADRO BLU CON TESTO FORMATTATO ---
             st.markdown(f"""
             <div style='background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 14px; padding: 20px; line-height: 1.7; color: #e2e8f0; font-size: 14.5px; margin-bottom: 18px;'>
                 <p style='margin-top:0; font-size: 16px; color: #38bdf8;'><b>🧭 Diagnosi & Istruzioni Operative per {tk_foc}:</b></p>
                 <p>• <b>1. Prezzo, Trend & Reattività:</b> <code>{tk_foc}</code> quota <b>${p_now:.{dec}f}</b>, scambiando <b>{trend_sma_txt} la SMA 200</b> (<code>${det['sma200']:.{dec}f}</code>, distanza <code>{det['dist_sma200']:+.1f}%</code>) e in drawdown del <code>{det['dd_ath']:.1f}%</code> rispetto al massimo storico (ATH <code>${det['ath_val']:.{dec}f}</code>). Storicamente, dopo un eccesso ribassista (RSI &lt; 30), il titolo ha reagito con un rimbalzo medio del <b>{det['reatt_15g']:+.1f}%</b> nelle 15 sedute successive (Regime Hurst: <code>H = {det['hurst_v']:.2f}</code>).</p>
                 <p>• <b>2. Filtro Fondamentali & Trimestrali:</b> L'azienda presenta EPS <code>{det['eps_str']}</code> (P/E <code>{det['pe_str']}</code>) e stato calendario trimestrali: <b>{det['earn_lbl']}</b>.</p>
-                <p>• <b>3. Nodi Volumetrici (Triple-POC):</b> Attualmente il prezzo si trova {poc90_txt}, {poc_ath_txt}</p>
+                <p>• <b>3. Nodi Volumetrici (Triple-POC):</b> Attualmente il prezzo si trova {poc90_html}, {poc_ath_html}</p>
                 <p>• <b>4. Piano Operativo Swing (ATR 14 = ${det['atr_14']:.{dec}f}):</b><br>
-                   &nbsp;&nbsp;— {azione_concreta}<br>
+                   &nbsp;&nbsp;— {azione_html}<br>
                    &nbsp;&nbsp;— <b>🛑 Stop Loss Rigido:</b> Posizionalo a <b>${det['sl_prezzo']:.{dec}f}</b> (sotto i minimi di swing e a 1,5x ATR).<br>
                    &nbsp;&nbsp;— <b>🏁 Take Profit (R:R 1:{det['rr_target']}):</b> Primo obiettivo a <b>${det['tp_prezzo']:.{dec}f}</b> (valuta di chiudere metà posizione lì e spostare lo stop in pari).<br>
                    &nbsp;&nbsp;— <b>⚖️ Taglia Esatta (Position Sizing):</b> Con il tuo conto da <b>{det['capitale']:,.0f}</b> e rischio max <b>{det['rischio_pct']}% ({det['rischio_euro']:.0f})</b>, devi comprare esattamente <b>{det['taglia_pz']:.2f} azioni</b> (controvalore <b>{det['controvalore']:,.0f}</b>).</p>
@@ -11637,6 +11663,7 @@ if scelta_modulo == "🎯 Checklist Swing Trading Pro":
                 st.metric(f"🏁 Take Profit (1:{det['rr_target']})", f"${det['tp_prezzo']:.{dec}f}", f"+{((det['tp_prezzo'] - p_now)/p_now)*100:.2f}%")
             with k4:
                 st.metric("⚖️ Taglia da Comprare", f"{det['taglia_pz']:.2f} Pz", f"Nozionale: {det['controvalore']:,.0f}")
+
             # ==================================================================
             # MODULO: CHECKLIST SWING TRADING PRO — BLOCCO 4B (GRAFICO & AZIONI)
             # ==================================================================
