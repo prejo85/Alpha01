@@ -50,5 +50,18 @@
         "Regola": "Rottura Livello Orizzontale (374.95)",
         "Soglia_Corpo_Pct": 80.0,
         "Stato": "ATTIVO"
+    },
+    "FFIV_1d_horizontal_4": {
+        "Ticker": "FFIV",
+        "Timeframe_Label": "Giornaliero (1D)",
+        "Timeframe": "1d",
+        "Tipo_Geometria": "horizontal",
+        "x0": "2026-11-30",
+        "x1": "2026-12-11 00:00:00",
+        "y0": 338.3399963378906,
+        "y1": 338.3399963378906,
+        "Regola": "Rottura Livello Orizzontale (338.34)",
+        "Soglia_Corpo_Pct": 80.0,
+        "Stato": "ATTIVO"
     }
 }
