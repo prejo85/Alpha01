@@ -2228,20 +2228,21 @@ if scelta_modulo == "🏠 Home Page":
     # 1A. FASCIA MACRO: 4 INDICI CHIAVE
     st.markdown("##### 🌍 1. Termometro Macro & Volatilità Globale")
     m_specs = [
-        ("^GSPC", "🇺🇸 S&P 500", False),
-        ("^VIX", "⚡ Indice VIX (Paura)", True),
-        ("FTSEMIB.MI", "🇮🇹 FTSE MIB", False),
-        ("BTC-USD", "🪙 Bitcoin (BTC)", False),
+        ("^GSPC", "🇺🇸 S&P 500", False, " pt"),
+        ("^VIX", "⚡ Indice VIX (Paura)", True, ""),
+        ("FTSEMIB.MI", "🇮🇹 FTSE MIB", False, " pt"),
+        ("BTC-USD", "🪙 Bitcoin (BTC)", False, " $"),
     ]
     cols_macro = st.columns(4)
-    for idx_mc, (tk_m, lbl_m, is_vix) in enumerate(m_specs):
+    for idx_mc, (tk_m, lbl_m, is_vix, unit_m) in enumerate(m_specs):
         with cols_macro[idx_mc]:
             info_m = macro_dati.get(tk_m)
             if info_m:
                 p_m, c_1d, dd_m = info_m["prezzo"], info_m["chg_1d"], info_m["dd_6m"]
-                val_str = f"{p_m:,.2f}" if p_m < 10000 else f"{p_m:,.0f}"
+                val_str = f"{p_m:,.2f}{unit_m}" if p_m < 10000 else f"{p_m:,.0f}{unit_m}"
                 sub_str = f"{c_1d:+.2f}% oggi | DD 6M: {dd_m:.1f}%"
                 _render_card_macro_lente(tk_m, lbl_m, val_str, sub_str, (c_1d >= 0), "mc", is_vix=is_vix)
+
             else:
                 _render_card_macro_lente(tk_m, lbl_m, "N/D", "", True, "mc", is_vix=is_vix)
 
@@ -2308,7 +2309,8 @@ if scelta_modulo == "🏠 Home Page":
 
             gross_h = long_h + short_h
             net_h = long_h - short_h
-
+            
+            val_pf = "€"
             pf_w1, pf_w2, pf_w3 = st.columns(3)
             with pf_w1:
                 st.metric("Posizioni Reali", f"{len(posizioni_reali_home)} attive", f"L: {long_h:,.0f} | S: {short_h:,.0f}", delta_color="off")
