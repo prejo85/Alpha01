@@ -310,5 +310,18 @@
         "Regola": "Trendline Obliqua (110.89 -> 99.8)",
         "Soglia_Corpo_Pct": 0.0,
         "Stato": "ATTIVO"
+    },
+    "DOCU_1d_horizontal_24": {
+        "Ticker": "DOCU",
+        "Timeframe_Label": "Giornaliero (1D)",
+        "Timeframe": "1d",
+        "Tipo_Geometria": "horizontal",
+        "x0": "2026-11-04",
+        "x1": "2026-11-04",
+        "y0": 99.989,
+        "y1": 99.989,
+        "Regola": "Livello Orizzontale (99.989)",
+        "Soglia_Corpo_Pct": 0.0,
+        "Stato": "ATTIVO"
     }
 }
