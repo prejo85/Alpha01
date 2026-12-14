@@ -141,5 +141,18 @@
         "Regola": "Rottura Livello Orizzontale (32.32)",
         "Soglia_Corpo_Pct": 80.0,
         "Stato": "ATTIVO"
+    },
+    "RIVN_1d_horizontal_11": {
+        "Ticker": "RIVN",
+        "Timeframe_Label": "Giornaliero (1D)",
+        "Timeframe": "1d",
+        "Tipo_Geometria": "horizontal",
+        "x0": "2026-10-02",
+        "x1": "2026-12-11 00:00:00",
+        "y0": 13.960000038146973,
+        "y1": 13.960000038146973,
+        "Regola": "Rottura Livello Orizzontale (13.96)",
+        "Soglia_Corpo_Pct": 80.0,
+        "Stato": "ATTIVO"
     }
 }
