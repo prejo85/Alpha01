@@ -375,5 +375,18 @@
         "Regola": "Livello Orizzontale (283.66)",
         "Soglia_Corpo_Pct": 0.0,
         "Stato": "ATTIVO"
+    },
+    "ECOR_1d_horizontal_29": {
+        "Ticker": "ECOR",
+        "Timeframe_Label": "Giornaliero (1D)",
+        "Timeframe": "1d",
+        "Tipo_Geometria": "horizontal",
+        "x0": "2026-12-11",
+        "x1": "2026-12-11",
+        "y0": 5.701,
+        "y1": 5.701,
+        "Regola": "Livello Orizzontale (5.701)",
+        "Soglia_Corpo_Pct": 0.0,
+        "Stato": "ATTIVO"
     }
 }
