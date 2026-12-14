@@ -349,5 +349,18 @@
         "Regola": "Livello Orizzontale (14.35)",
         "Soglia_Corpo_Pct": 0.0,
         "Stato": "ATTIVO"
+    },
+    "FR.PA_1d_horizontal_27": {
+        "Ticker": "FR.PA",
+        "Timeframe_Label": "Giornaliero (1D)",
+        "Timeframe": "1d",
+        "Tipo_Geometria": "horizontal",
+        "x0": "2026-12-14",
+        "x1": "2026-12-14",
+        "y0": 12.829,
+        "y1": 12.829,
+        "Regola": "Livello Orizzontale (12.829)",
+        "Soglia_Corpo_Pct": 0.0,
+        "Stato": "ATTIVO"
     }
 }
