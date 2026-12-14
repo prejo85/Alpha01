@@ -219,5 +219,18 @@
         "Regola": "Livello Orizzontale (11.17)",
         "Soglia_Corpo_Pct": 0.0,
         "Stato": "ATTIVO"
+    },
+    "ALGM_1d_horizontal_17": {
+        "Ticker": "ALGM",
+        "Timeframe_Label": "Giornaliero (1D)",
+        "Timeframe": "1d",
+        "Tipo_Geometria": "horizontal",
+        "x0": "2026-12-03",
+        "x1": "2026-12-03",
+        "y0": 33.57,
+        "y1": 33.57,
+        "Regola": "Livello Orizzontale (33.57)",
+        "Soglia_Corpo_Pct": 0.0,
+        "Stato": "ATTIVO"
     }
 }
