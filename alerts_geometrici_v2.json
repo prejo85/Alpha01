@@ -427,5 +427,31 @@
         "Regola": "Livello Orizzontale (179.92)",
         "Soglia_Corpo_Pct": 0.0,
         "Stato": "ATTIVO"
+    },
+    "QFIN_1d_horizontal_33": {
+        "Ticker": "QFIN",
+        "Timeframe_Label": "Giornaliero (1D)",
+        "Timeframe": "1d",
+        "Tipo_Geometria": "horizontal",
+        "x0": "2026-10-08",
+        "x1": "2026-10-08",
+        "y0": 6.589,
+        "y1": 6.589,
+        "Regola": "Livello Orizzontale (6.589)",
+        "Soglia_Corpo_Pct": 0.0,
+        "Stato": "ATTIVO"
+    },
+    "QFIN_1d_horizontal_34": {
+        "Ticker": "QFIN",
+        "Timeframe_Label": "Giornaliero (1D)",
+        "Timeframe": "1d",
+        "Tipo_Geometria": "horizontal",
+        "x0": "2026-11-17",
+        "x1": "2026-11-17",
+        "y0": 9.041,
+        "y1": 9.041,
+        "Regola": "Livello Orizzontale (9.041)",
+        "Soglia_Corpo_Pct": 0.0,
+        "Stato": "ATTIVO"
     }
 }
