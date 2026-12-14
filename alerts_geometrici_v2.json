@@ -479,5 +479,18 @@
         "Regola": "Livello Orizzontale (8.761)",
         "Soglia_Corpo_Pct": 0.0,
         "Stato": "ATTIVO"
+    },
+    "MRNA_1d_horizontal_37": {
+        "Ticker": "MRNA",
+        "Timeframe_Label": "Giornaliero (1D)",
+        "Timeframe": "1d",
+        "Tipo_Geometria": "horizontal",
+        "x0": "2024-09-19",
+        "x1": "2024-09-19",
+        "y0": 165.46,
+        "y1": 165.46,
+        "Regola": "Livello Orizzontale (165.46)",
+        "Soglia_Corpo_Pct": 0.0,
+        "Stato": "ATTIVO"
     }
 }
