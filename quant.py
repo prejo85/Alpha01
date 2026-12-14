@@ -14,7 +14,7 @@ import re
 import base64
 from dotenv import load_dotenv
 from urllib.parse import quote
-
+import streamlit.components.v1 as components
 
 # Carica le chiavi dal file .env (se presente)
 load_dotenv()
