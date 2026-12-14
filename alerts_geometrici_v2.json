@@ -180,5 +180,18 @@
         "Regola": "Livello Orizzontale (14.949)",
         "Soglia_Corpo_Pct": 0.0,
         "Stato": "ATTIVO"
+    },
+    "PFE_1d_horizontal_14": {
+        "Ticker": "PFE",
+        "Timeframe_Label": "Giornaliero (1D)",
+        "Timeframe": "1d",
+        "Tipo_Geometria": "horizontal",
+        "x0": "2024-08-22",
+        "x1": "2024-08-22",
+        "y0": 31.348,
+        "y1": 31.348,
+        "Regola": "Livello Orizzontale (31.348)",
+        "Soglia_Corpo_Pct": 0.0,
+        "Stato": "ATTIVO"
     }
 }
