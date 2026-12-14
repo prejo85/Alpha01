@@ -388,5 +388,18 @@
         "Regola": "Livello Orizzontale (5.701)",
         "Soglia_Corpo_Pct": 0.0,
         "Stato": "ATTIVO"
+    },
+    "TTD_1d_horizontal_30": {
+        "Ticker": "TTD",
+        "Timeframe_Label": "Giornaliero (1D)",
+        "Timeframe": "1d",
+        "Tipo_Geometria": "horizontal",
+        "x0": "2026-11-17",
+        "x1": "2026-11-17",
+        "y0": 16.25,
+        "y1": 16.25,
+        "Regola": "Livello Orizzontale (16.25)",
+        "Soglia_Corpo_Pct": 0.0,
+        "Stato": "ATTIVO"
     }
 }
