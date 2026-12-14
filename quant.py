@@ -3993,7 +3993,7 @@ if scelta_modulo == "🧪 TradingView Pro":
 <html lang="it">
 <head>
   <meta charset="utf-8">
-  <script src="https://unpkg.com"></script>
+  <script src="https://www.unpkg.com"></script>
   <style>
     :root {
       --bg: #0b0e14; --bg2: #131722; --bg3: #1e222d; --line: #2a2e39;
