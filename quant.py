@@ -3993,7 +3993,17 @@ if scelta_modulo == "🧪 TradingView Pro":
 <html lang="it">
 <head>
   <meta charset="utf-8">
-  <script src="https://www.unpkg.com"></script>
+  <script>
+    function loadTradingViewLib() {
+      const s = document.createElement("script");
+      s.src = "https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js";
+      s.onload = () => { if (typeof startChartApp === "function") startChartApp(); };
+      document.head.appendChild(s);
+    }
+    window.addEventListener("DOMContentLoaded", loadTradingViewLib);
+  </script>
+
+
   <style>
     :root {
       --bg: #0b0e14; --bg2: #131722; --bg3: #1e222d; --line: #2a2e39;
@@ -4592,14 +4602,21 @@ $("btn-copy-json").addEventListener("click", () => {
   $("gr-hint").textContent = "✅ JSON copiato negli appunti! Incollalo nel campo qui sotto per salvarlo su GitHub.";
 });
 
-render(false);
-updateExportTable();
+function startChartApp() {
+  render(false);
+  updateExportTable();
+}
+if (typeof LightweightCharts !== "undefined") startChartApp();
+
+
 </script>
 </body>
 </html>
 """
 
-    components.html(html_part1a + html_part1b + html_part2a + html_part2b + html_part3, height=860, scrolling=False)
+    import streamlit.components.v1 as components
+    components.html(html_part1a + html_part1b + html_part2a + html_part2b + html_part3, height=960, scrolling=True)
+
 
     # SINCRONIZZAZIONE SU GITHUB DEGLI ALERT DISEGNATI
     st.markdown("##### 💾 Salva su GitHub (`alerts_geometrici_v2.json`) gli Alert Disegnati")
