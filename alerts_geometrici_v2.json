@@ -557,5 +557,18 @@
         "Regola": "Livello Orizzontale (3.659)",
         "Soglia_Corpo_Pct": 0.0,
         "Stato": "ATTIVO"
+    },
+    "GOOGL_1d_horizontal_43": {
+        "Ticker": "GOOGL",
+        "Timeframe_Label": "Giornaliero (1D)",
+        "Timeframe": "1d",
+        "Tipo_Geometria": "horizontal",
+        "x0": "2025-09-18",
+        "x1": "2025-09-18",
+        "y0": 253.99,
+        "y1": 253.99,
+        "Regola": "Livello Orizzontale (253.99)",
+        "Soglia_Corpo_Pct": 0.0,
+        "Stato": "ATTIVO"
     }
 }
