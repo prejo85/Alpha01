@@ -453,5 +453,18 @@
         "Regola": "Livello Orizzontale (9.041)",
         "Soglia_Corpo_Pct": 0.0,
         "Stato": "ATTIVO"
+    },
+    "OUST_1d_line_35": {
+        "Ticker": "OUST",
+        "Timeframe_Label": "Giornaliero (1D)",
+        "Timeframe": "1d",
+        "Tipo_Geometria": "line",
+        "x0": "2026-06-30",
+        "x1": "2026-11-11",
+        "y0": 62.52,
+        "y1": 40.01,
+        "Regola": "Trendline Obliqua (62.52 -> 40.01)",
+        "Soglia_Corpo_Pct": 0.0,
+        "Stato": "ATTIVO"
     }
 }
