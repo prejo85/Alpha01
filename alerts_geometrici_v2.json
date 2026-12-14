@@ -63,5 +63,18 @@
         "Regola": "Rottura Livello Orizzontale (338.34)",
         "Soglia_Corpo_Pct": 80.0,
         "Stato": "ATTIVO"
+    },
+    "CELH_1d_horizontal_5": {
+        "Ticker": "CELH",
+        "Timeframe_Label": "Giornaliero (1D)",
+        "Timeframe": "1d",
+        "Tipo_Geometria": "horizontal",
+        "x0": "2026-04-08",
+        "x1": "2026-12-11 00:00:00",
+        "y0": 37.400001525878906,
+        "y1": 37.400001525878906,
+        "Regola": "Rottura Livello Orizzontale (37.40)",
+        "Soglia_Corpo_Pct": 80.0,
+        "Stato": "ATTIVO"
     }
 }
