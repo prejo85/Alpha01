@@ -609,5 +609,18 @@
         "Regola": "Livello Orizzontale (13.727)",
         "Soglia_Corpo_Pct": 0.0,
         "Stato": "ATTIVO"
+    },
+    "CSGP_1d_horizontal_47": {
+        "Ticker": "CSGP",
+        "Timeframe_Label": "Giornaliero (1D)",
+        "Timeframe": "1d",
+        "Tipo_Geometria": "horizontal",
+        "x0": "2026-08-04",
+        "x1": "2026-08-04",
+        "y0": 35.806,
+        "y1": 35.806,
+        "Regola": "Livello Orizzontale (35.806)",
+        "Soglia_Corpo_Pct": 0.0,
+        "Stato": "ATTIVO"
     }
 }
