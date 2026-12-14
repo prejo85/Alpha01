@@ -492,5 +492,18 @@
         "Regola": "Livello Orizzontale (165.46)",
         "Soglia_Corpo_Pct": 0.0,
         "Stato": "ATTIVO"
+    },
+    "LULU_1d_line_38": {
+        "Ticker": "LULU",
+        "Timeframe_Label": "Giornaliero (1D)",
+        "Timeframe": "1d",
+        "Tipo_Geometria": "line",
+        "x0": "2026-04-28",
+        "x1": "2026-08-10",
+        "y0": 146.97,
+        "y1": 127.8,
+        "Regola": "Trendline Obliqua (146.97 -> 127.8)",
+        "Soglia_Corpo_Pct": 0.0,
+        "Stato": "ATTIVO"
     }
 }
