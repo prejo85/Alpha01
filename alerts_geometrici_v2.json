@@ -297,5 +297,18 @@
         "Regola": "Livello Orizzontale (12.119)",
         "Soglia_Corpo_Pct": 0.0,
         "Stato": "ATTIVO"
+    },
+    "ZM_1d_line_23": {
+        "Ticker": "ZM",
+        "Timeframe_Label": "Giornaliero (1D)",
+        "Timeframe": "1d",
+        "Tipo_Geometria": "line",
+        "x0": "2026-08-14",
+        "x1": "2026-11-13",
+        "y0": 110.89,
+        "y1": 99.8,
+        "Regola": "Trendline Obliqua (110.89 -> 99.8)",
+        "Soglia_Corpo_Pct": 0.0,
+        "Stato": "ATTIVO"
     }
 }
