@@ -323,5 +323,18 @@
         "Regola": "Livello Orizzontale (99.989)",
         "Soglia_Corpo_Pct": 0.0,
         "Stato": "ATTIVO"
+    },
+    "CYRX_1d_horizontal_25": {
+        "Ticker": "CYRX",
+        "Timeframe_Label": "Giornaliero (1D)",
+        "Timeframe": "1d",
+        "Tipo_Geometria": "horizontal",
+        "x0": "2026-09-14",
+        "x1": "2026-09-14",
+        "y0": 21.009,
+        "y1": 21.009,
+        "Regola": "Livello Orizzontale (21.009)",
+        "Soglia_Corpo_Pct": 0.0,
+        "Stato": "ATTIVO"
     }
 }
