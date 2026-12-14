@@ -570,5 +570,31 @@
         "Regola": "Livello Orizzontale (253.99)",
         "Soglia_Corpo_Pct": 0.0,
         "Stato": "ATTIVO"
+    },
+    "GLUE_1d_horizontal_44": {
+        "Ticker": "GLUE",
+        "Timeframe_Label": "Giornaliero (1D)",
+        "Timeframe": "1d",
+        "Tipo_Geometria": "horizontal",
+        "x0": "2026-08-10",
+        "x1": "2026-08-10",
+        "y0": 12.663,
+        "y1": 12.663,
+        "Regola": "Livello Orizzontale (12.663)",
+        "Soglia_Corpo_Pct": 0.0,
+        "Stato": "ATTIVO"
+    },
+    "GLUE_1d_line_45": {
+        "Ticker": "GLUE",
+        "Timeframe_Label": "Giornaliero (1D)",
+        "Timeframe": "1d",
+        "Tipo_Geometria": "line",
+        "x0": "2026-10-01",
+        "x1": "2026-12-10",
+        "y0": 12.15,
+        "y1": 11.11,
+        "Regola": "Trendline Obliqua (12.15 -> 11.11)",
+        "Soglia_Corpo_Pct": 0.0,
+        "Stato": "ATTIVO"
     }
 }
