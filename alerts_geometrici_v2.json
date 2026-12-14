@@ -115,5 +115,18 @@
         "Regola": "\ud83d\udcc9 Z-Score Estremo (Incrocio \u00b12.0)",
         "Soglia_Corpo_Pct": 0.0,
         "Stato": "ATTIVO"
+    },
+    "PRGO_1d_line_9": {
+        "Ticker": "PRGO",
+        "Timeframe_Label": "Giornaliero (1D)",
+        "Timeframe": "1d",
+        "Tipo_Geometria": "line",
+        "x0": "2025-11-05",
+        "x1": "2026-11-18",
+        "y0": 17.479999542236328,
+        "y1": 17.06999969482422,
+        "Regola": "Breakout Trendline Diagonale (Pro Lab)",
+        "Soglia_Corpo_Pct": 80.0,
+        "Stato": "ATTIVO"
     }
 }
