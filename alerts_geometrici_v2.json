@@ -232,5 +232,18 @@
         "Regola": "Livello Orizzontale (33.57)",
         "Soglia_Corpo_Pct": 0.0,
         "Stato": "ATTIVO"
+    },
+    "RDDT_1d_horizontal_18": {
+        "Ticker": "RDDT",
+        "Timeframe_Label": "Giornaliero (1D)",
+        "Timeframe": "1d",
+        "Tipo_Geometria": "horizontal",
+        "x0": "2026-11-23",
+        "x1": "2026-11-23",
+        "y0": 106.065,
+        "y1": 106.065,
+        "Regola": "Livello Orizzontale (106.065)",
+        "Soglia_Corpo_Pct": 0.0,
+        "Stato": "ATTIVO"
     }
 }
