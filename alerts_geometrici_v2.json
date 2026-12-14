@@ -401,5 +401,31 @@
         "Regola": "Livello Orizzontale (16.25)",
         "Soglia_Corpo_Pct": 0.0,
         "Stato": "ATTIVO"
+    },
+    "TFX_1d_horizontal_31": {
+        "Ticker": "TFX",
+        "Timeframe_Label": "Giornaliero (1D)",
+        "Timeframe": "1d",
+        "Tipo_Geometria": "horizontal",
+        "x0": "2026-07-01",
+        "x1": "2026-07-01",
+        "y0": 143.25,
+        "y1": 143.25,
+        "Regola": "Livello Orizzontale (143.25)",
+        "Soglia_Corpo_Pct": 0.0,
+        "Stato": "ATTIVO"
+    },
+    "TFX_1d_horizontal_32": {
+        "Ticker": "TFX",
+        "Timeframe_Label": "Giornaliero (1D)",
+        "Timeframe": "1d",
+        "Tipo_Geometria": "horizontal",
+        "x0": "2026-01-13",
+        "x1": "2026-01-13",
+        "y0": 179.92,
+        "y1": 179.92,
+        "Regola": "Livello Orizzontale (179.92)",
+        "Soglia_Corpo_Pct": 0.0,
+        "Stato": "ATTIVO"
     }
 }
