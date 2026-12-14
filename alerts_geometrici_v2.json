@@ -258,5 +258,18 @@
         "Regola": "Livello Orizzontale (92.029)",
         "Soglia_Corpo_Pct": 0.0,
         "Stato": "ATTIVO"
+    },
+    "NVO_1d_horizontal_20": {
+        "Ticker": "NVO",
+        "Timeframe_Label": "Giornaliero (1D)",
+        "Timeframe": "1d",
+        "Tipo_Geometria": "horizontal",
+        "x0": "2026-09-21",
+        "x1": "2026-09-21",
+        "y0": 43.516,
+        "y1": 43.516,
+        "Regola": "Livello Orizzontale (43.516)",
+        "Soglia_Corpo_Pct": 0.0,
+        "Stato": "ATTIVO"
     }
 }
