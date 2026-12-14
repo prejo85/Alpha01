@@ -206,5 +206,18 @@
         "Regola": "Livello Orizzontale (10.378)",
         "Soglia_Corpo_Pct": 0.0,
         "Stato": "ATTIVO"
+    },
+    "FOSL_1d_horizontal_16": {
+        "Ticker": "FOSL",
+        "Timeframe_Label": "Giornaliero (1D)",
+        "Timeframe": "1d",
+        "Tipo_Geometria": "horizontal",
+        "x0": "2022-04-20",
+        "x1": "2022-04-20",
+        "y0": 11.17,
+        "y1": 11.17,
+        "Regola": "Livello Orizzontale (11.17)",
+        "Soglia_Corpo_Pct": 0.0,
+        "Stato": "ATTIVO"
     }
 }
