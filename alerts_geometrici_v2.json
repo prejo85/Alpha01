@@ -154,5 +154,18 @@
         "Regola": "Rottura Livello Orizzontale (13.96)",
         "Soglia_Corpo_Pct": 80.0,
         "Stato": "ATTIVO"
+    },
+    "AAL_1d_horizontal_12": {
+        "Ticker": "AAL",
+        "Timeframe_Label": "Giornaliero (1D)",
+        "Timeframe": "1d",
+        "Tipo_Geometria": "horizontal",
+        "x0": "2026-11-10",
+        "x1": "2026-12-11 00:00:00",
+        "y0": 14.369999885559082,
+        "y1": 14.369999885559082,
+        "Regola": "Rottura Livello Orizzontale (14.37)",
+        "Soglia_Corpo_Pct": 80.0,
+        "Stato": "ATTIVO"
     }
 }
