@@ -622,5 +622,18 @@
         "Regola": "Livello Orizzontale (35.806)",
         "Soglia_Corpo_Pct": 0.0,
         "Stato": "ATTIVO"
+    },
+    "CPR.MI_1d_horizontal_48": {
+        "Ticker": "CPR.MI",
+        "Timeframe_Label": "Giornaliero (1D)",
+        "Timeframe": "1d",
+        "Tipo_Geometria": "horizontal",
+        "x0": "2026-05-11",
+        "x1": "2026-05-11",
+        "y0": 6.879,
+        "y1": 6.879,
+        "Regola": "Livello Orizzontale (6.879)",
+        "Soglia_Corpo_Pct": 0.0,
+        "Stato": "ATTIVO"
     }
 }
