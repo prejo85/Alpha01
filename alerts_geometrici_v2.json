@@ -128,5 +128,18 @@
         "Regola": "Breakout Trendline Diagonale (Pro Lab)",
         "Soglia_Corpo_Pct": 80.0,
         "Stato": "ATTIVO"
+    },
+    "BF-A_1d_horizontal_10": {
+        "Ticker": "BF-A",
+        "Timeframe_Label": "Giornaliero (1D)",
+        "Timeframe": "1d",
+        "Tipo_Geometria": "horizontal",
+        "x0": "2026-11-05",
+        "x1": "2026-12-11 00:00:00",
+        "y0": 32.31999969482422,
+        "y1": 32.31999969482422,
+        "Regola": "Rottura Livello Orizzontale (32.32)",
+        "Soglia_Corpo_Pct": 80.0,
+        "Stato": "ATTIVO"
     }
 }
