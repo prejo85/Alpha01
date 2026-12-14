@@ -544,5 +544,18 @@
         "Regola": "Livello Orizzontale (18.03)",
         "Soglia_Corpo_Pct": 0.0,
         "Stato": "ATTIVO"
+    },
+    "GRAB_1d_horizontal_42": {
+        "Ticker": "GRAB",
+        "Timeframe_Label": "Giornaliero (1D)",
+        "Timeframe": "1d",
+        "Tipo_Geometria": "horizontal",
+        "x0": "2026-09-14",
+        "x1": "2026-09-14",
+        "y0": 3.659,
+        "y1": 3.659,
+        "Regola": "Livello Orizzontale (3.659)",
+        "Soglia_Corpo_Pct": 0.0,
+        "Stato": "ATTIVO"
     }
 }
