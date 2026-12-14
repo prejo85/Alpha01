@@ -505,5 +505,31 @@
         "Regola": "Trendline Obliqua (146.97 -> 127.8)",
         "Soglia_Corpo_Pct": 0.0,
         "Stato": "ATTIVO"
+    },
+    "JD_1d_line_39": {
+        "Ticker": "JD",
+        "Timeframe_Label": "Giornaliero (1D)",
+        "Timeframe": "1d",
+        "Tipo_Geometria": "line",
+        "x0": "2026-08-12",
+        "x1": "2026-11-06",
+        "y0": 31.61,
+        "y1": 29.11,
+        "Regola": "Trendline Obliqua (31.61 -> 29.11)",
+        "Soglia_Corpo_Pct": 0.0,
+        "Stato": "ATTIVO"
+    },
+    "JD_1d_horizontal_40": {
+        "Ticker": "JD",
+        "Timeframe_Label": "Giornaliero (1D)",
+        "Timeframe": "1d",
+        "Tipo_Geometria": "horizontal",
+        "x0": "2026-08-21",
+        "x1": "2026-08-21",
+        "y0": 29.584,
+        "y1": 29.584,
+        "Regola": "Livello Orizzontale (29.584)",
+        "Soglia_Corpo_Pct": 0.0,
+        "Stato": "ATTIVO"
     }
 }
