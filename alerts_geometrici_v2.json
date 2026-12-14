@@ -336,5 +336,18 @@
         "Regola": "Livello Orizzontale (21.009)",
         "Soglia_Corpo_Pct": 0.0,
         "Stato": "ATTIVO"
+    },
+    "CRSR_1d_horizontal_26": {
+        "Ticker": "CRSR",
+        "Timeframe_Label": "Giornaliero (1D)",
+        "Timeframe": "1d",
+        "Tipo_Geometria": "horizontal",
+        "x0": "2026-08-07",
+        "x1": "2026-08-07",
+        "y0": 14.35,
+        "y1": 14.35,
+        "Regola": "Livello Orizzontale (14.35)",
+        "Soglia_Corpo_Pct": 0.0,
+        "Stato": "ATTIVO"
     }
 }
