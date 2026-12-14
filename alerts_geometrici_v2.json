@@ -193,5 +193,18 @@
         "Regola": "Livello Orizzontale (31.348)",
         "Soglia_Corpo_Pct": 0.0,
         "Stato": "ATTIVO"
+    },
+    "SBET_1d_horizontal_15": {
+        "Ticker": "SBET",
+        "Timeframe_Label": "Giornaliero (1D)",
+        "Timeframe": "1d",
+        "Tipo_Geometria": "horizontal",
+        "x0": "2026-10-07",
+        "x1": "2026-10-07",
+        "y0": 10.378,
+        "y1": 10.378,
+        "Regola": "Livello Orizzontale (10.378)",
+        "Soglia_Corpo_Pct": 0.0,
+        "Stato": "ATTIVO"
     }
 }
