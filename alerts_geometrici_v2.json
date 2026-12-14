@@ -102,5 +102,18 @@
         "Regola": "Rottura Livello Orizzontale (78.60)",
         "Soglia_Corpo_Pct": 80.0,
         "Stato": "ATTIVO"
+    },
+    "BRO_1d_indicator_8": {
+        "Ticker": "BRO",
+        "Timeframe_Label": "Giornaliero (1D)",
+        "Timeframe": "1d",
+        "Tipo_Geometria": "indicator",
+        "x0": "2026-12-11",
+        "x1": "2026-12-11",
+        "y0": 73.0999984741211,
+        "y1": 73.0999984741211,
+        "Regola": "\ud83d\udcc9 Z-Score Estremo (Incrocio \u00b12.0)",
+        "Soglia_Corpo_Pct": 0.0,
+        "Stato": "ATTIVO"
     }
 }
