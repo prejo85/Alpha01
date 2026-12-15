@@ -179,7 +179,8 @@
         "y1": 14.949,
         "Regola": "Livello Orizzontale (14.949)",
         "Soglia_Corpo_Pct": 0.0,
-        "Stato": "ATTIVO"
+        "Stato": "SCATTATO",
+        "Data_Scatto": "2026-12-15 04:23"
     },
     "PFE_1d_horizontal_14": {
         "Ticker": "PFE",
