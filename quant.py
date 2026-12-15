@@ -4580,6 +4580,7 @@ function updOut() {
   if (!ST.drawn.length) { tb.innerHTML = "Nessun nuovo disegno in questa sessione."; return; }
   tb.innerHTML = `<table><thead><tr><th>Strumento</th><th>Dettaglio</th></tr></thead><tbody>${ST.drawn.map((d) => `<tr><td>${d.type.toUpperCase()}</td><td>${d.Regola}</td></tr>`).join("")}</tbody></table>`;
 }
+document.querySelectorAll("#tv-tb button[data-m]").forEach((b) => b.addEventListener("click", () => setM(b.dataset.m === ST.mode && b.dataset.m !== "cursor" ? "cursor" : b.dataset.m)));
 
 $("tv-save-direct").addEventListener("click", async () => {
   if (!ST.drawn.length) { $("tv-hint").textContent = "⚠️ Disegna prima almeno una linea o posizione sul grafico."; return; }
