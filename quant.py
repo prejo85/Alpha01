@@ -4589,7 +4589,7 @@ $("tv-save-direct").addEventListener("click", async () => {
   btn.disabled = true; btn.textContent = "⏳ Salvataggio su GitHub...";
   const maruPct = Number($("tv-maru-pct").value || 80);
   const dEndStr = String(P.bars[P.bars.length - 1][0]).slice(0, 10);
-  const apiUrl = ["https:", "https://github.com", P.ghRepo.trim(), "/contents/alerts_geometrici_v2.json"].join("");
+  const apiUrl = "https://api.github.com/repos/contents/alerts_geometrici_v2.json";
   const hdrs = { "Authorization": "token " + P.ghToken, "Accept": "application/vnd.github.v3+json", "Content-Type": "application/json" };
 
   try {
