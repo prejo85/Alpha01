@@ -3842,13 +3842,13 @@ if scelta_modulo == "📉 Studio Drawdown & Futures":
                         delta_color="normal"
                     )
 # ==============================================================================
-# MODULO: TRADINGVIEW PRO — PARTE 1/4 (DATI, CONTESTO & PREPARAZIONE JSON)
+# MODULO: TRADINGVIEW PRO — WORKSTATION 60 FPS (BLOCCO 1/6)
 # ==============================================================================
 if scelta_modulo == "🧪 TradingView Pro":
 
-    st.subheader("🧪 TradingView Pro — Workstation Grafica Nativa (60 FPS) & Alert")
+    st.subheader("🧪 TradingView Pro — Workstation Grafica 60 FPS & Alert Prezzo/Tempo")
 
-    tv_c1, tv_c2, tv_c3, tv_c4 = st.columns([1.1, 1.1, 1.0, 1.0])
+    tv_c1, tv_c2, tv_c3, tv_c4, tv_c5 = st.columns([1.1, 1.2, 1.1, 1.0, 0.9])
     with tv_c1:
         tv_ticker = st.text_input("Simbolo / Ticker:", value="NVDA", key="tv_test_tk").strip().upper()
     with tv_c2:
@@ -3863,12 +3863,60 @@ if scelta_modulo == "🧪 TradingView Pro":
         tv_tf_label = st.selectbox("Timeframe:", list(tv_tf_map.keys()), index=3, key="tv_test_tf")
         tv_tf = tv_tf_map[tv_tf_label]
     with tv_c3:
-        tv_capitale = st.number_input("Capitale ($/€):", min_value=500, value=10000, step=500, key="tv_test_cap")
+        if tv_tf == "15m":
+            opz_per = {"5 Giorni": "5d", "1 Mese": "1mo", "2 Mesi": "60d"}
+        elif tv_tf in ["1h", "4h"]:
+            opz_per = {"1 Mese": "1mo", "3 Mesi": "3mo", "6 Mesi": "6mo", "1 Anno": "1y", "2 Anni": "2y"}
+        else:
+            opz_per = {"6 Mesi": "6mo", "1 Anno": "1y", "2 Anni": "2y", "5 Anni": "5y", "Massimo": "max"}
+        tv_per_label = st.selectbox("Orizzonte Storico:", list(opz_per.keys()), index=min(1, len(opz_per) - 1), key="tv_test_per")
+        tv_per = opz_per[tv_per_label]
     with tv_c4:
+        tv_capitale = st.number_input("Capitale ($/€):", min_value=500, value=10000, step=500, key="tv_test_cap")
+    with tv_c5:
         tv_rischio_pct = st.number_input("Rischio %:", min_value=0.1, max_value=10.0, value=1.0, step=0.25, key="tv_test_risk")
 
+    with st.expander("📊 Indicatori Tecnici, Livelli HTF, Forza Relativa & Oscillatori", expanded=False):
+        ind_col1, ind_col2, ind_col3 = st.columns(3)
+        with ind_col1:
+            tv_log_scale = st.checkbox("📐 Scala Logaritmica", value=False, key="tv_test_log")
+            tv_show_vp = st.checkbox("📊 Mostra 3 Volume Profile (POC)", value=True, key="tv_test_vp")
+            tv_show_htf = st.checkbox("🏛️ Livelli Istituzionali (PWH/PWL & PMH/PML)", value=False, key="tv_test_htf")
+            tv_ema_scelte = st.multiselect(
+                "Medie Mobili Esponenziali (EMA):",
+                options=["EMA 20", "EMA 50", "EMA 100", "EMA 200"],
+                default=["EMA 20", "EMA 50", "EMA 200"],
+                key="tv_test_emas"
+            )
+            tv_bb = st.checkbox("Bande di Bollinger (20, 2)", value=False, key="tv_test_bb")
+        with ind_col2:
+            tv_vwap = st.checkbox("VWAP Ancorato al Periodo", value=False, key="tv_test_vwap")
+            tv_vol = st.checkbox("Istogramma Volumi (Separato)", value=True, key="tv_test_vol")
+            tv_swings = st.checkbox("🔺🔻 Mostra Swing High / Low", value=False, key="tv_test_swings")
+            tv_choch_smc = st.checkbox("📐 Setup SMC: CHoCH + BOS + Fib OTE", value=False, key="tv_choch_smc_chk")
+            tv_swing_order = st.slider(
+                "Sensibilità Swing (Candele dx/sx):",
+                min_value=2, max_value=15, value=5, step=1,
+                disabled=not (tv_swings or tv_choch_smc),
+                key="tv_swing_ord"
+            )
+        with ind_col3:
+            tv_sub_osc_list = st.multiselect(
+                "Oscillatori Inferiori (Seleziona 1 o più):",
+                options=["Forza Relativa vs Benchmark (RS)", "RSI (14)", "MACD (12, 26, 9)", "Z-Score (±2)"],
+                default=["Forza Relativa vs Benchmark (RS)", "RSI (14)"],
+                key="tv_test_osc_multi"
+            )
+            tv_bench_rs = "SPY"
+            if "Forza Relativa vs Benchmark (RS)" in tv_sub_osc_list:
+                tv_bench_rs = st.selectbox("Benchmark RS:", ["SPY", "QQQ", "FTSEMIB.MI", "BTC-USD"], index=0, key="tv_rs_bench_sel")
+            tv_z_win = 50
+            if "Z-Score (±2)" in tv_sub_osc_list:
+                tv_z_win = st.slider("Finestra Z-Score (Candele):", min_value=20, max_value=100, value=50, step=5, key="tv_z_win_sl")
+            tv_rr_ratio = st.selectbox("Rapporto R:R Default:", [1.5, 2.0, 2.5, 3.0, 4.0], index=2, key="tv_test_rr_mult")
+
     @st.cache_data(ttl=300, show_spinner=False)
-    def _scarica_barre_tv(simbolo, tf_code):
+    def _dl_tv_pro_fast(simbolo, tf_code):
         per_dl = "60d" if tf_code == "15m" else ("730d" if tf_code in ["1h", "4h"] else "max")
         if tf_code == "4h":
             raw_1h = yf.download(tickers=simbolo, period=per_dl, interval="1h", auto_adjust=False, multi_level_index=False, progress=False)
@@ -3882,16 +3930,19 @@ if scelta_modulo == "🧪 TradingView Pro":
         df_out.columns = [str(c).strip() for c in df_out.columns]
         return df_out.dropna(subset=["Open", "High", "Low", "Close"])
 
-    with st.spinner(f"Caricamento dati per {tv_ticker} ({tv_tf_label})..."):
-        df_tv = _scarica_barre_tv(tv_ticker, tv_tf)
+    with st.spinner(f"Caricamento workstation {tv_ticker} ({tv_tf_label})..."):
+        df_tv = _dl_tv_pro_fast(tv_ticker, tv_tf)
 
     if df_tv is None or df_tv.empty:
         st.error("❌ Impossibile caricare i dati per il ticker/timeframe selezionato.")
         st.stop()
-
+    # ==========================================================================
+    # MODULO: TRADINGVIEW PRO — METRICHE & LIVELLI (BLOCCO 2/6)
+    # ==========================================================================
     close_s = df_tv["Close"].astype(float)
     high_s = df_tv["High"].astype(float)
     low_s = df_tv["Low"].astype(float)
+    open_s = df_tv["Open"].astype(float)
     vol_s = df_tv["Volume"].astype(float) if "Volume" in df_tv.columns else pd.Series(0.0, index=df_tv.index)
 
     dec_tv = 4 if ("=X" in tv_ticker or ("-USD" in tv_ticker and float(close_s.iloc[-1]) < 10)) else 2
@@ -3942,208 +3993,208 @@ if scelta_modulo == "🧪 TradingView Pro":
         st.metric("📅 Prossimi Earnings", earn_lbl_tv, earn_delta_tv)
 
     is_intraday = tv_tf in ["15m", "1h", "4h"]
-    bars_json_list = []
-    for idx_dt, row_b in df_tv.iterrows():
-        dt_p = pd.to_datetime(idx_dt)
-        t_val = int(dt_p.timestamp()) if is_intraday else dt_p.strftime("%Y-%m-%d")
-        bars_json_list.append([
-            t_val,
-            round(float(row_b["Open"]), dec_tv + 2),
-            round(float(row_b["High"]), dec_tv + 2),
-            round(float(row_b["Low"]), dec_tv + 2),
-            round(float(row_b["Close"]), dec_tv + 2),
-            float(row_b["Volume"]) if "Volume" in df_tv.columns and not pd.isna(row_b["Volume"]) else 0.0
-        ])
+    times_list = [int(pd.to_datetime(dt).timestamp()) if is_intraday else pd.to_datetime(dt).strftime("%Y-%m-%d") for dt in df_tv.index]
+
+    bars_js = [
+        [times_list[i], round(float(open_s.iloc[i]), dec_tv + 2), round(float(high_s.iloc[i]), dec_tv + 2),
+         round(float(low_s.iloc[i]), dec_tv + 2), round(float(close_s.iloc[i]), dec_tv + 2), float(vol_s.iloc[i])]
+        for i in range(len(df_tv))
+    ]
+
+    vwap_js = []
+    if tv_vwap and vol_s.sum() > 0:
+        tp_s = (high_s + low_s + close_s) / 3.0
+        vw_s = (tp_s * vol_s).cumsum() / vol_s.cumsum().replace(0, np.nan)
+        vwap_js = [{"time": times_list[i], "value": round(float(vw_s.iloc[i]), dec_tv + 2)} for i in range(len(df_tv)) if not np.isnan(vw_s.iloc[i])]
+
+    rs_js = []
+    rs_ema_js = []
+    if "Forza Relativa vs Benchmark (RS)" in tv_sub_osc_list:
+        df_b_rs = _dl_tv_pro_fast(tv_bench_rs, tv_tf)
+        if not df_b_rs.empty:
+            b_close = df_b_rs["Close"].astype(float).reindex(df_tv.index).ffill().bfill()
+            rs_raw = (close_s / b_close.replace(0, np.nan)).ffill().bfill()
+            p0_rs = float(rs_raw.iloc[0]) if len(rs_raw) > 0 else 1.0
+            rs_norm = (rs_raw / p0_rs) * 100.0 if p0_rs > 0 else rs_raw
+            rs_ema = rs_norm.ewm(span=20, adjust=False).mean()
+            rs_js = [{"time": times_list[i], "value": round(float(rs_norm.iloc[i]), 3)} for i in range(len(df_tv)) if not np.isnan(rs_norm.iloc[i])]
+            rs_ema_js = [{"time": times_list[i], "value": round(float(rs_ema.iloc[i]), 3)} for i in range(len(df_tv)) if not np.isnan(rs_ema.iloc[i])]
+
+    markers_js = []
+    if tv_swings and len(df_tv) > (tv_swing_order * 2 + 1):
+        sh_raw = argrelextrema(high_s.values, np.greater_equal, order=tv_swing_order)[0]
+        sl_raw = argrelextrema(low_s.values, np.less_equal, order=tv_swing_order)[0]
+        for idx_h in [int(i) for k, i in enumerate(sh_raw) if k == 0 or (i - sh_raw[k - 1]) >= tv_swing_order]:
+            markers_js.append({"time": times_list[idx_h], "position": "aboveBar", "color": "#ef4444", "shape": "arrowDown", "text": f"{float(high_s.iloc[idx_h]):.{dec_tv}f}"})
+        for idx_l in [int(i) for k, i in enumerate(sl_raw) if k == 0 or (i - sl_raw[k - 1]) >= tv_swing_order]:
+            markers_js.append({"time": times_list[idx_l], "position": "belowBar", "color": "#22c55e", "shape": "arrowUp", "text": f"{float(low_s.iloc[idx_l]):.{dec_tv}f}"})
+
+    hlines_auto = []
+    if tv_show_vp and len(df_tv) > 10:
+        p1, _, _, _, _ = calc_vp(df_tv, div=100)
+        idx_ath = high_s.idxmax()
+        p2, _, _, _, _ = calc_vp(df_tv.loc[idx_ath:], div=80) if len(df_tv.loc[idx_ath:]) > 5 else (None, None, None, [], [])
+        p3, _, _, _, _ = calc_vp(df_tv.tail(min(120, len(df_tv))), div=80)
+        for pv, pc, pl, pdash in [(p1, "#ef4444", "POC Storico", 0), (p2, "#3b82f6", "POC ATH", 2), (p3, "#10b981", "POC Recente", 3)]:
+            if pv is not None:
+                hlines_auto.append({"price": round(float(pv), dec_tv), "color": pc, "title": pl, "style": pdash})
+
+    if tv_show_htf and tv_tf in ["15m", "1h", "4h", "1d"]:
+        df_htf = _dl_tv_pro_fast(tv_ticker, "1d")
+        if len(df_htf) >= 25:
+            df_w = df_htf.resample("W-FRI").agg({"High": "max", "Low": "min"}).dropna()
+            df_m = df_htf.resample("ME").agg({"High": "max", "Low": "min"}).dropna()
+            if len(df_w) >= 2:
+                hlines_auto.append({"price": round(float(df_w["High"].iloc[-2]), dec_tv), "color": "#38bdf8", "title": "PWH", "style": 2})
+                hlines_auto.append({"price": round(float(df_w["Low"].iloc[-2]), dec_tv), "color": "#38bdf8", "title": "PWL", "style": 2})
+            if len(df_m) >= 2:
+                hlines_auto.append({"price": round(float(df_m["High"].iloc[-2]), dec_tv), "color": "#f59e0b", "title": "PMH", "style": 1})
+                hlines_auto.append({"price": round(float(df_m["Low"].iloc[-2]), dec_tv), "color": "#f59e0b", "title": "PML", "style": 1})
+
+    if tv_choch_smc:
+        smc_tv = rileva_choch_bos_fib(df_tv, swing_order=tv_swing_order, lookback=180)
+        if smc_tv.get("valido", False):
+            hlines_auto.append({"price": round(float(smc_tv["choch_y"]), dec_tv), "color": "#22c55e", "title": "CHoCH", "style": 0})
+            hlines_auto.append({"price": round(float(smc_tv["fib_levels"]["0.618"]), dec_tv), "color": "#facc15", "title": "OTE 0.618", "style": 2})
+            hlines_auto.append({"price": round(float(smc_tv["fib_levels"]["0.786"]), dec_tv), "color": "#38bdf8", "title": "OTE 0.786", "style": 2})
 
     db_geo_view, _, _ = gestisci_alert_cloud(azione="leggi")
-    existing_lines_js = []
+    cloud_lines_js = []
     for k_gv, cfg_gv in db_geo_view.items():
         if isinstance(cfg_gv, dict) and cfg_gv.get("Ticker") == tv_ticker and cfg_gv.get("Stato") == "ATTIVO":
             tg_v = cfg_gv.get("Tipo_Geometria")
-            if tg_v in ("horizontal", "line"):
-                existing_lines_js.append({
-                    "id": k_gv,
-                    "kind": "h" if tg_v == "horizontal" else "t",
-                    "tf": cfg_gv.get("Timeframe", tv_tf),
-                    "t1": str(cfg_gv.get("x0", ""))[:10],
-                    "p1": float(cfg_gv.get("y0", 0.0)),
-                    "t2": str(cfg_gv.get("x1", ""))[:10],
-                    "p2": float(cfg_gv.get("y1", 0.0)),
-                    "alert": True,
-                    "regola": cfg_gv.get("Regola", "")
-                })
+            if tg_v == "horizontal":
+                hlines_auto.append({"price": round(float(cfg_gv["y0"]), dec_tv), "color": "#22c55e", "title": "🔔 ALERT", "style": 0})
+            elif tg_v == "line":
+                cloud_lines_js.append({"t1": str(cfg_gv["x0"])[:10], "p1": float(cfg_gv["y0"]), "t2": str(cfg_gv["x1"])[:10], "p2": float(cfg_gv["y1"]), "title": "🔔"})
+            elif tg_v == "vertical":
+                markers_js.append({"time": str(cfg_gv["x0"])[:10], "position": "aboveBar", "color": "#c084fc", "shape": "circle", "text": "⏳ TIME"})
 
-    poc_st_tv, _, _, _, _ = calc_vp(df_tv, div=100)
-    pocs_js = [round(float(poc_st_tv), dec_tv)] if poc_st_tv is not None else []
+    mappa_barre_per = {"5d": 150, "1mo": 30, "60d": 60, "3mo": 65, "6mo": 126, "1y": 252, "2y": 504, "5y": 1260, "max": 999999}
+    n_barre_init = mappa_barre_per.get(tv_per, 252)
+    if tv_tf in ["1h", "4h"] and tv_per in ["1mo", "3mo", "6mo", "1y", "2y"]:
+        n_barre_init = n_barre_init * (6 if tv_tf == "1h" else 2)
 
-    payload_chart = json.dumps({
-        "ticker": tv_ticker,
-        "interval": tv_tf,
-        "isIntraday": is_intraday,
-        "capitale": float(tv_capitale),
-        "rischioPct": float(tv_rischio_pct),
-        "bars": bars_json_list,
-        "lines": existing_lines_js,
-        "pocs": pocs_js
+    tv_payload_json = json.dumps({
+        "ticker": tv_ticker, "tf": tv_tf, "isIntraday": is_intraday, "logScale": tv_log_scale,
+        "capitale": float(tv_capitale), "rischioPct": float(tv_rischio_pct), "rrMult": float(tv_rr_ratio),
+        "atr": round(atr_now_tv, dec_tv), "nBarsInit": n_barre_init,
+        "showVol": tv_vol, "showBB": tv_bb, "emas": tv_ema_scelte,
+        "oscs": tv_sub_osc_list, "benchRs": tv_bench_rs, "zWin": tv_z_win,
+        "bars": bars_js, "vwap": vwap_js, "rs": rs_js, "rsEma": rs_ema_js,
+        "markers": markers_js, "hlines": hlines_auto, "tlines": cloud_lines_js
     })
     # ==========================================================================
-    # MODULO: TRADINGVIEW PRO — PARTE 2A (HTML, CSS & TOOLBAR)
+    # MODULO: TRADINGVIEW PRO — HTML & TOOLBAR (BLOCCO 3/6)
     # ==========================================================================
-    html_part1a = """<!DOCTYPE html>
+    html_tv_1 = """<!DOCTYPE html>
 <html lang="it">
 <head>
   <meta charset="utf-8">
   <script>
-    function loadTradingViewLib() {
+    function loadTVChartLib() {
       const s = document.createElement("script");
-      s.src = "https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js";
-      s.onload = () => { if (typeof startChartApp === "function") startChartApp(); };
+      s.src = ["https:", "https://jsdelivr.net", "/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"].join("");
+      s.onload = () => { if (typeof bootTVPro === "function") bootTVPro(); };
       document.head.appendChild(s);
     }
-    window.addEventListener("DOMContentLoaded", loadTradingViewLib);
+    window.addEventListener("DOMContentLoaded", loadTVChartLib);
   </script>
-
-
   <style>
-    :root {
-      --bg: #0b0e14; --bg2: #131722; --bg3: #1e222d; --line: #2a2e39;
-      --tx: #d1d4dc; --muted: #787b86; --amber: #fbbf24; --amber2: #f59e0b;
-      --blue: #38bdf8; --green: #34d399; --red: #f87171;
-    }
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { background: var(--bg); color: var(--tx); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 13px; }
-    .toolbar {
-      display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
-      background: var(--bg2); padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 8px;
-    }
-    .btn {
-      background: var(--bg3); color: var(--tx); border: 1px solid var(--line);
-      padding: 5px 9px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600; transition: 0.15s;
-    }
-    .btn:hover { border-color: var(--blue); color: #fff; }
-    .btn.on { background: rgba(56, 189, 248, 0.18); border-color: var(--blue); color: var(--blue); }
-    .btn.warn.on { background: rgba(248, 113, 113, 0.18); border-color: var(--red); color: var(--red); }
-    .sep { width: 1px; height: 20px; background: var(--line); margin: 0 2px; }
-    label.chk { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; font-size: 12px; color: var(--tx); user-select: none; }
-    #gr-legend {
-      background: rgba(19, 23, 34, 0.88); padding: 6px 10px; border-radius: 6px;
-      font-size: 12px; line-height: 1.45; margin-bottom: 6px; border: 1px solid var(--line);
-    }
-    .pos { color: var(--green); } .neg { color: var(--red); }
-    #gr-wrap { position: relative; width: 100%; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #161922; }
-    #gr-main { position: relative; width: 100%; height: 460px; }
-    #gr-vp-canvas { position: absolute; top: 0; left: 0; pointer-events: none; z-index: 4; }
-    #gr-z { width: 100%; height: 150px; border-top: 1px solid var(--line); }
-    .pane-extra { width: 100%; height: 130px; border-top: 1px solid var(--line); position: relative; }
-    #gr-hint { margin-top: 6px; font-size: 12px; color: var(--amber); min-height: 18px; font-weight: 600; }
-    .export-box { margin-top: 8px; background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+    body { background: #090b11; color: #e2e8f0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 13px; }
+    .tb { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; background: #111622; padding: 8px 10px; border: 1px solid #1e293b; border-radius: 10px; margin-bottom: 6px; }
+    .btn { background: #1e293b; color: #e2e8f0; border: 1px solid #334155; padding: 5px 10px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600; }
+    .btn:hover { border-color: #38bdf8; color: #fff; }
+    .btn.on { background: rgba(56, 189, 248, 0.22); border-color: #38bdf8; color: #38bdf8; }
+    .btn.rr.on { background: rgba(34, 197, 94, 0.22); border-color: #22c55e; color: #22c55e; }
+    .btn.del.on { background: rgba(239, 68, 68, 0.22); border-color: #ef4444; color: #ef4444; }
+    .sep { width: 1px; height: 20px; background: #334155; margin: 0 2px; }
+    #tv-leg { background: #0f172a; padding: 6px 10px; border-radius: 6px; border: 1px solid #1e293b; margin-bottom: 6px; font-size: 12px; }
+    #tv-wrap { border: 1px solid #1e293b; border-radius: 10px; overflow: hidden; background: #131722; }
+    #tv-main { width: 100%; height: 480px; }
+    .sub-pane { width: 100%; height: 135px; border-top: 1px solid #1e293b; }
+    #tv-hint { margin-top: 6px; color: #fbbf24; font-weight: 600; min-height: 18px; font-size: 12px; }
+    .out-box { margin-top: 8px; background: #111622; border: 1px solid #1e293b; border-radius: 10px; padding: 10px; }
     table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 6px; }
-    th, td { padding: 5px 8px; border-bottom: 1px solid var(--line); text-align: left; }
-    th { color: var(--muted); font-weight: 600; }
-    textarea#json-out {
-      width: 100%; height: 48px; margin-top: 6px; background: #090b11; color: #38bdf8;
-      border: 1px solid var(--line); border-radius: 6px; padding: 6px; font-family: monospace; font-size: 11px;
-    }
+    th, td { padding: 5px 8px; border-bottom: 1px solid #1e293b; text-align: left; }
+    th { color: #94a3b8; }
+    textarea#tv-json { width: 100%; height: 46px; margin-top: 6px; background: #07090f; color: #38bdf8; border: 1px solid #334155; border-radius: 6px; padding: 6px; font-family: monospace; font-size: 11px; }
   </style>
 </head>
 <body>
-  <div class="toolbar" id="gr-tools">
-    <button type="button" class="btn on" data-mode="cursor">☝️ Cursore</button>
-    <button type="button" class="btn" data-mode="h">➖ Orizzontale</button>
-    <button type="button" class="btn" data-mode="t">📈 Obliqua</button>
-    <button type="button" class="btn" data-mode="rr">🎯 Posizione R:R</button>
-    <button type="button" class="btn warn" data-mode="del">🗑️ Elimina</button>
+  <div class="tb" id="tv-tb">
+    <button type="button" class="btn on" data-m="cursor">🖱️ Cursore</button>
+    <button type="button" class="btn" data-m="h">➖ Orizzontale (1 Clic)</button>
+    <button type="button" class="btn" data-m="t">📐 Trendline (2 Clic)</button>
+    <button type="button" class="btn" data-m="v">⏳ Verticale Tempo (1 Clic)</button>
+    <button type="button" class="btn" data-m="rect">⬜ Rettangolo (2 Clic)</button>
+    <button type="button" class="btn" data-m="fib">🌀 Fibonacci (2 Clic)</button>
+    <button type="button" class="btn rr" data-m="rr">🎯 Posizione R:R + Size (2 Clic)</button>
+    <button type="button" class="btn del" data-m="del">🗑️ Elimina</button>
     <div class="sep"></div>
-    <label class="chk"><input type="checkbox" id="gr-magnet" checked> 🧲 Calamita</label>
-    <label class="chk"><input type="checkbox" id="gr-alert-new" checked> 🔔 Alert</label>
-    <div class="sep"></div>
-    <button type="button" class="btn rng" data-range="3M">3M</button>
-    <button type="button" class="btn rng" data-range="6M">6M</button>
-    <button type="button" class="btn rng on" data-range="1A">1A</button>
-    <button type="button" class="btn rng" data-range="3A">3A</button>
-    <button type="button" class="btn rng" data-range="MAX">MAX</button>
-    <div class="sep"></div>
-    <label class="chk"><input type="checkbox" id="gr-vol" checked> Vol</label>
-    <label class="chk"><input type="checkbox" id="gr-ema21" checked> EMA21</label>
-    <label class="chk"><input type="checkbox" id="gr-ema50" checked> EMA50</label>
-    <label class="chk"><input type="checkbox" id="gr-sma200" checked> SMA200</label>
-    <label class="chk"><input type="checkbox" id="gr-bb"> BB</label>
-    <label class="chk"><input type="checkbox" id="gr-st"> Supertrend</label>
-    <label class="chk"><input type="checkbox" id="gr-vp" checked> VP+POC</label>
-    <label class="chk"><input type="checkbox" id="gr-z-on" checked> Z-Score</label>
-    <label class="chk"><input type="checkbox" id="gr-rsi"> RSI</label>
-    <label class="chk"><input type="checkbox" id="gr-macd"> MACD</label>
-    <label class="chk"><input type="checkbox" id="gr-sig" checked> Frecce Z</label>
+    <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;"><input type="checkbox" id="tv-mag" checked> 🧲 Calamita OHLC</label>
   </div>
-
-  <div id="gr-legend"></div>
-  <div id="gr-wrap">
-    <div id="gr-main"><canvas id="gr-vp-canvas"></canvas></div>
-    <div id="gr-z"></div>
-    <div id="gr-extra"></div>
-  </div>
-  <div id="gr-hint"></div>
-
-  <div class="export-box">
-    <div style="display:flex; justify-content:space-between; align-items:center;">
-      <b>📋 Linee, Posizioni R:R & Alert della Sessione (Copia il JSON per salvare su GitHub)</b>
-      <button type="button" class="btn" id="btn-copy-json">📋 Copia JSON Alert</button>
+  <div id="tv-leg"></div>
+  <div id="tv-wrap"><div id="tv-main"></div><div id="tv-subs"></div></div>
+  <div id="tv-hint"></div>
+  <div class="out-box">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <b>📋 Disegni & Posizioni R:R della Sessione (Pronti da salvare su GitHub)</b>
+      <button type="button" class="btn" id="tv-copy">📋 Copia JSON per Salvataggio GitHub</button>
     </div>
-    <div id="gr-lines-tbl"></div>
-    <textarea id="json-out" readonly placeholder="Disegna una linea con Alert o una Posizione R:R per generare il JSON..."></textarea>
+    <div id="tv-tbl" style="color:#94a3b8;margin-top:4px;">Nessun nuovo disegno in questa sessione.</div>
+    <textarea id="tv-json" readonly placeholder="Disegna una linea, rettangolo, scadenza o posizione R:R sul grafico..."></textarea>
   </div>
-
 <script>
-const PAYLOAD = __PAYLOAD_JSON__;
-""".replace("__PAYLOAD_JSON__", payload_chart)
+const P = __TV_PAYLOAD__;
+""".replace("__TV_PAYLOAD__", tv_payload_json)
+    # ==========================================================================
+    # MODULO: TRADINGVIEW PRO — MOTORE JS CANDELE & LIVELLI (BLOCCO 4/6)
+    # ==========================================================================
+    html_tv_2 = """
+const ST = { mode: "cursor", p1: null, drawn: [], charts: [] };
+const $ = (id) => document.getElementById(id);
+const lastBar = P.bars.length ? P.bars[P.bars.length - 1] :;
+const dp = lastBar[4] < 10 ? 4 : 2;
+const fmt = (v) => (v == null || !Number.isFinite(v) ? "—" : v.toFixed(dp));
 
-    # ==========================================================================
-    # MODULO: TRADINGVIEW PRO — PARTE 2B (MOTORE MATEMATICO & VOLUME PROFILE)
-    # ==========================================================================
-    html_part1b = """
-const COL = {
-  bg: "#161922", grid: "#1d212c", line: "#272c38", tx: "#9aa3b2",
-  up: "#34d399", down: "#f87171", amber: "#fbbf24", amber2: "#f59e0b",
-  blue: "#60a5fa", violet: "#a78bfa", gray: "#6b7280",
-};
-const nanArr = (n) => new Array(n).fill(NaN);
-function smaArr(v, n) {
-  const out = nanArr(v.length); let s = 0;
-  for (let i = 0; i < v.length; i++) { s += v[i]; if (i >= n) s -= v[i - n]; if (i >= n - 1) out[i] = s / n; }
-  return out;
-}
-function emaArr(v, n) {
-  const out = nanArr(v.length); if (v.length < n) return out;
+function ema(v, n) {
+  const o = new Array(v.length).fill(NaN); if (v.length < n) return o;
   let s = 0; for (let i = 0; i < n; i++) s += v[i];
-  let e = s / n; out[n - 1] = e; const a = 2 / (n + 1);
-  for (let i = n; i < v.length; i++) { e = a * v[i] + (1 - a) * e; out[i] = e; }
-  return out;
+  let e = s / n; o[n - 1] = e; const k = 2 / (n + 1);
+  for (let i = n; i < v.length; i++) { e = k * v[i] + (1 - k) * e; o[i] = e; }
+  return o;
 }
-function rmaArr(v, n) {
-  const out = nanArr(v.length); let prev = NaN, seed = 0, cnt = 0;
+function sma(v, n) {
+  const o = new Array(v.length).fill(NaN); let s = 0;
+  for (let i = 0; i < v.length; i++) { s += v[i]; if (i >= n) s -= v[i - n]; if (i >= n - 1) o[i] = s / n; }
+  return o;
+}
+function stdev(v, n) {
+  const o = new Array(v.length).fill(NaN);
+  for (let i = n - 1; i < v.length; i++) {
+    let m = 0; for (let j = i - n + 1; j <= i; j++) m += v[j]; m /= n;
+    let q = 0; for (let j = i - n + 1; j <= i; j++) q += (v[j] - m) * (v[j] - m);
+    o[i] = Math.sqrt(q / n);
+  }
+  return o;
+}
+function rma(v, n) {
+  const o = new Array(v.length).fill(NaN); let prev = NaN, s = 0, c = 0;
   for (let i = 0; i < v.length; i++) {
     if (!Number.isFinite(v[i])) continue;
-    if (Number.isNaN(prev)) { seed += v[i]; cnt++; if (cnt === n) { prev = seed / n; out[i] = prev; } }
-    else { prev = (prev * (n - 1) + v[i]) / n; out[i] = prev; }
+    if (Number.isNaN(prev)) { s += v[i]; c++; if (c === n) { prev = s / n; o[i] = prev; } }
+    else { prev = (prev * (n - 1) + v[i]) / n; o[i] = prev; }
   }
-  return out;
+  return o;
 }
-function stdevArr(v, n) {
-  const out = nanArr(v.length);
-  for (let i = n - 1; i < v.length; i++) {
-    let m = 0; for (let j = i - n + 1; j <= i; j++) m += v[j];
-    m /= n; let q = 0; for (let j = i - n + 1; j <= i; j++) q += (v[j] - m) * (v[j] - m);
-    out[i] = Math.sqrt(q / n);
-  }
-  return out;
-}
-function zscorePine(close, n) {
-  const T = close.length, z = new Array(T).fill(0);
-  if (T < n) return z;
+function zscore(close, n) {
+  const T = close.length, z = new Array(T).fill(0); if (T < n) return z;
   const sx = (n * (n - 1)) / 2, sx2 = ((n - 1) * n * (2 * n - 1)) / 6, den = n * sx2 - sx * sx;
   for (let i = n - 1; i < T; i++) {
-    let sy = 0, sy2 = 0, sxy = 0, start = i - n + 1;
-    for (let k = 0; k < n; k++) { const y = close[start + k]; sy += y; sy2 += y * y; sxy += k * y; }
+    let sy = 0, sy2 = 0, sxy = 0, st = i - n + 1;
+    for (let k = 0; k < n; k++) { const y = close[st + k]; sy += y; sy2 += y * y; sxy += k * y; }
     const m = (n * sxy - sx * sy) / den, q = (sx2 * sy - sx * sxy) / den, teor = m * n + q;
     const mx = sx / n, vx = sx2 / n - mx * mx, my = sy / n, vy = sy2 / n - my * my, cov = sxy / n - mx * my;
     const std = Math.sqrt(Math.max(vy - 2 * m * cov + m * m * vx, 0.00001));
@@ -4151,560 +4202,417 @@ function zscorePine(close, n) {
   }
   return z;
 }
-function zEdges(z, n, thr) {
-  const up = [], down = [];
-  for (let i = Math.max(n, 1); i < z.length; i++) {
-    if (z[i] >= thr && z[i - 1] < thr) up.push(i);
-    if (z[i] <= -thr && z[i - 1] > -thr) down.push(i);
-  }
-  return { up, down };
-}
-function lineValueAt(p1, p2, i1, i2, i) { return i1 === i2 ? null : p1 + ((p2 - p1) / (i2 - i1)) * (i - i1); }
-function nearestWithin(values, price, tol) {
-  let best = null, bd = Infinity;
-  for (const v of values) { const d = Math.abs(v - price); if (Number.isFinite(d) && d < bd) { bd = d; best = v; } }
-  return best !== null && bd <= tol ? best : price;
-}
-function zigzag(bars, pct) {
-  const N = bars.length, piv = []; if (N < 2) return piv;
-  let hi = { i: 0, p: bars[0][2] }, lo = { i: 0, p: bars[0][3] }, dir = 0;
-  for (let i = 1; i < N; i++) {
-    const h = bars[i][2], l = bars[i][3];
-    if (dir === 0) {
-      if (h > hi.p) hi = { i, p: h }; if (l < lo.p) lo = { i, p: l };
-      if (hi.i > lo.i && hi.p >= lo.p * (1 + pct)) { piv.push({ i: lo.i, type: "L", price: lo.p }); dir = 1; }
-      else if (lo.i > hi.i && lo.p <= hi.p * (1 - pct)) { piv.push({ i: hi.i, type: "H", price: hi.p }); dir = -1; }
-    } else if (dir === 1) {
-      if (h > hi.p) hi = { i, p: h };
-      else if (l <= hi.p * (1 - pct)) { piv.push({ i: hi.i, type: "H", price: hi.p }); dir = -1; lo = { i, p: l }; }
-    } else {
-      if (l < lo.p) lo = { i, p: l };
-      else if (h >= lo.p * (1 + pct)) { piv.push({ i: lo.i, type: "L", price: lo.p }); dir = 1; hi = { i, p: h }; }
-    }
-  }
-  if (dir === 1) piv.push({ i: hi.i, type: "H", price: hi.p, tentative: true });
-  else if (dir === -1) piv.push({ i: lo.i, type: "L", price: lo.p, tentative: true });
-  return piv;
-}
-function vpAuto(bars, corrPct, swingPct, reboundPct, rows) {
-  const N = bars.length; if (N < 2) return [];
-  let ath = 0; for (let i = 1; i < N; i++) if (bars[i][2] > bars[ath][2]) ath = i;
-  let start = 0;
-  if (ath > 0) {
-    const pre = zigzag(bars.slice(0, ath + 1), swingPct);
-    for (let k = 0; k < pre.length; k++) if (pre[k].type === "L" && pre[k].i < ath) start = pre[k].i;
-  }
-  let minAfter = Infinity; for (let i = ath + 1; i < N; i++) if (bars[i][3] < minAfter) minAfter = bars[i][3];
-  let segs = [];
-  if (!(minAfter <= bars[ath][2] * (1 - corrPct))) segs = [{ i0: start, i1: N - 1 }];
-  else {
-    if (ath - start >= 5) segs.push({ i0: start, i1: ath });
-    const post = zigzag(bars.slice(ath), reboundPct);
-    let low = null;
-    for (let k = 0; k < post.length - 1; k++) {
-      if (post[k].type === "L" && post[k + 1].type === "H" && !post[k + 1].tentative) low = { i: post[k].i + ath };
-    }
-    if (low) { segs.push({ i0: ath, i1: low.i }); segs.push({ i0: low.i, i1: N - 1 }); }
-    else segs.push({ i0: ath, i1: N - 1 });
-  }
-  let gMin = Infinity, gMax = -Infinity;
-  bars.forEach((b) => { if (b[3] < gMin) gMin = b[3]; if (b[2] > gMax) gMax = b[2]; });
-  const rowH = Math.max((gMax - gMin) / rows, 1e-9);
-  return segs.map((s) => {
-    const map = new Map();
-    for (let i = s.i0; i <= s.i1; i++) {
-      const b = bars[i], lo = b[3], hi = b[2], vol = b[5] || 0;
-      if (!(vol > 0)) continue;
-      const a = Math.floor((lo - gMin) / rowH), z = Math.floor((hi - gMin) / rowH);
-      if (hi <= lo || a === z) { map.set(a, (map.get(a) || 0) + vol); continue; }
-      const span = hi - lo;
-      for (let k = a; k <= z; k++) {
-        const ov = Math.min(hi, gMin + (k + 1) * rowH) - Math.max(lo, gMin + k * rowH);
-        if (ov > 0) map.set(k, (map.get(k) || 0) + (vol * ov) / span);
-      }
-    }
-    const rList = []; let pocK = null, pocV = -1;
-    map.forEach((v, k) => { rList.push({ p0: gMin + k * rowH, p1: gMin + (k + 1) * rowH, v }); if (v > pocV) { pocV = v; pocK = k; } });
-    return { i0: s.i0, i1: s.i1, rows: rList, poc: pocK === null ? null : gMin + (pocK + 0.5) * rowH, maxVol: pocV };
-  });
-}
-"""
-    # ==========================================================================
-    # MODULO: TRADINGVIEW PRO — PARTE 3A (GRAFICO PRINCIPALE & DISEGNO)
-    # ==========================================================================
-    html_part2a = """
-const S = {
-  mode: "cursor", range: "1A", pending: null,
-  lines: PAYLOAD.lines || [], newLines: [],
-  charts: null, vp: null, vpRaf: 0, ctx: null
-};
-const $ = (id) => document.getElementById(id);
-const precisionFor = (p) => (p >= 100 ? 2 : p >= 1 ? 3 : 4);
-const fmtNum = (v, d = 2) => (v === null || v === undefined || !Number.isFinite(v) ? "—" : v.toFixed(d));
 
-function chartOptions(el, height) {
+function mkOpts(el, h, logMode = false) {
   return {
-    width: Math.max(el.clientWidth, 300), height,
-    layout: { attributionLogo: false, background: { type: "solid", color: COL.bg }, textColor: COL.tx },
-    grid: { vertLines: { color: COL.grid }, horzLines: { color: COL.grid } },
-    rightPriceScale: { borderColor: COL.line, minimumWidth: 72 },
-    timeScale: { borderColor: COL.line, rightOffset: 6, timeVisible: PAYLOAD.isIntraday },
-    crosshair: { mode: 0 },
+    width: Math.max(el.clientWidth, 300), height: h,
+    layout: { attributionLogo: false, background: { type: "solid", color: "#131722" }, textColor: "#94a3b8" },
+    grid: { vertLines: { color: "#1e222d" }, horzLines: { color: "#1e222d" } },
+    rightPriceScale: { borderColor: "#2a2e39", mode: logMode ? 1 : 0, minimumWidth: 74 },
+    timeScale: { borderColor: "#2a2e39", rightOffset: 10, timeVisible: P.isIntraday },
+    crosshair: { mode: 0 }
   };
 }
 
-function render(keep) {
-  let keepView = null;
-  if (keep && S.charts) {
-    try { keepView = S.charts.main.timeScale().getVisibleLogicalRange(); } catch (e) {}
+function renderTV(keepRange) {
+  let prevRange = null;
+  if (keepRange && ST.charts.length) {
+    try { prevRange = ST.charts[0].timeScale().getVisibleLogicalRange(); } catch (e) {}
   }
-  if (S.charts) {
-    try { S.charts.main.remove(); } catch (e) {}
-    try { if (S.charts.zc) S.charts.zc.remove(); } catch (e) {}
-    (S.charts.extra || []).forEach((c) => { try { c.remove(); } catch (e) {} });
-    $("gr-extra").innerHTML = "";
-    if (S.vpRaf) cancelAnimationFrame(S.vpRaf);
-  }
+  ST.charts.forEach((c) => { try { c.remove(); } catch (e) {} });
+  ST.charts = [];
+  $("tv-subs").innerHTML = "";
 
-  const bars = PAYLOAD.bars, N = bars.length;
+  const bars = P.bars, N = bars.length;
   const times = bars.map((b) => b[0]), close = bars.map((b) => b[4]);
-  const idxOfTime = new Map(times.map((t, i) => [t, i]));
-  S.ctx = { times, idxOfTime, N, close };
-  const dp = precisionFor(close[N - 1]);
+  const tMap = new Map(times.map((t, i) => [t, i]));
+  const toL = (arr) => arr.map((v, i) => Number.isFinite(v) ? { time: times[i], value: v } : null).filter(Boolean);
+  const lCfg = (c, w = 1.5, st = 0) => ({ color: c, lineWidth: w, lineStyle: st, lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false });
 
-  const elMain = $("gr-main");
-  const main = LightweightCharts.createChart(elMain, chartOptions(elMain, 460));
+  const elM = $("tv-main");
+  const main = LightweightCharts.createChart(elM, mkOpts(elM, 480, P.logScale));
   const candle = main.addCandlestickSeries({
-    upColor: COL.up, downColor: COL.down, wickUpColor: COL.up, wickDownColor: COL.down,
+    upColor: "#089981", downColor: "#f23645", wickUpColor: "#089981", wickDownColor: "#f23645",
     borderVisible: false, priceFormat: { type: "price", precision: dp, minMove: Math.pow(10, -dp) }
   });
   candle.setData(bars.map((b) => ({ time: b[0], open: b[1], high: b[2], low: b[3], close: b[4] })));
 
-  const showVol = $("gr-vol").checked;
-  main.priceScale("right").applyOptions({ scaleMargins: { top: 0.06, bottom: showVol ? 0.22 : 0.06 } });
-  if (showVol) {
-    const vol = main.addHistogramSeries({ priceFormat: { type: "volume" }, priceScaleId: "vol", lastValueVisible: false, priceLineVisible: false });
-    vol.setData(bars.map((b) => ({ time: b[0], value: b[5], color: b[4] >= b[1] ? "rgba(52,211,153,.35)" : "rgba(248,113,113,.35)" })));
+  main.priceScale("right").applyOptions({ scaleMargins: { top: 0.06, bottom: P.showVol ? 0.22 : 0.06 } });
+  if (P.showVol) {
+    const vs = main.addHistogramSeries({ priceFormat: { type: "volume" }, priceScaleId: "vol", lastValueVisible: false, priceLineVisible: false });
+    vs.setData(bars.map((b) => ({ time: b[0], value: b[5], color: b[4] >= b[1] ? "rgba(8,153,129,.35)" : "rgba(242,54,69,.35)" })));
     main.priceScale("vol").applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
   }
 
-  const toLine = (arr) => arr.map((v, i) => Number.isFinite(v) ? { time: times[i], value: v } : null).filter(Boolean);
-  const lOpt = (c, w = 1) => ({ color: c, lineWidth: w, lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false });
-
-  if ($("gr-ema21").checked) main.addLineSeries(lOpt(COL.amber)).setData(toLine(emaArr(close, 21)));
-  if ($("gr-ema50").checked) main.addLineSeries(lOpt(COL.blue)).setData(toLine(emaArr(close, 50)));
-  if ($("gr-sma200").checked) main.addLineSeries(lOpt(COL.violet, 1.5)).setData(toLine(smaArr(close, 200)));
-
-  if ($("gr-bb").checked) {
-    const m = smaArr(close, 20), s = stdevArr(close, 20);
-    main.addLineSeries(lOpt("rgba(96,165,250,0.45)")).setData(toLine(m.map((v, i) => v + 2 * s[i])));
-    main.addLineSeries(lOpt("rgba(96,165,250,0.45)")).setData(toLine(m.map((v, i) => v - 2 * s[i])));
+  const emaCfg = { "EMA 20": [20, "#38bdf8"], "EMA 50": [50, "#f59e0b"], "EMA 100": [100, "#a855f7"], "EMA 200": [200, "#ef4444"] };
+  (P.emas || []).forEach((k) => { if (emaCfg[k]) main.addLineSeries(lCfg(emaCfg[k][1], 1.6)).setData(toL(ema(close, emaCfg[k][0]))); });
+  if (P.showBB) {
+    const m = sma(close, 20), s = stdev(close, 20);
+    main.addLineSeries(lCfg("rgba(56,189,248,.45)", 1)).setData(toL(m.map((v, i) => v + 2 * s[i])));
+    main.addLineSeries(lCfg("rgba(56,189,248,.45)", 1)).setData(toL(m.map((v, i) => v - 2 * s[i])));
   }
+  if (P.vwap && P.vwap.length) main.addLineSeries(lCfg("#eab308", 1.8, 2)).setData(P.vwap);
 
-  if ($("gr-st").checked) {
-    const tr = bars.map((b, i) => i === 0 ? b[2] - b[3] : Math.max(b[2] - b[3], Math.abs(b[2] - bars[i-1][4]), Math.abs(b[3] - bars[i-1][4])));
-    const atr = rmaArr(tr, 10), up = nanArr(N), dn = nanArr(N), trend = new Array(N).fill(1);
-    for (let i = 0; i < N; i++) {
-      if (!Number.isFinite(atr[i])) continue;
-      const hl2 = (bars[i][2] + bars[i][3]) / 2;
-      let u = hl2 - 3 * atr[i], d = hl2 + 3 * atr[i];
-      const pu = i > 0 && Number.isFinite(up[i-1]) ? up[i-1] : u, pd = i > 0 && Number.isFinite(dn[i-1]) ? dn[i-1] : d;
-      const pc = i > 0 ? bars[i-1][4] : bars[i][4];
-      if (pc > pu) u = Math.max(u, pu); if (pc < pd) d = Math.min(d, pd);
-      up[i] = u; dn[i] = d;
-      const pt = i > 0 ? trend[i-1] : 1;
-      trend[i] = pt === -1 && bars[i][4] > pd ? 1 : pt === 1 && bars[i][4] < pu ? -1 : pt;
-    }
-    main.addLineSeries(lOpt(COL.up, 2)).setData(toLine(up.map((v, i) => trend[i] === 1 ? v : NaN)));
-    main.addLineSeries(lOpt(COL.down, 2)).setData(toLine(dn.map((v, i) => trend[i] === -1 ? v : NaN)));
-  }
+  (P.hlines || []).forEach((h) => candle.createPriceLine({ price: h.price, color: h.color, lineWidth: 1.6, lineStyle: h.style || 0, axisLabelVisible: true, title: h.title }));
 
-  (PAYLOAD.pocs || []).forEach((p) => {
-    candle.createPriceLine({ price: p, color: COL.down, lineWidth: 1.5, lineStyle: 2, axisLabelVisible: true, title: "POC Storico" });
-  });
-
-  const allLines = S.lines.concat(S.newLines);
-  allLines.forEach((row) => {
-    if (row.kind === "rr") {
-      candle.createPriceLine({ price: row.entry, color: "#ffffff", lineWidth: 1.5, lineStyle: 2, axisLabelVisible: true, title: `ENTRY (${row.pezzi} Pz)` });
-      candle.createPriceLine({ price: row.sl, color: COL.down, lineWidth: 2, lineStyle: 0, axisLabelVisible: true, title: "🛑 SL" });
-      candle.createPriceLine({ price: row.tp, color: COL.up, lineWidth: 2, lineStyle: 0, axisLabelVisible: true, title: "🎯 TP (1:2)" });
-      return;
+  const mks = [...(P.markers || [])];
+  const drawLine = (t1, p1, t2, p2, col, title = "") => {
+    const i1 = tMap.get(t1), i2 = tMap.get(t2);
+    if (i1 !== undefined && i2 !== undefined && i1 !== i2) {
+      const s = main.addLineSeries({ color: col, lineWidth: 2, lastValueVisible: Boolean(title), title, priceLineVisible: false, crosshairMarkerVisible: false });
+      const pts = [{ time: times[i1], value: p1 }, { time: times[i2], value: p2 }];
+      if (N - 1 > i2) pts.push({ time: times[N - 1], value: p1 + ((p2 - p1) / (i2 - i1)) * (N - 1 - i1) });
+      s.setData(pts);
     }
-    const c = row.alert ? COL.amber : COL.blue;
-    const tag = row.alert ? "🔔" : "";
-    if (row.kind === "h") {
-      candle.createPriceLine({ price: Number(row.p1), color: c, lineWidth: 2, lineStyle: 0, axisLabelVisible: true, title: tag });
-    } else {
-      const i1 = idxOfTime.get(row.t1), i2 = idxOfTime.get(row.t2);
-      if (i1 !== undefined && i2 !== undefined && i1 !== i2) {
-        const ls = main.addLineSeries({ color: c, lineWidth: 2, lastValueVisible: true, title: tag, priceLineVisible: false, crosshairMarkerVisible: false });
-        const pts = [{ time: times[i1], value: Number(row.p1) }, { time: times[i2], value: Number(row.p2) }];
-        if (N - 1 > i2) pts.push({ time: times[N - 1], value: lineValueAt(Number(row.p1), Number(row.p2), i1, i2, N - 1) });
-        ls.setData(pts);
-      }
-    }
-  });
-  if (S.pending) {
-    candle.createPriceLine({ price: S.pending.price, color: COL.amber, lineWidth: 1, lineStyle: 3, axisLabelVisible: true, title: "1° Punto" });
-  }
+  };
+  (P.tlines || []).forEach((tl) => drawLine(tl.t1, tl.p1, tl.t2, tl.p2, "#22c55e", tl.title));
 """
     # ==========================================================================
-    # MODULO: TRADINGVIEW PRO — PARTE 3B (CLICK DISEGNO, Z-SCORE, RSI & MACD)
+    # MODULO: TRADINGVIEW PRO — DISEGNO & OSCILLATORI JS (BLOCCO 5/6)
     # ==========================================================================
-    html_part2b = """
-  main.subscribeClick((p) => {
-    if (S.mode === "cursor" || !p || !p.point) return;
-    if (S.mode === "del") {
-      const i = p.time && idxOfTime.has(p.time) ? idxOfTime.get(p.time) : N - 1;
-      let bestIdx = -1, bd = Infinity;
-      S.newLines.forEach((row, idx) => {
-        let lvl = row.kind === "rr" ? row.entry : (row.kind === "h" ? Number(row.p1) : lineValueAt(Number(row.p1), Number(row.p2), idxOfTime.get(row.t1), idxOfTime.get(row.t2), i));
-        const y = candle.priceToCoordinate(lvl);
-        if (y !== null && Math.abs(y - p.point.y) < bd) { bd = Math.abs(y - p.point.y); bestIdx = idx; }
+    html_tv_3 = """
+  ST.drawn.forEach((d) => {
+    if (d.type === "horizontal") candle.createPriceLine({ price: d.y0, color: "#06b6d4", lineWidth: 2, axisLabelVisible: true, title: "🔔" });
+    else if (d.type === "vertical") mks.push({ time: d.x0, position: "aboveBar", color: "#c084fc", shape: "circle", text: "⏳ " + String(d.x0).slice(0, 10) });
+    else if (d.type === "trendline") drawLine(d.x0, d.y0, d.x1, d.y1, "#d946ef", "🔔");
+    else if (d.type === "rect") {
+      candle.createPriceLine({ price: Math.max(d.y0, d.y1), color: "#facc15", lineWidth: 1.6, lineStyle: 2, axisLabelVisible: true, title: "ZONA TOP" });
+      candle.createPriceLine({ price: Math.min(d.y0, d.y1), color: "#facc15", lineWidth: 1.6, lineStyle: 2, axisLabelVisible: true, title: "ZONA BOT" });
+    } else if (d.type === "fibo") {
+      const lo = Math.min(d.y0, d.y1), hi = Math.max(d.y0, d.y1), df = hi - lo;
+      [[0, "#ef4444"], [0.382, "#eab308"], [0.5, "#22c55e"], [0.618, "#06b6d4"], [0.786, "#3b82f6"], [1, "#a855f7"]].forEach(([lv, cl]) => {
+        candle.createPriceLine({ price: Number((hi - df * lv).toFixed(dp)), color: cl, lineWidth: 1.2, lineStyle: 2, axisLabelVisible: true, title: `Fib ${(lv * 100).toFixed(1)}%` });
       });
-      if (bestIdx >= 0 && bd <= 18) { S.newLines.splice(bestIdx, 1); updateExportTable(); render(true); }
-      return;
+    } else if (d.type === "rr_tool") {
+      candle.createPriceLine({ price: d.y0, color: "#ffffff", lineWidth: 1.8, lineStyle: 2, axisLabelVisible: true, title: `ENTRY (${d.pezzi} Pz)` });
+      candle.createPriceLine({ price: d.y1, color: "#ef4444", lineWidth: 2, axisLabelVisible: true, title: "🛑 SL" });
+      candle.createPriceLine({ price: d.tp, color: "#22c55e", lineWidth: 2, axisLabelVisible: true, title: `🎯 TP (1:${P.rrMult})` });
     }
+  });
+  if (ST.p1) candle.createPriceLine({ price: ST.p1.y, color: "#facc15", lineWidth: 1, lineStyle: 3, axisLabelVisible: true, title: "1° Punto" });
+
+  mks.sort((a, b) => (a.time < b.time ? -1 : a.time > b.time ? 1 : 0));
+  candle.setMarkers(mks);
+  ST.charts.push(main);
+
+  const subBox = $("tv-subs");
+  (P.oscs || []).forEach((osc) => {
+    const div = document.createElement("div"); div.className = "sub-pane"; subBox.appendChild(div);
+    const ch = LightweightCharts.createChart(div, mkOpts(div, 135, false));
+    if (osc === "Forza Relativa vs Benchmark (RS)") {
+      ch.addLineSeries(lCfg("#22c55e", 1.8)).setData(P.rs || []);
+      ch.addLineSeries(lCfg("#f59e0b", 1.3, 2)).setData(P.rsEma || []);
+    } else if (osc === "RSI (14)") {
+      const chg = close.map((v, i) => i === 0 ? NaN : v - close[i - 1]);
+      const g = rma(chg.map((v) => Number.isFinite(v) ? Math.max(v, 0) : NaN), 14);
+      const l = rma(chg.map((v) => Number.isFinite(v) ? Math.max(-v, 0) : NaN), 14);
+      const rsi = g.map((a, i) => Number.isFinite(a) && Number.isFinite(l[i]) ? (l[i] === 0 ? 100 : 100 - 100 / (1 + a / l[i])) : NaN);
+      const s = ch.addLineSeries(lCfg("#a855f7", 1.8)); s.setData(toL(rsi));
+      s.createPriceLine({ price: 70, color: "#ef4444", lineWidth: 1, lineStyle: 2, axisLabelVisible: false });
+      s.createPriceLine({ price: 30, color: "#22c55e", lineWidth: 1, lineStyle: 2, axisLabelVisible: false });
+    } else if (osc === "MACD (12, 26, 9)") {
+      const m = ema(close, 12).map((v, i) => v - ema(close, 26)[i]);
+      const sg = ema(m.map((v) => Number.isFinite(v) ? v : NaN), 9);
+      const hs = ch.addHistogramSeries({ lastValueVisible: false, priceLineVisible: false });
+      hs.setData(m.map((v, i) => Number.isFinite(v - sg[i]) ? { time: times[i], value: v - sg[i], color: (v - sg[i]) >= 0 ? "rgba(8,153,129,.55)" : "rgba(242,54,69,.55)" } : { time: times[i] }));
+      ch.addLineSeries(lCfg("#38bdf8", 1.5)).setData(toL(m));
+      ch.addLineSeries(lCfg("#f59e0b", 1.5)).setData(toL(sg));
+    } else if (osc === "Z-Score (±2)") {
+      const zv = zscore(close, P.zWin || 50), zma = sma(zv, 9);
+      const s = ch.addLineSeries(lCfg("#38bdf8", 1.8)); s.setData(zv.map((v, i) => i >= 49 ? { time: times[i], value: v } : { time: times[i] }));
+      ch.addLineSeries(lCfg("#f59e0b", 1.5)).setData(toL(zma));
+      s.createPriceLine({ price: 2, color: "#22c55e", lineWidth: 1, lineStyle: 2, axisLabelVisible: false });
+      s.createPriceLine({ price: -2, color: "#ef4444", lineWidth: 1, lineStyle: 2, axisLabelVisible: false });
+    }
+    ST.charts.push(ch);
+  });
+
+  ST.charts.forEach((c) => {
+    if (prevRange) c.timeScale().setVisibleLogicalRange(prevRange);
+    else if (P.nBarsInit >= N) c.timeScale().fitContent();
+    else c.timeScale().setVisibleLogicalRange({ from: N - P.nBarsInit, to: N + 10 });
+  });
+  let lock = false;
+  ST.charts.forEach((src) => src.timeScale().subscribeVisibleLogicalRangeChange((r) => {
+    if (lock || !r) return; lock = true;
+    ST.charts.forEach((o) => { if (o !== src) try { o.timeScale().setVisibleLogicalRange(r); } catch (e) {} });
+    lock = false;
+  }));
+
+  const updLeg = (i) => {
+    const b = bars[i], pr = i > 0 ? bars[i - 1][4] : b[1], chg = pr ? ((b[4] - pr) / pr) * 100 : 0;
+    $("tv-leg").innerHTML = `<b>${P.ticker}</b> · A ${fmt(b[1])} · Max ${fmt(b[2])} · Min ${fmt(b[3])} · C <b style="color:${b[4]>=pr?'#22c55e':'#ef4444'}">${fmt(b[4])} (${chg>=0?'+':''}${chg.toFixed(2)}%)</b>`;
+  };
+  updLeg(N - 1);
+  main.subscribeCrosshairMove((p) => updLeg(p && p.time && tMap.has(p.time) ? tMap.get(p.time) : N - 1));
+
+  main.subscribeClick((p) => {
+    if (ST.mode === "cursor" || !p || !p.point) return;
+    if (ST.mode === "del") { if (ST.drawn.length) { ST.drawn.pop(); updOut(); renderTV(true); } return; }
     let price = candle.coordinateToPrice(p.point.y);
-    if (price === null || !Number.isFinite(price)) return;
-    const i = p.time ? idxOfTime.get(p.time) : undefined;
-    if ($("gr-magnet").checked && i !== undefined) {
-      const b = bars[i], p2 = candle.coordinateToPrice(p.point.y + 16);
-      const tol = p2 === null ? 0 : Math.abs(p2 - price);
-      price = nearestWithin([b[1], b[2], b[3], b[4]], price, tol);
+    if (price == null || !Number.isFinite(price)) return;
+    const idx = p.time && tMap.has(p.time) ? tMap.get(p.time) : undefined;
+    if ($("tv-mag").checked && idx !== undefined) {
+      const b = bars[idx], p2 = candle.coordinateToPrice(p.point.y + 18), tol = p2 == null ? 0 : Math.abs(p2 - price);
+      let best = price, bd = tol;
+      [b[1], b[2], b[3], b[4]].forEach((v) => { const d = Math.abs(v - price); if (d <= bd) { bd = d; best = v; } });
+      price = best;
     }
     price = Number(price.toFixed(dp));
+    const tStr = String(p.time || times[N - 1]);
 
-    if (S.mode === "h") {
-      S.newLines.push({
-        Ticker: PAYLOAD.ticker, Timeframe: PAYLOAD.interval, Tipo_Geometria: "horizontal",
-        kind: "h", t1: String(p.time || times[N - 1]), p1: price, t2: String(p.time || times[N - 1]), p2: price,
-        alert: $("gr-alert-new").checked, Regola: `Livello Orizzontale (${price})`
-      });
-      setMode("cursor"); updateExportTable(); render(true);
-    } else if (S.mode === "t") {
-      if (!p.time) return;
-      if (!S.pending) { S.pending = { time: p.time, price }; $("gr-hint").textContent = "Ora tocca il 2° punto della trendline..."; render(true); }
-      else if (p.time !== S.pending.time) {
-        let a = S.pending, b = { time: p.time, price };
-        if (idxOfTime.get(a.time) > idxOfTime.get(b.time)) { const tmp = a; a = b; b = tmp; }
-        S.newLines.push({
-          Ticker: PAYLOAD.ticker, Timeframe: PAYLOAD.interval, Tipo_Geometria: "line",
-          kind: "t", t1: String(a.time), p1: a.price, t2: String(b.time), p2: b.price,
-          alert: $("gr-alert-new").checked, Regola: `Trendline Obliqua (${a.price} -> ${b.price})`
-        });
-        S.pending = null; setMode("cursor"); updateExportTable(); render(true);
-      }
-    } else if (S.mode === "rr") {
-      if (!S.pending) {
-        S.pending = { time: p.time || times[N - 1], price };
-        $("gr-hint").textContent = `Entry fissata a ${price}. Ora clicca sul livello di Stop Loss...`;
-        render(true);
-      } else if (price !== S.pending.price) {
-        const entryP = S.pending.price, slP = price;
-        const diff = entryP - slP;
-        const tpP = Number((entryP + diff * 2.0).toFixed(dp));
-        const riskUsd = PAYLOAD.capitale * (PAYLOAD.rischioPct / 100.0);
-        const pezzi = Number((riskUsd / Math.abs(diff)).toFixed(2));
-        S.newLines.push({
-          Ticker: PAYLOAD.ticker, Timeframe: PAYLOAD.interval, Tipo_Geometria: "horizontal",
-          kind: "rr", t1: String(S.pending.time), p1: entryP, t2: String(S.pending.time), p2: slP,
-          entry: entryP, sl: slP, tp: tpP, pezzi: pezzi,
-          alert: $("gr-alert-new").checked, Regola: `Setup R:R Entry ${entryP} | SL ${slP} | TP ${tpP} (${pezzi} Pz)`
-        });
-        S.pending = null; setMode("cursor"); updateExportTable(); render(true);
+    if (ST.mode === "h") {
+      ST.drawn.push({ ticker: P.ticker, type: "horizontal", x0: tStr, y0: price, Regola: `Rottura Livello Orizzontale (${price})` });
+      setM("cursor"); updOut(); renderTV(true);
+    } else if (ST.mode === "v") {
+      ST.drawn.push({ ticker: P.ticker, type: "vertical", x0: tStr.slice(0, 10), y0: price, Regola: `⏳ Scadenza Temporale (${tStr.slice(0, 10)})` });
+      setM("cursor"); updOut(); renderTV(true);
+    } else {
+      if (!ST.p1) { ST.p1 = { x: tStr, y: price }; $("tv-hint").textContent = `1° Punto fissato a ${price} — Ora clicca il 2° punto...`; renderTV(true); }
+      else {
+        const a = ST.p1; ST.p1 = null;
+        if (ST.mode === "t" && a.x !== tStr) ST.drawn.push({ ticker: P.ticker, type: "trendline", x0: a.x, y0: a.y, x1: tStr, y1: price, Regola: `Breakout Trendline (${a.y} -> ${price})` });
+        else if (ST.mode === "rect") ST.drawn.push({ ticker: P.ticker, type: "rect", x0: a.x, y0: a.y, x1: tStr, y1: price, Regola: `Breakout Rettangolo (${Math.min(a.y, price)} - ${Math.max(a.y, price)})` });
+        else if (ST.mode === "fib") ST.drawn.push({ ticker: P.ticker, type: "fibo", x0: a.x, y0: Math.min(a.y, price), x1: tStr, y1: Math.max(a.y, price), Regola: `Fibonacci (${Math.min(a.y, price)} - ${Math.max(a.y, price)})` });
+        else if (ST.mode === "rr" && a.y !== price) {
+          const tp = Number((a.y + (a.y - price) * P.rrMult).toFixed(dp));
+          const pz = Number(((P.capitale * (P.rischioPct / 100)) / Math.abs(a.y - price)).toFixed(2));
+          ST.drawn.push({ ticker: P.ticker, type: "rr_tool", x0: a.x, y0: a.y, x1: tStr, y1: price, tp, pezzi: pz, Regola: `Setup R:R Entry ${a.y} | SL ${price} | TP ${tp} (${pz} Pz)` });
+        }
+        setM("cursor"); updOut(); renderTV(true);
       }
     }
   });
-
-  const z = zscorePine(close, 50), zma = smaArr(z, 9), edges = zEdges(z, 50, 2);
-  if ($("gr-sig").checked) {
-    const mk = [];
-    edges.up.forEach((i) => mk.push({ time: times[i], position: "belowBar", color: COL.up, shape: "arrowUp" }));
-    edges.down.forEach((i) => mk.push({ time: times[i], position: "aboveBar", color: COL.down, shape: "arrowDown" }));
-    mk.sort((a, b) => (a.time < b.time ? -1 : a.time > b.time ? 1 : 0));
-    candle.setMarkers(mk);
-  }
-
-  const elZ = $("gr-z"), showZ = $("gr-z-on").checked;
-  elZ.style.display = showZ ? "block" : "none";
-  let zc = null;
-  if (showZ) {
-    zc = LightweightCharts.createChart(elZ, chartOptions(elZ, 150));
-    const zs = zc.addLineSeries({ color: COL.blue, lineWidth: 1.8, lastValueVisible: false, priceLineVisible: false });
-    zs.setData(z.map((v, i) => i >= 49 ? { time: times[i], value: v } : { time: times[i] }));
-    const zms = zc.addLineSeries({ color: COL.amber2, lineWidth: 1.6, lastValueVisible: false, priceLineVisible: false });
-    zms.setData(zma.map((v, i) => i >= 49 && Number.isFinite(v) ? { time: times[i], value: v } : { time: times[i] }));
-    zs.createPriceLine({ price: 2, color: COL.up, lineWidth: 1, lineStyle: 2, axisLabelVisible: false });
-    zs.createPriceLine({ price: -2, color: COL.down, lineWidth: 1, lineStyle: 2, axisLabelVisible: false });
-    zs.createPriceLine({ price: 0, color: COL.gray, lineWidth: 1, lineStyle: 0, axisLabelVisible: false });
-  }
-
-  const extra = [], exBox = $("gr-extra");
-  if ($("gr-rsi").checked) {
-    const div = document.createElement("div"); div.className = "pane-extra"; exBox.appendChild(div);
-    const ch = LightweightCharts.createChart(div, chartOptions(div, 130));
-    const chg = close.map((v, i) => i === 0 ? NaN : v - close[i-1]);
-    const g = rmaArr(chg.map((v) => Number.isFinite(v) ? Math.max(v, 0) : NaN), 14);
-    const l = rmaArr(chg.map((v) => Number.isFinite(v) ? Math.max(-v, 0) : NaN), 14);
-    const rsi = g.map((a, i) => Number.isFinite(a) && Number.isFinite(l[i]) ? (l[i] === 0 ? 100 : 100 - 100 / (1 + a / l[i])) : NaN);
-    const ser = ch.addLineSeries({ color: COL.violet, lineWidth: 1.8, lastValueVisible: false, priceLineVisible: false });
-    ser.setData(rsi.map((v, i) => Number.isFinite(v) ? { time: times[i], value: v } : { time: times[i] }));
-    ser.createPriceLine({ price: 70, color: COL.down, lineWidth: 1, lineStyle: 2, axisLabelVisible: false });
-    ser.createPriceLine({ price: 30, color: COL.up, lineWidth: 1, lineStyle: 2, axisLabelVisible: false });
-    extra.push(ch);
-  }
-  if ($("gr-macd").checked) {
-    const div = document.createElement("div"); div.className = "pane-extra"; exBox.appendChild(div);
-    const ch = LightweightCharts.createChart(div, chartOptions(div, 130));
-    const macd = emaArr(close, 12).map((v, i) => v - emaArr(close, 26)[i]);
-    const sig = emaArr(macd.map((v) => Number.isFinite(v) ? v : NaN), 9);
-    const hist = ch.addHistogramSeries({ lastValueVisible: false, priceLineVisible: false });
-    hist.setData(macd.map((v, i) => Number.isFinite(v - sig[i]) ? { time: times[i], value: v - sig[i], color: (v - sig[i]) >= 0 ? "rgba(52,211,153,.55)" : "rgba(248,113,113,.55)" } : { time: times[i] }));
-    ch.addLineSeries(lOpt(COL.blue, 1.6)).setData(toLine(macd));
-    ch.addLineSeries(lOpt(COL.amber2, 1.6)).setData(toLine(sig));
-    extra.push(ch);
-  }
-
-  const rangeMap = { "3M": 63, "6M": 126, "1A": 252, "3A": 756, "MAX": Infinity };
-  const nBars = rangeMap[S.range] || 252;
-  const applyR = (ch) => {
-    if (keepView) ch.timeScale().setVisibleLogicalRange(keepView);
-    else if (!Number.isFinite(nBars) || nBars >= N) ch.timeScale().fitContent();
-    else ch.timeScale().setVisibleLogicalRange({ from: N - nBars, to: N + 5 });
-  };
-  const group = [main].concat(zc ? [zc] : [], extra);
-  group.forEach(applyR);
-
-  let syncing = false;
-  group.forEach((src) => {
-    src.timeScale().subscribeVisibleLogicalRangeChange((r) => {
-      if (syncing || !r) return; syncing = true;
-      group.forEach((o) => { if (o !== src) try { o.timeScale().setVisibleLogicalRange(r); } catch (e) {} });
-      syncing = false;
-    });
-  });
-
-  function updateLegend(i) {
-    const b = bars[i], prev = i > 0 ? bars[i-1][4] : b[1];
-    const chg = prev ? ((b[4] - prev) / prev) * 100 : 0;
-    $("gr-legend").innerHTML = `<b>${PAYLOAD.ticker}</b> · A ${fmtNum(b[1], dp)} · Max ${fmtNum(b[2], dp)} · Min ${fmtNum(b[3], dp)} · C <b class="${b[4]>=prev?'pos':'neg'}">${fmtNum(b[4], dp)} (${chg>=0?'+':''}${chg.toFixed(2)}%)</b> · Z: <b>${fmtNum(z[i], 2)}</b>`;
-  }
-  updateLegend(N - 1);
-  main.subscribeCrosshairMove((p) => {
-    if (p && p.time && idxOfTime.has(p.time)) updateLegend(idxOfTime.get(p.time));
-    else updateLegend(N - 1);
-  });
-
-  S.charts = { main, zc, candle, extra };
-  S.vp = $("gr-vp").checked ? vpAuto(bars, 0.10, 0.20, 0.30, 100) : null;
-  startVpLoop();
-}
-"""
-    # ==========================================================================
-    # MODULO: TRADINGVIEW PRO — PARTE 4 (CANVAS VP, RENDER & SYNC GITHUB)
-    # ==========================================================================
-    html_part3 = """
-const VP_COL = [
-  { fill: "rgba(248,113,113,.28)", line: "#f87171", dash: [] },
-  { fill: "rgba(96,165,250,.28)", line: "#60a5fa", dash: [8, 5] },
-  { fill: "rgba(52,211,153,.30)", line: "#34d399", dash: [2, 4] },
-];
-function drawVp() {
-  const cv = $("gr-vp-canvas"); if (!cv || !S.charts) return;
-  const el = $("gr-main"), w = el.clientWidth, h = el.clientHeight, dpr = window.devicePixelRatio || 1;
-  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
-    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
-    cv.style.width = w + "px"; cv.style.height = h + "px";
-  }
-  const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
-  if (!S.vp || !S.vp.length) return;
-  const { main, candle } = S.charts, ts = main.timeScale();
-  const plotR = w - 72, plotB = h - 26;
-  g.save(); g.beginPath(); g.rect(0, 0, plotR, plotB); g.clip();
-  S.vp.forEach((seg, k) => {
-    const c = VP_COL[k % VP_COL.length];
-    const x0 = ts.logicalToCoordinate(seg.i0), x1 = ts.logicalToCoordinate(seg.i1);
-    if (x0 === null || x1 === null || x1 < 0) return;
-    const xs = Math.max(x0, 0), maxW = Math.max(30, Math.min(plotR * 0.22, (Math.max(x1, plotR) - xs) * 0.9));
-    g.fillStyle = c.fill;
-    seg.rows.forEach((r) => {
-      const ya = candle.priceToCoordinate(r.p1), yb = candle.priceToCoordinate(r.p0);
-      if (ya === null || yb === null) return;
-      g.fillRect(xs, ya, (r.v / seg.maxVol) * maxW, Math.max(1, yb - ya - 0.6));
-    });
-    if (seg.poc !== null) {
-      const y = candle.priceToCoordinate(seg.poc);
-      if (y !== null) {
-        g.strokeStyle = c.line; g.lineWidth = 1.5; g.setLineDash(c.dash);
-        g.beginPath(); g.moveTo(xs, y); g.lineTo(plotR, y); g.stroke(); g.setLineDash([]);
-        g.fillStyle = c.line; g.font = "600 11px sans-serif"; g.textAlign = "right";
-        g.fillText("POC " + seg.poc.toFixed(precisionFor(seg.poc)), plotR - 6, y - 4);
-      }
-    }
-  });
-  g.restore();
-}
-function startVpLoop() {
-  if (S.vpRaf) cancelAnimationFrame(S.vpRaf);
-  let sig = "";
-  const tick = () => {
-    if (!S.charts) return;
-    try {
-      const ts = S.charts.main.timeScale(), c = S.charts.candle;
-      const s2 = [ts.logicalToCoordinate(0), ts.logicalToCoordinate(100), c.priceToCoordinate(1), c.priceToCoordinate(1000)].join("|");
-      if (s2 !== sig) { sig = s2; drawVp(); }
-    } catch (e) {}
-    S.vpRaf = requestAnimationFrame(tick);
-  };
-  tick();
 }
 
-function setMode(m) {
-  S.mode = m; S.pending = null;
-  document.querySelectorAll("#gr-tools button[data-mode]").forEach((b) => b.classList.toggle("on", b.dataset.mode === m));
-  const hints = {
-    h: "Clicca sul grafico per piazzare la linea orizzontale...",
-    t: "Clicca il 1° punto della trendline...",
-    rr: "Clicca il prezzo di ENTRY sul grafico (poi cliccherai lo Stop Loss)...",
-    del: "Clicca sopra una linea disegnata in questa sessione per eliminarla..."
-  };
-  $("gr-hint").textContent = hints[m] || "";
+function setM(m) {
+  ST.mode = m; ST.p1 = null;
+  document.querySelectorAll("#tv-tb button[data-m]").forEach((b) => b.classList.toggle("on", b.dataset.m === m));
+  const h = { h: "Clicca sul grafico per linea orizzontale...", v: "Clicca la data per linea verticale temporale...", t: "Clicca il 1° punto della trendline...", rect: "Clicca il 1° angolo del rettangolo...", fib: "Clicca il 1° estremo di Fibonacci...", rr: "Clicca il livello di ENTRY (poi lo Stop Loss)...", del: "Clicca sul grafico per rimuovere l'ultimo disegno..." };
+  $("tv-hint").textContent = h[m] || "";
 }
-
-function updateExportTable() {
-  const box = $("gr-lines-tbl"), out = $("json-out");
-  if (!S.newLines.length) {
-    box.innerHTML = "Nessuna nuova linea o posizione R:R disegnata in questa sessione.";
-    out.value = "";
-    return;
-  }
-  const rows = S.newLines.map((r) => {
-    if (r.kind === "rr") {
-      return `<tr><td>🎯 Posizione R:R (1:2)</td><td>Entry: <b>${r.entry}</b> | SL: <b style="color:#f87171">${r.sl}</b> | TP: <b style="color:#34d399">${r.tp}</b> | Size: <b>${r.pezzi} Pz</b></td><td>${r.alert ? '🔔 Attivo' : '🔕 Spento'}</td></tr>`;
-    }
-    return `<tr><td>${r.kind === 'h' ? '➖ Orizzontale' : '📈 Obliqua'}</td><td>${r.kind === 'h' ? r.p1 : r.p1 + ' → ' + r.p2}</td><td>${r.alert ? '🔔 Attivo' : '🔕 Spento'}</td></tr>`;
-  }).join("");
-  box.innerHTML = `<table><thead><tr><th>Strumento</th><th>Dettagli & Position Sizing</th><th>Alert</th></tr></thead><tbody>${rows}</tbody></table>`;
-  out.value = JSON.stringify(S.newLines.filter((r) => r.alert));
+function updOut() {
+  const tb = $("tv-tbl"), out = $("tv-json");
+  if (!ST.drawn.length) { tb.innerHTML = "Nessun nuovo disegno in questa sessione."; out.value = ""; return; }
+  tb.innerHTML = `<table><thead><tr><th>Strumento</th><th>Dettaglio</th></tr></thead><tbody>${ST.drawn.map((d) => `<tr><td>${d.type.toUpperCase()}</td><td>${d.Regola}</td></tr>`).join("")}</tbody></table>`;
+  out.value = JSON.stringify(ST.drawn);
 }
+document.querySelectorAll("#tv-tb button[data-m]").forEach((b) => b.addEventListener("click", () => setM(b.dataset.m === ST.mode && b.dataset.m !== "cursor" ? "cursor" : b.dataset.m)));
+$("tv-copy").addEventListener("click", () => { const el = $("tv-json"); el.select(); document.execCommand("copy"); $("tv-hint").textContent = "✅ JSON copiato! Incollalo qui sotto per salvarlo su GitHub."; });
 
-document.querySelectorAll("#gr-tools button[data-mode]").forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode === S.mode && b.dataset.mode !== "cursor" ? "cursor" : b.dataset.mode)));
-document.querySelectorAll("#gr-tools button.rng").forEach((b) => b.addEventListener("click", () => {
-  S.range = b.dataset.range;
-  document.querySelectorAll("#gr-tools button.rng").forEach((x) => x.classList.toggle("on", x === b));
-  render(false);
-}));
-["gr-vol", "gr-ema21", "gr-ema50", "gr-sma200", "gr-bb", "gr-st", "gr-vp", "gr-z-on", "gr-rsi", "gr-macd", "gr-sig"].forEach((id) => $(id).addEventListener("change", () => render(true)));
-$("btn-copy-json").addEventListener("click", () => {
-  const el = $("json-out"); el.select(); document.execCommand("copy");
-  $("gr-hint").textContent = "✅ JSON copiato negli appunti! Incollalo nel campo qui sotto per salvarlo su GitHub.";
-});
-
-function startChartApp() {
-  render(false);
-  updateExportTable();
-}
-if (typeof LightweightCharts !== "undefined") startChartApp();
-
-
+function bootTVPro() { renderTV(false); updOut(); }
+if (typeof LightweightCharts !== "undefined") bootTVPro();
 </script>
 </body>
 </html>
 """
 
     import streamlit.components.v1 as components
-    components.html(html_part1a + html_part1b + html_part2a + html_part2b + html_part3, height=960, scrolling=True)
+    components.html(html_tv_1 + html_tv_2 + html_tv_3, height=840 + (135 * len(tv_sub_osc_list)), scrolling=False)
+    # ==========================================================================
+    # MODULO: TRADINGVIEW PRO — CALCOLATORE FINECOX OMS (BLOCCO 6/9)
+    # ==========================================================================
+    with st.expander("🎯 Calcolatore Esatto Posizione & Invio Ticket FinecoX OMS", expanded=False):
+        rischio_usd_tv = float(tv_capitale) * (float(tv_rischio_pct) / 100.0)
+        pc1, pc2, pc3, pc4 = st.columns(4)
+        with pc1:
+            man_entry = st.number_input("Prezzo Entry:", value=round(p_now_tv, dec_tv), step=0.10, key="tv_man_entry")
+        with pc2:
+            man_sl = st.number_input("Stop Loss:", value=round(p_now_tv - (1.5 * atr_now_tv), dec_tv), step=0.10, key="tv_man_sl")
+        with pc3:
+            tp_default = man_entry + ((man_entry - man_sl) * tv_rr_ratio)
+            man_tp = st.number_input("Take Profit:", value=round(tp_default, dec_tv), step=0.10, key="tv_man_tp")
+        with pc4:
+            dist_man = abs(man_entry - man_sl)
+            pz_man = (rischio_usd_tv / dist_man) if dist_man > 0 else 0.0
+            st.metric("Taglia Calcolata", f"{pz_man:.2f} Pz", f"Noz: {pz_man * man_entry:,.0f} | Rischio: {rischio_usd_tv:.0f}")
 
-
-    # SINCRONIZZAZIONE SU GITHUB DEGLI ALERT DISEGNATI
-    st.markdown("##### 💾 Salva su GitHub (`alerts_geometrici_v2.json`) gli Alert Disegnati")
-    sync_c1, sync_c2 = st.columns([2.5, 1.2])
-    with sync_c1:
-        json_alert_in = st.text_input(
-            "Incolla qui il JSON copiato dal grafico (pulsante '📋 Copia JSON Alert'):",
-            value="",
-            placeholder='[{"Ticker":"NVDA","Timeframe":"1d","Tipo_Geometria":"horizontal",...}]',
-            label_visibility="collapsed",
-            key="tv_html_json_in"
+        lato_tv = "BUY (Long)" if man_entry >= man_sl else "SELL (Short - Marginazione)"
+        st.button(
+            f"🇮🇹 Precompila Ticket FinecoX ({tv_ticker})",
+            type="primary",
+            use_container_width=True,
+            disabled=(man_entry == man_sl or pz_man <= 0),
+            key="tv_btn_send_oms",
+            on_click=lambda: invia_a_oms_finecox(tv_ticker, man_entry, man_sl, man_tp, pz_man, lato_tv)
         )
-    with sync_c2:
-        if st.button("🚀 Salva Alert su GitHub", type="primary", use_container_width=True, key="tv_html_btn_save"):
-            if json_alert_in.strip():
-                try:
-                    lista_nuovi = json.loads(json_alert_in.strip())
-                    if isinstance(lista_nuovi, list) and len(lista_nuovi) > 0:
-                        db_esistente, _, _ = gestisci_alert_cloud(azione="leggi")
-                        base_idx = len(db_esistente)
-                        nuovi_dict = {}
-                        for idx_n, item in enumerate(lista_nuovi):
-                            t_geo = item.get("Tipo_Geometria", "horizontal")
-                            k_id = f"{tv_ticker}_{tv_tf}_{t_geo}_{base_idx + idx_n}"
-                            nuovi_dict[k_id] = {
-                                "Ticker": tv_ticker,
-                                "Timeframe_Label": tv_tf_label,
-                                "Timeframe": tv_tf,
-                                "Tipo_Geometria": t_geo,
-                                "x0": str(item.get("t1", "")),
-                                "x1": str(item.get("t2", "")),
-                                "y0": float(item.get("p1", 0.0)),
-                                "y1": float(item.get("p2", 0.0)),
-                                "Regola": item.get("Regola", f"Alert {tv_ticker}"),
-                                "Soglia_Corpo_Pct": 0.0,
-                                "Stato": "ATTIVO"
-                            }
-                        _, ok_gh, msg_gh = gestisci_alert_cloud(
-                            azione="aggiungi",
-                            nuovi_items=nuovi_dict,
-                            msg_commit=f"Nuovi alert {tv_ticker} da TradingView Pro HTML"
-                        )
-                        carica_dati_home_live.clear()
-                        if ok_gh:
-                            st.success(f"✅ {len(nuovi_dict)} alert salvati e sincronizzati su GitHub!")
-                            st.rerun()
-                        else:
-                            st.warning(f"⚠️ Salvati in locale, ma sync GitHub fallito: {msg_gh}")
-                except Exception as ex_j:
-                    st.error(f"❌ Formato JSON non valido: {ex_j}")
-            else:
-                st.warning("⚠️ Disegna prima una linea con Alert 🔔 sul grafico, clicca '📋 Copia JSON Alert' e incollalo qui.")
+    # ==========================================================================
+    # MODULO: TRADINGVIEW PRO — ARMA ALERT DA DISEGNI (BLOCCO 7/9)
+    # ==========================================================================
+    st.markdown("---")
+    st.markdown("##### 🔔 1. Arma Alert da Disegni (Prezzo, Trendline, Rettangoli & Linee Temporali)")
 
-    # REGISTRO ALERT ATTIVI E DISARMO
+    gh_c1, gh_c2, gh_c3 = st.columns([1.3, 1.5, 1.2])
+    with gh_c1:
+        filtro_maru_tv = st.selectbox(
+            "Filtro Candela Conferma:",
+            ["80% Corpo Minimo (Standard)", "100% Marubozu Piena", "Qualsiasi Chiusura (0% - Immediato)"],
+            index=0,
+            key="tv_lab_maru_sel"
+        )
+        soglia_maru_tv = 80.0 if "80%" in filtro_maru_tv else (98.0 if "100%" in filtro_maru_tv else 0.0)
+    with gh_c2:
+        st.markdown("<div style='padding-top:28px;'></div>", unsafe_allow_html=True)
+        json_disegni_in = st.text_input(
+            "Incolla JSON copiato dal grafico:",
+            value="",
+            placeholder="Clicca '📋 Copia JSON per Salvataggio GitHub' nel grafico e incollalo qui...",
+            label_visibility="collapsed",
+            key="tv_json_disegni_in"
+        )
+    with gh_c3:
+        st.markdown("<div style='padding-top:28px;'></div>", unsafe_allow_html=True)
+        if st.button("💾 Arma & Salva su GitHub", type="primary", use_container_width=True, key="tv_lab_save_gh"):
+            if json_disegni_in.strip():
+                try:
+                    lista_d = json.loads(json_disegni_in.strip())
+                    db_esistente, _, _ = gestisci_alert_cloud(azione="leggi")
+                    base_idx = len(db_esistente)
+                    nuovi_alert_dict = {}
+                    aggiunti_tv = 0
+                    d_end_str = str(df_tv.index[-1])[:10]
+
+                    for shp in lista_d:
+                        st_t = shp.get("type")
+                        if st_t == "vertical":
+                            dt_v = str(shp.get("x0", ""))[:10]
+                            k_id = f"{tv_ticker}_{tv_tf}_vertical_{base_idx + aggiunti_tv}"
+                            nuovi_alert_dict[k_id] = {
+                                "Ticker": tv_ticker, "Timeframe_Label": tv_tf_label, "Timeframe": tv_tf,
+                                "Tipo_Geometria": "vertical", "x0": dt_v, "x1": dt_v,
+                                "y0": float(shp.get("y0", p_now_tv)), "y1": float(shp.get("y0", p_now_tv)),
+                                "Regola": f"⏳ Scadenza Temporale ({dt_v})", "Soglia_Corpo_Pct": 0.0, "Stato": "ATTIVO"
+                            }
+                            aggiunti_tv += 1
+                        elif st_t == "horizontal":
+                            k_id = f"{tv_ticker}_{tv_tf}_horizontal_{base_idx + aggiunti_tv}"
+                            nuovi_alert_dict[k_id] = {
+                                "Ticker": tv_ticker, "Timeframe_Label": tv_tf_label, "Timeframe": tv_tf,
+                                "Tipo_Geometria": "horizontal", "x0": str(shp.get("x0", d_end_str)), "x1": d_end_str,
+                                "y0": float(shp["y0"]), "y1": float(shp["y0"]),
+                                "Regola": shp.get("Regola", f"Rottura Orizzontale ({shp['y0']})"),
+                                "Soglia_Corpo_Pct": soglia_maru_tv, "Stato": "ATTIVO"
+                            }
+                            aggiunti_tv += 1
+                        elif st_t == "trendline":
+                            k_id = f"{tv_ticker}_{tv_tf}_line_{base_idx + aggiunti_tv}"
+                            nuovi_alert_dict[k_id] = {
+                                "Ticker": tv_ticker, "Timeframe_Label": tv_tf_label, "Timeframe": tv_tf,
+                                "Tipo_Geometria": "line", "x0": str(shp["x0"]), "x1": str(shp["x1"]),
+                                "y0": float(shp["y0"]), "y1": float(shp["y1"]),
+                                "Regola": shp.get("Regola", "Breakout Trendline"),
+                                "Soglia_Corpo_Pct": soglia_maru_tv, "Stato": "ATTIVO"
+                            }
+                            aggiunti_tv += 1
+                        elif st_t == "rect":
+                            y_top = max(float(shp["y0"]), float(shp["y1"]))
+                            y_bot = min(float(shp["y0"]), float(shp["y1"]))
+                            k_id = f"{tv_ticker}_{tv_tf}_rectangle_{base_idx + aggiunti_tv}"
+                            nuovi_alert_dict[k_id] = {
+                                "Ticker": tv_ticker, "Timeframe_Label": tv_tf_label, "Timeframe": tv_tf,
+                                "Tipo_Geometria": "rectangle", "x0": str(shp["x0"]), "x1": d_end_str,
+                                "y0": y_top, "y1": y_bot,
+                                "Regola": shp.get("Regola", f"Breakout Rettangolo ({y_bot} - {y_top})"),
+                                "Soglia_Corpo_Pct": soglia_maru_tv, "Stato": "ATTIVO"
+                            }
+                            aggiunti_tv += 1
+                        elif st_t == "rr_tool":
+                            for lbl_l, val_l in [("Entry R:R", float(shp["y0"])), ("Stop Loss R:R", float(shp["y1"])), ("Take Profit R:R", float(shp["tp"]))]:
+                                k_id = f"{tv_ticker}_{tv_tf}_horizontal_{base_idx + aggiunti_tv}"
+                                nuovi_alert_dict[k_id] = {
+                                    "Ticker": tv_ticker, "Timeframe_Label": tv_tf_label, "Timeframe": tv_tf,
+                                    "Tipo_Geometria": "horizontal", "x0": d_end_str, "x1": d_end_str,
+                                    "y0": val_l, "y1": val_l, "Regola": f"Alert {lbl_l} ({val_l})",
+                                    "Soglia_Corpo_Pct": 0.0, "Stato": "ATTIVO"
+                                }
+                                aggiunti_tv += 1
+
+                    _, ok_gh_tv, msg_gh_tv = gestisci_alert_cloud(azione="aggiungi", nuovi_items=nuovi_alert_dict, msg_commit=f"Nuovi alert {tv_ticker}")
+                    carica_dati_home_live.clear()
+                    if ok_gh_tv:
+                        st.success(f"✅ {aggiunti_tv} alert armati e sincronizzati su GitHub!")
+                        st.rerun()
+                    else:
+                        st.warning(f"⚠️ Salvati in locale ({aggiunti_tv} alert), ma sync GitHub non riuscito: {msg_gh_tv}")
+                except Exception as ex_tv:
+                    st.error(f"❌ Errore lettura JSON: {ex_tv}")
+            else:
+                st.warning("⚠️ Copia prima il JSON dal pulsante nel grafico e incollalo qui.")
+    # ==========================================================================
+    # MODULO: TRADINGVIEW PRO — ALERT SU INDICATORI & REGIMI (BLOCCO 8/9)
+    # ==========================================================================
+    st.markdown("##### 🧠 2. Arma Alert su Indicatori & Regimi (Senza Disegnare Linee)")
+    ind_a1, ind_a2 = st.columns([2.2, 1.3])
+    with ind_a1:
+        cond_ind_scelta = st.selectbox(
+            "Seleziona condizione quantitativa da monitorare:",
+            [
+                "📉 Z-Score Estremo (Incrocio ±2.0)",
+                f"🚀 Forza Relativa (RS incrocia al rialzo EMA 20 vs {tv_bench_rs})",
+                "🏛️ Trend Strutturale (Chiusura sopra/sotto EMA 200)",
+                "🌀 Volatility Squeeze (Compressione Bande Bollinger < 15° pct)",
+                "📐 Inversione SMC (CHoCH + Ritracciamento Fib 0.618–0.786)"
+            ],
+            key="tv_ind_alert_sel"
+        )
+    with ind_a2:
+        st.markdown("<div style='padding-top:28px;'></div>", unsafe_allow_html=True)
+        if st.button("⚡ Arma Alert Indicatore su GitHub", use_container_width=True, key="tv_btn_ind_alert"):
+            db_esistente, _, _ = gestisci_alert_cloud(azione="leggi")
+            k_ind = f"{tv_ticker}_{tv_tf}_indicator_{len(db_esistente)}"
+            nuovo_ind = {
+                k_ind: {
+                    "Ticker": tv_ticker, "Timeframe_Label": tv_tf_label, "Timeframe": tv_tf,
+                    "Tipo_Geometria": "indicator", "x0": str(df_tv.index[-1])[:10], "x1": str(df_tv.index[-1])[:10],
+                    "y0": p_now_tv, "y1": p_now_tv, "Regola": cond_ind_scelta,
+                    "Soglia_Corpo_Pct": 0.0, "Stato": "ATTIVO"
+                }
+            }
+            _, ok_gh_i, msg_gh_i = gestisci_alert_cloud(azione="aggiungi", nuovi_items=nuovo_ind, msg_commit=f"Alert indicatore {tv_ticker}")
+            carica_dati_home_live.clear()
+            if ok_gh_i:
+                st.success("✅ Alert indicatore armato e sincronizzato su GitHub!")
+                st.rerun()
+            else:
+                st.warning(f"⚠️ Salvato in locale, ma sync GitHub non riuscito: {msg_gh_i}")
+    # ==========================================================================
+    # MODULO: TRADINGVIEW PRO — REGISTRO ALERT & DISARMO (BLOCCO 9/9)
+    # ==========================================================================
     if db_geo_view:
         righe_alert_tv = []
         chiavi_alert_tv = []
         for k_al, v_al in db_geo_view.items():
             if isinstance(v_al, dict) and v_al.get("Stato") == "ATTIVO":
                 chiavi_alert_tv.append(k_al)
+                t_g_str = str(v_al.get("Tipo_Geometria", "")).upper()
+                rif_str = str(v_al.get("x0", ""))[:10] if t_g_str == "VERTICAL" else f"{float(v_al.get('y0', 0.0)):.{dec_tv}f}"
                 righe_alert_tv.append({
                     "ID": k_al,
                     "Ticker": v_al.get("Ticker"),
                     "Timeframe": v_al.get("Timeframe_Label"),
-                    "Tipo": str(v_al.get("Tipo_Geometria", "")).upper(),
-                    "Target": f"{float(v_al.get('y0', 0.0)):.{dec_tv}f}",
-                    "Regola": v_al.get("Regola", "")
+                    "Tipo": t_g_str,
+                    "Target (Prezzo / Data)": rif_str,
+                    "Regola": v_al.get("Regola", ""),
+                    "Corpo %": f"{int(v_al.get('Soglia_Corpo_Pct', 0))}%"
                 })
         if righe_alert_tv:
-            with st.expander(f"📋 Registro Alert Attivi sul Cloud ({len(righe_alert_tv)})", expanded=False):
-                st.dataframe(pd.DataFrame(righe_alert_tv), use_container_width=True, hide_index=True)
-                del_c1, del_c2 = st.columns([2.5, 1.5])
-                with del_c1:
-                    id_del_tv = st.selectbox(
-                        "Seleziona alert da disarmare:",
-                        options=chiavi_alert_tv,
-                        format_func=lambda x: f"{db_geo_view[x]['Ticker']} — {db_geo_view[x]['Regola']} ({db_geo_view[x]['Timeframe_Label']})",
-                        label_visibility="collapsed",
-                        key="tv_lab_sel_del"
-                    )
-                with del_c2:
-                    if st.button("❌ Disarma & Elimina Alert", use_container_width=True, key="tv_lab_btn_del"):
+            st.markdown("##### 📋 Registro Alert Attivi sul Cloud (Prezzo, Tempo & Indicatori)")
+            st.dataframe(pd.DataFrame(righe_alert_tv), use_container_width=True, hide_index=True)
+
+            del_c1, del_c2 = st.columns([2.5, 1.5])
+            with del_c1:
+                id_del_tv = st.selectbox(
+                    "Seleziona alert da disarmare:",
+                    options=chiavi_alert_tv,
+                    format_func=lambda x: f"{db_geo_view[x]['Ticker']} — {db_geo_view[x]['Regola']} ({db_geo_view[x]['Timeframe_Label']})",
+                    label_visibility="collapsed",
+                    key="tv_lab_sel_del"
+                )
+            with del_c2:
+                if st.button("❌ Disarma & Elimina Alert Selezionato", use_container_width=True, key="tv_lab_btn_del"):
+                    if id_del_tv in db_geo_view:
                         tk_rem = db_geo_view[id_del_tv]["Ticker"]
-                        gestisci_alert_cloud(
-                            azione="elimina",
-                            filtra_rimozione=lambda k, v: k == id_del_tv,
-                            msg_commit=f"Eliminato alert {tk_rem}"
-                        )
+                        gestisci_alert_cloud(azione="elimina", filtra_rimozione=lambda k, v: k == id_del_tv, msg_commit=f"Eliminato alert {tk_rem}")
                         carica_dati_home_live.clear()
                         st.rerun()
 
