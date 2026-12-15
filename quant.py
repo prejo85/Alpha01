@@ -3840,7 +3840,8 @@ if scelta_modulo == "📉 Studio Drawdown & Futures":
                         f"{picco_da_rec:.2f}",
                         f"+{rialzo_necessario:.2f}% potenziale al target",
                         delta_color="normal"
-                    )# ==============================================================================
+                    )
+# ==============================================================================
 # MODULO: TRADINGVIEW PRO — WORKSTATION 60 FPS (BLOCCO 1/6)
 # ==============================================================================
 if scelta_modulo == "🧪 TradingView Pro":
@@ -4086,7 +4087,7 @@ if scelta_modulo == "🧪 TradingView Pro":
     # ==========================================================================
     # MODULO: TRADINGVIEW PRO — HTML & TOOLBAR (BLOCCO 3/6)
     # ==========================================================================
-	html_tv_1 = """<!DOCTYPE html>
+    html_tv_1 = """<!DOCTYPE html>
 <html lang="it">
 <head>
   <meta charset="utf-8">
