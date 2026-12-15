@@ -4088,7 +4088,6 @@ if scelta_modulo == "🧪 TradingView Pro":
     # MODULO: TRADINGVIEW PRO — HTML & TOOLBAR (BLOCCO 3/6) 
     # s.src = "https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js";
     # ==========================================================================
-
     html_tv_1 = """<!DOCTYPE html>
 <html lang="it">
 <head>
@@ -4105,17 +4104,19 @@ if scelta_modulo == "🧪 TradingView Pro":
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { background: #090b11; color: #e2e8f0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 13px; }
-    .tb { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; background: #111622; padding: 8px 10px; border: 1px solid #1e293b; border-radius: 10px; margin-bottom: 6px; }
-    .btn { background: #1e293b; color: #e2e8f0; border: 1px solid #334155; padding: 5px 9px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600; }
+    .tb-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; background: #111622; padding: 7px 10px; border: 1px solid #1e293b; border-radius: 10px; margin-bottom: 6px; }
+    .tb-lbl { font-size: 11px; font-weight: 700; color: #38bdf8; text-transform: uppercase; letter-spacing: 0.4px; margin-right: 4px; }
+    .btn { background: #1e293b; color: #e2e8f0; border: 1px solid #334155; padding: 5px 10px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600; }
     .btn:hover { border-color: #38bdf8; color: #fff; }
     .btn.on { background: rgba(56, 189, 248, 0.22); border-color: #38bdf8; color: #38bdf8; }
     .btn.rr.on { background: rgba(34, 197, 94, 0.22); border-color: #22c55e; color: #22c55e; }
     .btn.del.on { background: rgba(239, 68, 68, 0.22); border-color: #ef4444; color: #ef4444; }
-    .sep { width: 1px; height: 20px; background: #334155; margin: 0 2px; }
-    label.chk { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; font-size: 11.5px; color: #cbd5e1; user-select: none; }
+    .sep { width: 1px; height: 18px; background: #334155; margin: 0 3px; }
+    label.chk { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; font-size: 12px; color: #cbd5e1; user-select: none; padding: 2px 4px; }
     #tv-leg { background: #0f172a; padding: 7px 10px; border-radius: 6px; border: 1px solid #1e293b; margin-bottom: 6px; font-size: 12px; line-height: 1.5; }
     #tv-wrap { border: 1px solid #1e293b; border-radius: 10px; overflow: hidden; background: #131722; }
-    #tv-main { width: 100%; height: 480px; }
+    #tv-main { position: relative; width: 100%; height: 480px; }
+    #tv-vp-cv { position: absolute; top: 0; left: 0; pointer-events: none; z-index: 4; }
     .sub-wrap { position: relative; width: 100%; height: 140px; border-top: 1px solid #1e293b; }
     .sub-lbl { position: absolute; top: 6px; left: 10px; z-index: 10; background: rgba(15, 23, 42, 0.85); padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 700; pointer-events: none; border: 1px solid rgba(148,163,184,0.2); }
     #tv-hint { margin-top: 6px; color: #fbbf24; font-weight: 600; min-height: 18px; font-size: 12px; }
@@ -4127,34 +4128,42 @@ if scelta_modulo == "🧪 TradingView Pro":
   </style>
 </head>
 <body>
-  <div class="tb" id="tv-tb">
+  <!-- RIGA 1: STRUMENTI DI DISEGNO -->
+  <div class="tb-row" id="tv-tb">
+    <span class="tb-lbl">✏️ Disegno:</span>
     <button type="button" class="btn on" data-m="cursor">🖱️ Cursore</button>
-    <button type="button" class="btn" data-m="h">➖ Orizzontale</button>
-    <button type="button" class="btn" data-m="t">📐 Trendline</button>
-    <button type="button" class="btn" data-m="v">⏳ Verticale</button>
-    <button type="button" class="btn" data-m="rect">⬜ Rettangolo</button>
-    <button type="button" class="btn" data-m="fib">🌀 Fibonacci</button>
-    <button type="button" class="btn rr" data-m="rr">🎯 Posizione R:R + Size</button>
+    <button type="button" class="btn" data-m="h">➖ Orizzontale (1 Clic)</button>
+    <button type="button" class="btn" data-m="t">📐 Trendline (2 Clic)</button>
+    <button type="button" class="btn" data-m="v">⏳ Verticale Tempo (1 Clic)</button>
+    <button type="button" class="btn" data-m="rect">⬜ Rettangolo (2 Clic)</button>
+    <button type="button" class="btn" data-m="fib">🌀 Fibonacci (2 Clic)</button>
+    <button type="button" class="btn rr" data-m="rr">🎯 Posizione R:R + Size (2 Clic)</button>
     <button type="button" class="btn del" data-m="del">🗑️ Elimina</button>
     <div class="sep"></div>
-    <label class="chk"><input type="checkbox" id="tv-mag" checked> 🧲 Calamita</label>
-    <div class="sep"></div>
-    <label class="chk"><input type="checkbox" id="chk-vol"> Vol</label>
-    <label class="chk"><input type="checkbox" id="chk-e20"> EMA20</label>
-    <label class="chk"><input type="checkbox" id="chk-e50"> EMA50</label>
-    <label class="chk"><input type="checkbox" id="chk-e100"> EMA100</label>
-    <label class="chk"><input type="checkbox" id="chk-e200"> EMA200</label>
-    <label class="chk"><input type="checkbox" id="chk-bb"> BB</label>
-    <label class="chk"><input type="checkbox" id="chk-vwap"> VWAP</label>
-    <label class="chk"><input type="checkbox" id="chk-poc" checked> 3-POC</label>
-    <div class="sep"></div>
-    <label class="chk"><input type="checkbox" id="chk-rs"> RS</label>
-    <label class="chk"><input type="checkbox" id="chk-rsi"> RSI</label>
-    <label class="chk"><input type="checkbox" id="chk-macd"> MACD</label>
-    <label class="chk"><input type="checkbox" id="chk-z"> Z-Score</label>
+    <label class="chk"><input type="checkbox" id="tv-mag" checked> 🧲 Calamita OHLC</label>
   </div>
+
+  <!-- RIGA 2: INDICATORI & OSCILLATORI -->
+  <div class="tb-row" id="tv-ind-bar">
+    <span class="tb-lbl">📊 Indicatori:</span>
+    <label class="chk"><input type="checkbox" id="chk-vol"> Volumi</label>
+    <label class="chk"><input type="checkbox" id="chk-e20"> EMA 20</label>
+    <label class="chk"><input type="checkbox" id="chk-e50"> EMA 50</label>
+    <label class="chk"><input type="checkbox" id="chk-e100"> EMA 100</label>
+    <label class="chk"><input type="checkbox" id="chk-e200"> EMA 200</label>
+    <label class="chk"><input type="checkbox" id="chk-bb"> Bande Bollinger</label>
+    <label class="chk"><input type="checkbox" id="chk-vwap"> VWAP</label>
+    <label class="chk"><input type="checkbox" id="chk-poc" checked> 🏛️ 3 Volume Profile & POC</label>
+    <div class="sep"></div>
+    <span class="tb-lbl">📉 Oscillatori:</span>
+    <label class="chk"><input type="checkbox" id="chk-rs"> Forza Relativa (RS)</label>
+    <label class="chk"><input type="checkbox" id="chk-rsi"> RSI (14)</label>
+    <label class="chk"><input type="checkbox" id="chk-macd"> MACD</label>
+    <label class="chk"><input type="checkbox" id="chk-z"> Z-Score (±2)</label>
+  </div>
+
   <div id="tv-leg"></div>
-  <div id="tv-wrap"><div id="tv-main"></div><div id="tv-subs"></div></div>
+  <div id="tv-wrap"><div id="tv-main"><canvas id="tv-vp-cv"></canvas></div><div id="tv-subs"></div></div>
   <div id="tv-hint"></div>
   <div class="out-box">
     <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -4167,11 +4176,12 @@ if scelta_modulo == "🧪 TradingView Pro":
 <script>
 const P = __TV_PAYLOAD__;
 """.replace("__TV_PAYLOAD__", tv_payload_json)
+
     # ==========================================================================
-    # MODULO: TRADINGVIEW PRO — MOTORE JS CON NOMI INDICATORI (BLOCCO B/3)
+    # MODULO: TRADINGVIEW PRO — MOTORE JS & VOLUME PROFILE CANVAS (BLOCCO 2/3)
     # ==========================================================================
     html_tv_2 = """
-const ST = { mode: "cursor", p1: null, drawn: new Array(), panes: new Array() };
+const ST = { mode: "cursor", p1: null, drawn: new Array(), panes: new Array(), vpSegs: new Array(), vpRaf: 0 };
 const $ = (id) => document.getElementById(id);
 const lastBar = P.bars.length ? P.bars[P.bars.length - 1] : new Array(0, 0, 0, 0, 0, 0);
 const dp = lastBar[4] < 10 ? 4 : 2;
@@ -4221,6 +4231,37 @@ function zscore(close, n) {
   return z;
 }
 
+// Calcolo Istogrammi Volume Profile (1. Storico, 2. Dall'ATH, 3. Recente 120g)
+function buildTripleVP(bars) {
+  const N = bars.length; if (N < 10) return new Array();
+  let ath = 0; for (let i = 1; i < N; i++) if (bars[i][2] > bars[ath][2]) ath = i;
+  let gMin = Infinity, gMax = -Infinity;
+  bars.forEach((b) => { if (b[3] < gMin) gMin = b[3]; if (b[2] > gMax) gMax = b[2]; });
+  const rowH = Math.max((gMax - gMin) / 90, 1e-9);
+  const segs = new Array(
+    { i0: 0, i1: N - 1, fill: "rgba(239, 68, 68, 0.24)", line: "#ef4444", dash: new Array(), lbl: "POC Storico" },
+    { i0: ath, i1: N - 1, fill: "rgba(59, 130, 246, 0.26)", line: "#3b82f6", dash: new Array(6, 4), lbl: "POC ATH" },
+    { i0: Math.max(0, N - 120), i1: N - 1, fill: "rgba(16, 185, 129, 0.28)", line: "#10b981", dash: new Array(2, 4), lbl: "POC Recente" }
+  );
+  return segs.map((s) => {
+    const map = new Map();
+    for (let i = s.i0; i <= s.i1; i++) {
+      const b = bars[i], lo = b[3], hi = b[2], vol = b[5] || 0;
+      if (!(vol > 0)) continue;
+      const a = Math.floor((lo - gMin) / rowH), z = Math.floor((hi - gMin) / rowH);
+      if (hi <= lo || a === z) { map.set(a, (map.get(a) || 0) + vol); continue; }
+      const span = hi - lo;
+      for (let k = a; k <= z; k++) {
+        const ov = Math.min(hi, gMin + (k + 1) * rowH) - Math.max(lo, gMin + k * rowH);
+        if (ov > 0) map.set(k, (map.get(k) || 0) + (vol * ov) / span);
+      }
+    }
+    const rows = new Array(); let pocK = null, pocV = -1;
+    map.forEach((v, k) => { rows.push({ p0: gMin + k * rowH, p1: gMin + (k + 1) * rowH, v }); if (v > pocV) { pocV = v; pocK = k; } });
+    return Object.assign({}, s, { rows, poc: pocK === null ? null : gMin + (pocK + 0.5) * rowH, maxVol: pocV });
+  });
+}
+
 function mkOpts(el, h, logMode = false) {
   return {
     width: Math.max(el.clientWidth, 300), height: h,
@@ -4237,6 +4278,7 @@ function renderTV(keepRange) {
   if (keepRange && ST.panes.length) {
     try { prevRange = ST.panes[0].chart.timeScale().getVisibleLogicalRange(); } catch (e) {}
   }
+  if (ST.vpRaf) cancelAnimationFrame(ST.vpRaf);
   ST.panes.forEach((p) => { try { p.chart.remove(); } catch (e) {} });
   ST.panes = new Array();
   $("tv-subs").innerHTML = "";
@@ -4284,11 +4326,13 @@ function renderTV(keepRange) {
 
   (P.hlines || []).forEach((h) => {
     if (!h.title.startsWith("POC") || $("chk-poc").checked) {
-      candle.createPriceLine({ price: h.price, color: h.color, lineWidth: 1.6, lineStyle: h.style || 0, axisLabelVisible: true, title: h.title });
+      candle.createPriceLine({ price: h.price, color: h.color, lineWidth: 2, lineStyle: h.style || 0, lineVisible: true, axisLabelVisible: true, title: h.title });
     }
   });
 
-  const mks = new Array(...(P.markers || []));
+  ST.vpSegs = $("chk-poc").checked ? buildTripleVP(bars) : new Array();
+
+  const mks = new Array(...(P.markers || new Array()));
   const drawLine = (t1, p1, t2, p2, col, title = "") => {
     const i1 = tMap.get(t1), i2 = tMap.get(t2);
     if (i1 !== undefined && i2 !== undefined && i1 !== i2) {
@@ -4391,12 +4435,53 @@ function renderTV(keepRange) {
     ST.panes.push({ chart: ch, series: s, getVal: (i) => Number.isFinite(zv[i]) ? zv[i] : 0, updLbl: updZ });
   }
     """
+    # ==========================================================================
+    # MODULO: TRADINGVIEW PRO — CANVAS VP & CROSSHAIR SINCRONO (BLOCCO 3/3)
+    # ==========================================================================
     html_tv_3b = """
   ST.panes.forEach((p) => {
     if (prevRange) p.chart.timeScale().setVisibleLogicalRange(prevRange);
     else if (P.nBarsInit >= N) p.chart.timeScale().fitContent();
     else p.chart.timeScale().setVisibleLogicalRange({ from: N - P.nBarsInit, to: N + 10 });
   });
+
+  function drawVPCanvas() {
+    const cv = $("tv-vp-cv"); if (!cv || !ST.panes.length) return;
+    const el = $("tv-main"), w = el.clientWidth, h = el.clientHeight, dpr = window.devicePixelRatio || 1;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
+      cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+      cv.style.width = w + "px"; cv.style.height = h + "px";
+    }
+    const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+    if (!ST.vpSegs || !ST.vpSegs.length) return;
+    const main = ST.panes[0].chart, candle = ST.panes[0].series, ts = main.timeScale();
+    const plotR = w - 74, plotB = h - 26;
+    g.save(); g.beginPath(); g.rect(0, 0, plotR, plotB); g.clip();
+    ST.vpSegs.forEach((seg) => {
+      const x0 = ts.logicalToCoordinate(seg.i0), x1 = ts.logicalToCoordinate(seg.i1);
+      if (x0 === null || x1 === null || x1 < 0) return;
+      const xs = Math.max(x0, 0), maxW = Math.max(36, Math.min(plotR * 0.24, (Math.max(x1, plotR) - xs) * 0.85));
+      g.fillStyle = seg.fill;
+      seg.rows.forEach((r) => {
+        const ya = candle.priceToCoordinate(r.p1), yb = candle.priceToCoordinate(r.p0);
+        if (ya === null || yb === null) return;
+        g.fillRect(xs, ya, (r.v / seg.maxVol) * maxW, Math.max(1, yb - ya - 0.5));
+      });
+    });
+    g.restore();
+  }
+
+  let vpSig = "";
+  function loopVP() {
+    if (!ST.panes.length) return;
+    try {
+      const ts = ST.panes[0].chart.timeScale(), c = ST.panes[0].series;
+      const s2 = [ts.logicalToCoordinate(0), ts.logicalToCoordinate(N - 1), c.priceToCoordinate(1), c.priceToCoordinate(1000)].join("|");
+      if (s2 !== vpSig) { vpSig = s2; drawVPCanvas(); }
+    } catch (e) {}
+    ST.vpRaf = requestAnimationFrame(loopVP);
+  }
+  loopVP();
 
   const updMainLeg = (i) => {
     const b = bars[i], pr = i > 0 ? bars[i - 1][4] : b[1], chg = pr ? ((b[4] - pr) / pr) * 100 : 0;
@@ -4512,7 +4597,8 @@ if (typeof LightweightCharts !== "undefined") bootTVPro();
     """
 
     import streamlit.components.v1 as components
-    components.html(html_tv_1 + html_tv_2 + html_tv_3a + html_tv_3b, height=840 + (140 * len(tv_sub_osc_list)), scrolling=True)
+    components.html(html_tv_1 + html_tv_2 + html_tv_3a + html_tv_3b, height=880 + (140 * len(tv_sub_osc_list)), scrolling=True)
+
     # ==========================================================================
     # MODULO: TRADINGVIEW PRO — CALCOLATORE FINECOX OMS (BLOCCO 6/9)
     # ==========================================================================
