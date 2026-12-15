@@ -4085,8 +4085,10 @@ if scelta_modulo == "🧪 TradingView Pro":
         "markers": markers_js, "hlines": hlines_auto, "tlines": cloud_lines_js
     })
     # ==========================================================================
-    # MODULO: TRADINGVIEW PRO — HTML & TOOLBAR (BLOCCO 3/6)
+    # MODULO: TRADINGVIEW PRO — HTML & TOOLBAR (BLOCCO 3/6) 
+    # s.src = "https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js";
     # ==========================================================================
+
     html_tv_1 = """<!DOCTYPE html>
 <html lang="it">
 <head>
@@ -4104,16 +4106,18 @@ if scelta_modulo == "🧪 TradingView Pro":
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { background: #090b11; color: #e2e8f0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 13px; }
     .tb { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; background: #111622; padding: 8px 10px; border: 1px solid #1e293b; border-radius: 10px; margin-bottom: 6px; }
-    .btn { background: #1e293b; color: #e2e8f0; border: 1px solid #334155; padding: 5px 10px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600; }
+    .btn { background: #1e293b; color: #e2e8f0; border: 1px solid #334155; padding: 5px 9px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600; }
     .btn:hover { border-color: #38bdf8; color: #fff; }
     .btn.on { background: rgba(56, 189, 248, 0.22); border-color: #38bdf8; color: #38bdf8; }
     .btn.rr.on { background: rgba(34, 197, 94, 0.22); border-color: #22c55e; color: #22c55e; }
     .btn.del.on { background: rgba(239, 68, 68, 0.22); border-color: #ef4444; color: #ef4444; }
     .sep { width: 1px; height: 20px; background: #334155; margin: 0 2px; }
-    #tv-leg { background: #0f172a; padding: 6px 10px; border-radius: 6px; border: 1px solid #1e293b; margin-bottom: 6px; font-size: 12px; }
+    label.chk { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; font-size: 11.5px; color: #cbd5e1; user-select: none; }
+    #tv-leg { background: #0f172a; padding: 7px 10px; border-radius: 6px; border: 1px solid #1e293b; margin-bottom: 6px; font-size: 12px; line-height: 1.5; }
     #tv-wrap { border: 1px solid #1e293b; border-radius: 10px; overflow: hidden; background: #131722; }
     #tv-main { width: 100%; height: 480px; }
-    .sub-pane { width: 100%; height: 135px; border-top: 1px solid #1e293b; }
+    .sub-wrap { position: relative; width: 100%; height: 140px; border-top: 1px solid #1e293b; }
+    .sub-lbl { position: absolute; top: 6px; left: 10px; z-index: 10; background: rgba(15, 23, 42, 0.85); padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 700; pointer-events: none; border: 1px solid rgba(148,163,184,0.2); }
     #tv-hint { margin-top: 6px; color: #fbbf24; font-weight: 600; min-height: 18px; font-size: 12px; }
     .out-box { margin-top: 8px; background: #111622; border: 1px solid #1e293b; border-radius: 10px; padding: 10px; }
     table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 6px; }
@@ -4125,15 +4129,29 @@ if scelta_modulo == "🧪 TradingView Pro":
 <body>
   <div class="tb" id="tv-tb">
     <button type="button" class="btn on" data-m="cursor">🖱️ Cursore</button>
-    <button type="button" class="btn" data-m="h">➖ Orizzontale (1 Clic)</button>
-    <button type="button" class="btn" data-m="t">📐 Trendline (2 Clic)</button>
-    <button type="button" class="btn" data-m="v">⏳ Verticale Tempo (1 Clic)</button>
-    <button type="button" class="btn" data-m="rect">⬜ Rettangolo (2 Clic)</button>
-    <button type="button" class="btn" data-m="fib">🌀 Fibonacci (2 Clic)</button>
-    <button type="button" class="btn rr" data-m="rr">🎯 Posizione R:R + Size (2 Clic)</button>
+    <button type="button" class="btn" data-m="h">➖ Orizzontale</button>
+    <button type="button" class="btn" data-m="t">📐 Trendline</button>
+    <button type="button" class="btn" data-m="v">⏳ Verticale</button>
+    <button type="button" class="btn" data-m="rect">⬜ Rettangolo</button>
+    <button type="button" class="btn" data-m="fib">🌀 Fibonacci</button>
+    <button type="button" class="btn rr" data-m="rr">🎯 Posizione R:R + Size</button>
     <button type="button" class="btn del" data-m="del">🗑️ Elimina</button>
     <div class="sep"></div>
-    <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;"><input type="checkbox" id="tv-mag" checked> 🧲 Calamita OHLC</label>
+    <label class="chk"><input type="checkbox" id="tv-mag" checked> 🧲 Calamita</label>
+    <div class="sep"></div>
+    <label class="chk"><input type="checkbox" id="chk-vol"> Vol</label>
+    <label class="chk"><input type="checkbox" id="chk-e20"> EMA20</label>
+    <label class="chk"><input type="checkbox" id="chk-e50"> EMA50</label>
+    <label class="chk"><input type="checkbox" id="chk-e100"> EMA100</label>
+    <label class="chk"><input type="checkbox" id="chk-e200"> EMA200</label>
+    <label class="chk"><input type="checkbox" id="chk-bb"> BB</label>
+    <label class="chk"><input type="checkbox" id="chk-vwap"> VWAP</label>
+    <label class="chk"><input type="checkbox" id="chk-poc" checked> 3-POC</label>
+    <div class="sep"></div>
+    <label class="chk"><input type="checkbox" id="chk-rs"> RS</label>
+    <label class="chk"><input type="checkbox" id="chk-rsi"> RSI</label>
+    <label class="chk"><input type="checkbox" id="chk-macd"> MACD</label>
+    <label class="chk"><input type="checkbox" id="chk-z"> Z-Score</label>
   </div>
   <div id="tv-leg"></div>
   <div id="tv-wrap"><div id="tv-main"></div><div id="tv-subs"></div></div>
@@ -4150,14 +4168,14 @@ if scelta_modulo == "🧪 TradingView Pro":
 const P = __TV_PAYLOAD__;
 """.replace("__TV_PAYLOAD__", tv_payload_json)
     # ==========================================================================
-    # MODULO: TRADINGVIEW PRO — MOTORE JS CANDELE & LIVELLI (BLOCCO 4/6)
+    # MODULO: TRADINGVIEW PRO — MOTORE JS CON NOMI INDICATORI (BLOCCO B/3)
     # ==========================================================================
     html_tv_2 = """
-const ST = { mode: "cursor", p1: null, drawn: [], charts: [] };
+const ST = { mode: "cursor", p1: null, drawn: new Array(), panes: new Array() };
 const $ = (id) => document.getElementById(id);
-const lastBar = P.bars.length ? P.bars[P.bars.length - 1] :new Array(0, 0, 0, 0, 0);
+const lastBar = P.bars.length ? P.bars[P.bars.length - 1] : new Array(0, 0, 0, 0, 0, 0);
 const dp = lastBar[4] < 10 ? 4 : 2;
-const fmt = (v) => (v == null || !Number.isFinite(v) ? "—" : v.toFixed(dp));
+const fmt = (v, d = dp) => (v == null || !Number.isFinite(v) ? "—" : v.toFixed(d));
 
 function ema(v, n) {
   const o = new Array(v.length).fill(NaN); if (v.length < n) return o;
@@ -4210,24 +4228,24 @@ function mkOpts(el, h, logMode = false) {
     grid: { vertLines: { color: "#1e222d" }, horzLines: { color: "#1e222d" } },
     rightPriceScale: { borderColor: "#2a2e39", mode: logMode ? 1 : 0, minimumWidth: 74 },
     timeScale: { borderColor: "#2a2e39", rightOffset: 10, timeVisible: P.isIntraday },
-    crosshair: { mode: 0 }
+    crosshair: { mode: 0, vertLine: { color: "rgba(148, 163, 184, 0.7)", style: 2, width: 1 }, horzLine: { color: "rgba(148, 163, 184, 0.7)", style: 2, width: 1 } }
   };
 }
 
 function renderTV(keepRange) {
   let prevRange = null;
-  if (keepRange && ST.charts.length) {
-    try { prevRange = ST.charts[0].timeScale().getVisibleLogicalRange(); } catch (e) {}
+  if (keepRange && ST.panes.length) {
+    try { prevRange = ST.panes[0].chart.timeScale().getVisibleLogicalRange(); } catch (e) {}
   }
-  ST.charts.forEach((c) => { try { c.remove(); } catch (e) {} });
-  ST.charts = [];
+  ST.panes.forEach((p) => { try { p.chart.remove(); } catch (e) {} });
+  ST.panes = new Array();
   $("tv-subs").innerHTML = "";
 
   const bars = P.bars, N = bars.length;
   const times = bars.map((b) => b[0]), close = bars.map((b) => b[4]);
   const tMap = new Map(times.map((t, i) => [t, i]));
   const toL = (arr) => arr.map((v, i) => Number.isFinite(v) ? { time: times[i], value: v } : null).filter(Boolean);
-  const lCfg = (c, w = 1.5, st = 0) => ({ color: c, lineWidth: w, lineStyle: st, lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false });
+  const lCfg = (c, w = 1.6, st = 0, title = "") => ({ color: c, lineWidth: w, lineStyle: st, title: title, lastValueVisible: Boolean(title), priceLineVisible: false, crosshairMarkerVisible: false });
 
   const elM = $("tv-main");
   const main = LightweightCharts.createChart(elM, mkOpts(elM, 480, P.logScale));
@@ -4237,30 +4255,45 @@ function renderTV(keepRange) {
   });
   candle.setData(bars.map((b) => ({ time: b[0], open: b[1], high: b[2], low: b[3], close: b[4] })));
 
-  main.priceScale("right").applyOptions({ scaleMargins: { top: 0.06, bottom: P.showVol ? 0.22 : 0.06 } });
-  if (P.showVol) {
+  const showVol = $("chk-vol").checked;
+  main.priceScale("right").applyOptions({ scaleMargins: { top: 0.06, bottom: showVol ? 0.22 : 0.06 } });
+  if (showVol) {
     const vs = main.addHistogramSeries({ priceFormat: { type: "volume" }, priceScaleId: "vol", lastValueVisible: false, priceLineVisible: false });
     vs.setData(bars.map((b) => ({ time: b[0], value: b[5], color: b[4] >= b[1] ? "rgba(8,153,129,.35)" : "rgba(242,54,69,.35)" })));
     main.priceScale("vol").applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
   }
 
-  const emaCfg = { "EMA 20": [20, "#38bdf8"], "EMA 50": [50, "#f59e0b"], "EMA 100": [100, "#a855f7"], "EMA 200": [200, "#ef4444"] };
-  (P.emas || []).forEach((k) => { if (emaCfg[k]) main.addLineSeries(lCfg(emaCfg[k][1], 1.6)).setData(toL(ema(close, emaCfg[k][0]))); });
-  if (P.showBB) {
+  const e20 = $("chk-e20").checked ? ema(close, 20) : null;
+  const e50 = $("chk-e50").checked ? ema(close, 50) : null;
+  const e100 = $("chk-e100").checked ? ema(close, 100) : null;
+  const e200 = $("chk-e200").checked ? ema(close, 200) : null;
+
+  if (e20) main.addLineSeries(lCfg("#38bdf8", 1.6, 0, "EMA 20")).setData(toL(e20));
+  if (e50) main.addLineSeries(lCfg("#f59e0b", 1.6, 0, "EMA 50")).setData(toL(e50));
+  if (e100) main.addLineSeries(lCfg("#a855f7", 1.6, 0, "EMA 100")).setData(toL(e100));
+  if (e200) main.addLineSeries(lCfg("#ef4444", 1.8, 0, "EMA 200")).setData(toL(e200));
+
+  if ($("chk-bb").checked) {
     const m = sma(close, 20), s = stdev(close, 20);
-    main.addLineSeries(lCfg("rgba(56,189,248,.45)", 1)).setData(toL(m.map((v, i) => v + 2 * s[i])));
-    main.addLineSeries(lCfg("rgba(56,189,248,.45)", 1)).setData(toL(m.map((v, i) => v - 2 * s[i])));
+    main.addLineSeries(lCfg("rgba(56,189,248,.55)", 1.2, 0, "BB Up")).setData(toL(m.map((v, i) => v + 2 * s[i])));
+    main.addLineSeries(lCfg("rgba(56,189,248,.55)", 1.2, 0, "BB Low")).setData(toL(m.map((v, i) => v - 2 * s[i])));
   }
-  if (P.vwap && P.vwap.length) main.addLineSeries(lCfg("#eab308", 1.8, 2)).setData(P.vwap);
+  if ($("chk-vwap").checked && P.vwap && P.vwap.length) {
+    main.addLineSeries(lCfg("#eab308", 1.8, 2, "VWAP")).setData(P.vwap);
+  }
 
-  (P.hlines || []).forEach((h) => candle.createPriceLine({ price: h.price, color: h.color, lineWidth: 1.6, lineStyle: h.style || 0, axisLabelVisible: true, title: h.title }));
+  (P.hlines || []).forEach((h) => {
+    if (!h.title.startsWith("POC") || $("chk-poc").checked) {
+      candle.createPriceLine({ price: h.price, color: h.color, lineWidth: 1.6, lineStyle: h.style || 0, axisLabelVisible: true, title: h.title });
+    }
+  });
 
-  const mks = [...(P.markers || [])];
+  const mks = new Array(...(P.markers || []));
   const drawLine = (t1, p1, t2, p2, col, title = "") => {
     const i1 = tMap.get(t1), i2 = tMap.get(t2);
     if (i1 !== undefined && i2 !== undefined && i1 !== i2) {
       const s = main.addLineSeries({ color: col, lineWidth: 2, lastValueVisible: Boolean(title), title, priceLineVisible: false, crosshairMarkerVisible: false });
-      const pts = [{ time: times[i1], value: p1 }, { time: times[i2], value: p2 }];
+      const pts = new Array({ time: times[i1], value: p1 }, { time: times[i2], value: p2 });
       if (N - 1 > i2) pts.push({ time: times[N - 1], value: p1 + ((p2 - p1) / (i2 - i1)) * (N - 1 - i1) });
       s.setData(pts);
     }
@@ -4268,9 +4301,9 @@ function renderTV(keepRange) {
   (P.tlines || []).forEach((tl) => drawLine(tl.t1, tl.p1, tl.t2, tl.p2, "#22c55e", tl.title));
 """
     # ==========================================================================
-    # MODULO: TRADINGVIEW PRO — DISEGNO & OSCILLATORI JS (BLOCCO 5/6)
+    # MODULO: TRADINGVIEW PRO — DISEGNI & OSCILLATORI (BLOCCO C1/2)
     # ==========================================================================
-    html_tv_3 = """
+    html_tv_3a = """
   ST.drawn.forEach((d) => {
     if (d.type === "horizontal") candle.createPriceLine({ price: d.y0, color: "#06b6d4", lineWidth: 2, axisLabelVisible: true, title: "🔔" });
     else if (d.type === "vertical") mks.push({ time: d.x0, position: "aboveBar", color: "#c084fc", shape: "circle", text: "⏳ " + String(d.x0).slice(0, 10) });
@@ -4293,58 +4326,114 @@ function renderTV(keepRange) {
 
   mks.sort((a, b) => (a.time < b.time ? -1 : a.time > b.time ? 1 : 0));
   candle.setMarkers(mks);
-  ST.charts.push(main);
+  ST.panes.push({ chart: main, series: candle, getVal: (i) => close[i], updLbl: null });
 
   const subBox = $("tv-subs");
-  (P.oscs || []).forEach((osc) => {
-    const div = document.createElement("div"); div.className = "sub-pane"; subBox.appendChild(div);
-    const ch = LightweightCharts.createChart(div, mkOpts(div, 135, false));
-    if (osc === "Forza Relativa vs Benchmark (RS)") {
-      ch.addLineSeries(lCfg("#22c55e", 1.8)).setData(P.rs || []);
-      ch.addLineSeries(lCfg("#f59e0b", 1.3, 2)).setData(P.rsEma || []);
-    } else if (osc === "RSI (14)") {
-      const chg = close.map((v, i) => i === 0 ? NaN : v - close[i - 1]);
-      const g = rma(chg.map((v) => Number.isFinite(v) ? Math.max(v, 0) : NaN), 14);
-      const l = rma(chg.map((v) => Number.isFinite(v) ? Math.max(-v, 0) : NaN), 14);
-      const rsi = g.map((a, i) => Number.isFinite(a) && Number.isFinite(l[i]) ? (l[i] === 0 ? 100 : 100 - 100 / (1 + a / l[i])) : NaN);
-      const s = ch.addLineSeries(lCfg("#a855f7", 1.8)); s.setData(toL(rsi));
-      s.createPriceLine({ price: 70, color: "#ef4444", lineWidth: 1, lineStyle: 2, axisLabelVisible: false });
-      s.createPriceLine({ price: 30, color: "#22c55e", lineWidth: 1, lineStyle: 2, axisLabelVisible: false });
-    } else if (osc === "MACD (12, 26, 9)") {
-      const m = ema(close, 12).map((v, i) => v - ema(close, 26)[i]);
-      const sg = ema(m.map((v) => Number.isFinite(v) ? v : NaN), 9);
-      const hs = ch.addHistogramSeries({ lastValueVisible: false, priceLineVisible: false });
-      hs.setData(m.map((v, i) => Number.isFinite(v - sg[i]) ? { time: times[i], value: v - sg[i], color: (v - sg[i]) >= 0 ? "rgba(8,153,129,.55)" : "rgba(242,54,69,.55)" } : { time: times[i] }));
-      ch.addLineSeries(lCfg("#38bdf8", 1.5)).setData(toL(m));
-      ch.addLineSeries(lCfg("#f59e0b", 1.5)).setData(toL(sg));
-    } else if (osc === "Z-Score (±2)") {
-      const zv = zscore(close, P.zWin || 50), zma = sma(zv, 9);
-      const s = ch.addLineSeries(lCfg("#38bdf8", 1.8)); s.setData(zv.map((v, i) => i >= 49 ? { time: times[i], value: v } : { time: times[i] }));
-      ch.addLineSeries(lCfg("#f59e0b", 1.5)).setData(toL(zma));
-      s.createPriceLine({ price: 2, color: "#22c55e", lineWidth: 1, lineStyle: 2, axisLabelVisible: false });
-      s.createPriceLine({ price: -2, color: "#ef4444", lineWidth: 1, lineStyle: 2, axisLabelVisible: false });
-    }
-    ST.charts.push(ch);
+
+  if ($("chk-rs").checked && P.rs && P.rs.length) {
+    const wrap = document.createElement("div"); wrap.className = "sub-wrap";
+    const lbl = document.createElement("div"); lbl.className = "sub-lbl"; lbl.style.color = "#22c55e"; wrap.appendChild(lbl);
+    subBox.appendChild(wrap);
+    const ch = LightweightCharts.createChart(wrap, mkOpts(wrap, 140, false));
+    const s1 = ch.addLineSeries(lCfg("#22c55e", 1.8, 0, "RS")); s1.setData(P.rs);
+    const s2 = ch.addLineSeries(lCfg("#f59e0b", 1.3, 2, "EMA20 RS")); s2.setData(P.rsEma || new Array());
+    const rsMap = new Map(P.rs.map((x) => [x.time, x.value]));
+    const updRs = (i) => { const v = rsMap.get(times[i]); lbl.textContent = `📊 Forza Relativa vs ${P.benchRs} (Base 100): ${fmt(v, 2)}`; };
+    updRs(N - 1);
+    ST.panes.push({ chart: ch, series: s1, getVal: (i) => rsMap.get(times[i]) ?? 100, updLbl: updRs });
+  }
+
+  if ($("chk-rsi").checked) {
+    const wrap = document.createElement("div"); wrap.className = "sub-wrap";
+    const lbl = document.createElement("div"); lbl.className = "sub-lbl"; lbl.style.color = "#c084fc"; wrap.appendChild(lbl);
+    subBox.appendChild(wrap);
+    const ch = LightweightCharts.createChart(wrap, mkOpts(wrap, 140, false));
+    const chg = close.map((v, i) => i === 0 ? NaN : v - close[i - 1]);
+    const g = rma(chg.map((v) => Number.isFinite(v) ? Math.max(v, 0) : NaN), 14);
+    const l = rma(chg.map((v) => Number.isFinite(v) ? Math.max(-v, 0) : NaN), 14);
+    const rsi = g.map((a, i) => Number.isFinite(a) && Number.isFinite(l[i]) ? (l[i] === 0 ? 100 : 100 - 100 / (1 + a / l[i])) : NaN);
+    const s = ch.addLineSeries(lCfg("#a855f7", 1.8, 0, "RSI 14")); s.setData(toL(rsi));
+    s.createPriceLine({ price: 70, color: "#ef4444", lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: "70" });
+    s.createPriceLine({ price: 30, color: "#22c55e", lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: "30" });
+    const updRsi = (i) => { lbl.textContent = `🟣 RSI (14): ${fmt(rsi[i], 1)}`; };
+    updRsi(N - 1);
+    ST.panes.push({ chart: ch, series: s, getVal: (i) => Number.isFinite(rsi[i]) ? rsi[i] : 50, updLbl: updRsi });
+  }
+
+  if ($("chk-macd").checked) {
+    const wrap = document.createElement("div"); wrap.className = "sub-wrap";
+    const lbl = document.createElement("div"); lbl.className = "sub-lbl"; lbl.style.color = "#38bdf8"; wrap.appendChild(lbl);
+    subBox.appendChild(wrap);
+    const ch = LightweightCharts.createChart(wrap, mkOpts(wrap, 140, false));
+    const m = ema(close, 12).map((v, i) => v - ema(close, 26)[i]);
+    const sg = ema(m.map((v) => Number.isFinite(v) ? v : NaN), 9);
+    const hs = ch.addHistogramSeries({ lastValueVisible: false, priceLineVisible: false });
+    hs.setData(m.map((v, i) => Number.isFinite(v - sg[i]) ? { time: times[i], value: v - sg[i], color: (v - sg[i]) >= 0 ? "rgba(8,153,129,.55)" : "rgba(242,54,69,.55)" } : { time: times[i] }));
+    const sm = ch.addLineSeries(lCfg("#38bdf8", 1.5, 0, "MACD")); sm.setData(toL(m));
+    ch.addLineSeries(lCfg("#f59e0b", 1.5, 0, "Signal")).setData(toL(sg));
+    const updMacd = (i) => { lbl.textContent = `📉 MACD (12, 26, 9): ${fmt(m[i], 2)} | Signal: ${fmt(sg[i], 2)}`; };
+    updMacd(N - 1);
+    ST.panes.push({ chart: ch, series: sm, getVal: (i) => Number.isFinite(m[i]) ? m[i] : 0, updLbl: updMacd });
+  }
+
+  if ($("chk-z").checked) {
+    const wrap = document.createElement("div"); wrap.className = "sub-wrap";
+    const lbl = document.createElement("div"); lbl.className = "sub-lbl"; lbl.style.color = "#38bdf8"; wrap.appendChild(lbl);
+    subBox.appendChild(wrap);
+    const ch = LightweightCharts.createChart(wrap, mkOpts(wrap, 140, false));
+    const zv = zscore(close, P.zWin || 50), zma = sma(zv, 9);
+    const s = ch.addLineSeries(lCfg("#38bdf8", 1.8, 0, "Z-Score")); s.setData(zv.map((v, i) => i >= 49 ? { time: times[i], value: v } : { time: times[i] }));
+    ch.addLineSeries(lCfg("#f59e0b", 1.5, 0, "SMA 9")).setData(toL(zma));
+    s.createPriceLine({ price: 2, color: "#22c55e", lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: "+2" });
+    s.createPriceLine({ price: -2, color: "#ef4444", lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: "-2" });
+    const updZ = (i) => { lbl.textContent = `🌀 Z-Score (${P.zWin || 50}): ${fmt(zv[i], 2)} | SMA 9: ${fmt(zma[i], 2)}`; };
+    updZ(N - 1);
+    ST.panes.push({ chart: ch, series: s, getVal: (i) => Number.isFinite(zv[i]) ? zv[i] : 0, updLbl: updZ });
+  }
+    """
+    html_tv_3b = """
+  ST.panes.forEach((p) => {
+    if (prevRange) p.chart.timeScale().setVisibleLogicalRange(prevRange);
+    else if (P.nBarsInit >= N) p.chart.timeScale().fitContent();
+    else p.chart.timeScale().setVisibleLogicalRange({ from: N - P.nBarsInit, to: N + 10 });
   });
 
-  ST.charts.forEach((c) => {
-    if (prevRange) c.timeScale().setVisibleLogicalRange(prevRange);
-    else if (P.nBarsInit >= N) c.timeScale().fitContent();
-    else c.timeScale().setVisibleLogicalRange({ from: N - P.nBarsInit, to: N + 10 });
-  });
-  let lock = false;
-  ST.charts.forEach((src) => src.timeScale().subscribeVisibleLogicalRangeChange((r) => {
-    if (lock || !r) return; lock = true;
-    ST.charts.forEach((o) => { if (o !== src) try { o.timeScale().setVisibleLogicalRange(r); } catch (e) {} });
-    lock = false;
-  }));
-
-  const updLeg = (i) => {
+  const updMainLeg = (i) => {
     const b = bars[i], pr = i > 0 ? bars[i - 1][4] : b[1], chg = pr ? ((b[4] - pr) / pr) * 100 : 0;
-    $("tv-leg").innerHTML = `<b>${P.ticker}</b> · A ${fmt(b[1])} · Max ${fmt(b[2])} · Min ${fmt(b[3])} · C <b style="color:${b[4]>=pr?'#22c55e':'#ef4444'}">${fmt(b[4])} (${chg>=0?'+':''}${chg.toFixed(2)}%)</b>`;
+    let extra = "";
+    if (e20 && Number.isFinite(e20[i])) extra += ` · <span style="color:#38bdf8">EMA20: ${fmt(e20[i])}</span>`;
+    if (e50 && Number.isFinite(e50[i])) extra += ` · <span style="color:#f59e0b">EMA50: ${fmt(e50[i])}</span>`;
+    if (e100 && Number.isFinite(e100[i])) extra += ` · <span style="color:#a855f7">EMA100: ${fmt(e100[i])}</span>`;
+    if (e200 && Number.isFinite(e200[i])) extra += ` · <span style="color:#ef4444">EMA200: ${fmt(e200[i])}</span>`;
+    $("tv-leg").innerHTML = `<b>${P.ticker}</b> · A ${fmt(b[1])} · Max ${fmt(b[2])} · Min ${fmt(b[3])} · C <b style="color:${b[4]>=pr?'#22c55e':'#ef4444'}">${fmt(b[4])} (${chg>=0?'+':''}${chg.toFixed(2)}%)</b>${extra}`;
   };
-  updLeg(N - 1);
-  main.subscribeCrosshairMove((p) => updLeg(p && p.time && tMap.has(p.time) ? tMap.get(p.time) : N - 1));
+  updMainLeg(N - 1);
+
+  let lockRange = false, lockCross = false;
+  ST.panes.forEach((src) => {
+    src.chart.timeScale().subscribeVisibleLogicalRangeChange((r) => {
+      if (lockRange || !r) return; lockRange = true;
+      ST.panes.forEach((o) => { if (o !== src) try { o.chart.timeScale().setVisibleLogicalRange(r); } catch (e) {} });
+      lockRange = false;
+    });
+
+    src.chart.subscribeCrosshairMove((param) => {
+      if (lockCross) return;
+      lockCross = true;
+      const idx = param && param.time && tMap.has(param.time) ? tMap.get(param.time) : N - 1;
+      updMainLeg(idx);
+      ST.panes.forEach((o) => {
+        if (o.updLbl) o.updLbl(idx);
+        if (o !== src) {
+          try {
+            if (param && param.time) o.chart.setCrosshairPosition(o.getVal(idx), param.time, o.series);
+            else o.chart.clearCrosshairPosition();
+          } catch (e) {}
+        }
+      });
+      lockCross = false;
+    });
+  });
 
   main.subscribeClick((p) => {
     if (ST.mode === "cursor" || !p || !p.point) return;
@@ -4400,12 +4489,27 @@ function updOut() {
 document.querySelectorAll("#tv-tb button[data-m]").forEach((b) => b.addEventListener("click", () => setM(b.dataset.m === ST.mode && b.dataset.m !== "cursor" ? "cursor" : b.dataset.m)));
 $("tv-copy").addEventListener("click", () => { const el = $("tv-json"); el.select(); document.execCommand("copy"); $("tv-hint").textContent = "✅ JSON copiato! Incollalo qui sotto per salvarlo su GitHub."; });
 
-function bootTVPro() { renderTV(false); updOut(); }
+function bootTVPro() {
+  $("chk-vol").checked = Boolean(P.showVol);
+  $("chk-e20").checked = (P.emas || new Array()).includes("EMA 20");
+  $("chk-e50").checked = (P.emas || new Array()).includes("EMA 50");
+  $("chk-e100").checked = (P.emas || new Array()).includes("EMA 100");
+  $("chk-e200").checked = (P.emas || new Array()).includes("EMA 200");
+  $("chk-bb").checked = Boolean(P.showBB);
+  $("chk-vwap").checked = Boolean(P.vwap && P.vwap.length);
+  $("chk-rs").checked = (P.oscs || new Array()).includes("Forza Relativa vs Benchmark (RS)");
+  $("chk-rsi").checked = (P.oscs || new Array()).includes("RSI (14)");
+  $("chk-macd").checked = (P.oscs || new Array()).includes("MACD (12, 26, 9)");
+  $("chk-z").checked = (P.oscs || new Array()).includes("Z-Score (±2)");
+  ["chk-vol", "chk-e20", "chk-e50", "chk-e100", "chk-e200", "chk-bb", "chk-vwap", "chk-poc", "chk-rs", "chk-rsi", "chk-macd", "chk-z"].forEach((id) => $(id).addEventListener("change", () => renderTV(true)));
+  renderTV(false);
+  updOut();
+}
 if (typeof LightweightCharts !== "undefined") bootTVPro();
 </script>
 </body>
 </html>
-"""
+    """
 
     import streamlit.components.v1 as components
     components.html(html_tv_1 + html_tv_2 + html_tv_3, height=840 + (135 * len(tv_sub_osc_list)), scrolling=False)
