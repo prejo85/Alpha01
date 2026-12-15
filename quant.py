@@ -4076,14 +4076,18 @@ if scelta_modulo == "🧪 TradingView Pro":
         n_barre_init = n_barre_init * (6 if tv_tf == "1h" else 2)
 
     tv_payload_json = json.dumps({
-        "ticker": tv_ticker, "tf": tv_tf, "isIntraday": is_intraday, "logScale": tv_log_scale,
+        "ticker": tv_ticker, "tf": tv_tf, "tfLabel": tv_tf_label,
+        "isIntraday": is_intraday, "logScale": tv_log_scale,
         "capitale": float(tv_capitale), "rischioPct": float(tv_rischio_pct), "rrMult": float(tv_rr_ratio),
         "atr": round(atr_now_tv, dec_tv), "nBarsInit": n_barre_init,
         "showVol": tv_vol, "showBB": tv_bb, "emas": tv_ema_scelte,
         "oscs": tv_sub_osc_list, "benchRs": tv_bench_rs, "zWin": tv_z_win,
         "bars": bars_js, "vwap": vwap_js, "rs": rs_js, "rsEma": rs_ema_js,
-        "markers": markers_js, "hlines": hlines_auto, "tlines": cloud_lines_js
+        "markers": markers_js, "hlines": hlines_auto, "tlines": cloud_lines_js,
+        "ghToken": os.getenv("GITHUB_TOKEN", ""),
+        "ghRepo": os.getenv("GITHUB_REPO", "")
     })
+
     # ==========================================================================
     # MODULO: TRADINGVIEW PRO — HTML & TOOLBAR (BLOCCO 3/6) 
     # s.src = "https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js";
@@ -4166,12 +4170,18 @@ if scelta_modulo == "🧪 TradingView Pro":
   <div id="tv-wrap"><div id="tv-main"><canvas id="tv-vp-cv"></canvas></div><div id="tv-subs"></div></div>
   <div id="tv-hint"></div>
   <div class="out-box">
-    <div style="display:flex;justify-content:space-between;align-items:center;">
-      <b>📋 Disegni & Posizioni R:R della Sessione (Pronti da salvare su GitHub)</b>
-      <button type="button" class="btn" id="tv-copy">📋 Copia JSON per Salvataggio GitHub</button>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;">
+      <b>🔔 Alert & Posizioni Disegnate (Salvataggio Diretto su GitHub)</b>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <select id="tv-maru-pct" style="background:#1e293b;color:#e2e8f0;border:1px solid #334155;padding:5px 8px;border-radius:6px;font-size:12px;">
+          <option value="80">Candela ≥ 80% (Standard)</option>
+          <option value="98">Candela 100% Marubozu</option>
+          <option value="0">Qualsiasi Chiusura (0%)</option>
+        </select>
+        <button type="button" class="btn" id="tv-save-direct" style="background:#16a34a;border-color:#22c55e;color:#fff;">🚀 Salva Alert su GitHub (1 Clic)</button>
+      </div>
     </div>
-    <div id="tv-tbl" style="color:#94a3b8;margin-top:4px;">Nessun nuovo disegno in questa sessione.</div>
-    <textarea id="tv-json" readonly placeholder="Disegna una linea, rettangolo, scadenza o posizione R:R sul grafico..."></textarea>
+    <div id="tv-tbl" style="color:#94a3b8;margin-top:6px;">Nessun nuovo disegno in questa sessione.</div>
   </div>
 <script>
 const P = __TV_PAYLOAD__;
@@ -4566,13 +4576,64 @@ function setM(m) {
   $("tv-hint").textContent = h[m] || "";
 }
 function updOut() {
-  const tb = $("tv-tbl"), out = $("tv-json");
-  if (!ST.drawn.length) { tb.innerHTML = "Nessun nuovo disegno in questa sessione."; out.value = ""; return; }
+  const tb = $("tv-tbl");
+  if (!ST.drawn.length) { tb.innerHTML = "Nessun nuovo disegno in questa sessione."; return; }
   tb.innerHTML = `<table><thead><tr><th>Strumento</th><th>Dettaglio</th></tr></thead><tbody>${ST.drawn.map((d) => `<tr><td>${d.type.toUpperCase()}</td><td>${d.Regola}</td></tr>`).join("")}</tbody></table>`;
-  out.value = JSON.stringify(ST.drawn);
 }
-document.querySelectorAll("#tv-tb button[data-m]").forEach((b) => b.addEventListener("click", () => setM(b.dataset.m === ST.mode && b.dataset.m !== "cursor" ? "cursor" : b.dataset.m)));
-$("tv-copy").addEventListener("click", () => { const el = $("tv-json"); el.select(); document.execCommand("copy"); $("tv-hint").textContent = "✅ JSON copiato! Incollalo qui sotto per salvarlo su GitHub."; });
+
+$("tv-save-direct").addEventListener("click", async () => {
+  if (!ST.drawn.length) { $("tv-hint").textContent = "⚠️ Disegna prima almeno una linea o posizione sul grafico."; return; }
+  if (!P.ghToken || !P.ghRepo) { $("tv-hint").textContent = "❌ GITHUB_TOKEN o GITHUB_REPO non configurati."; return; }
+
+  const btn = $("tv-save-direct");
+  btn.disabled = true; btn.textContent = "⏳ Salvataggio su GitHub...";
+  const maruPct = Number($("tv-maru-pct").value || 80);
+  const dEndStr = String(P.bars[P.bars.length - 1][0]).slice(0, 10);
+  const apiUrl = ["https:", "https://github.com", P.ghRepo.trim(), "/contents/alerts_geometrici_v2.json"].join("");
+  const hdrs = { "Authorization": "token " + P.ghToken, "Accept": "application/vnd.github.v3+json", "Content-Type": "application/json" };
+
+  try {
+    let db = {}, sha = null;
+    const rGet = await fetch(apiUrl, { headers: hdrs });
+    if (rGet.ok) {
+      const jGet = await rGet.json();
+      sha = jGet.sha;
+      db = JSON.parse(decodeURIComponent(escape(atob(jGet.content.replace(/\n/g, "")))));
+    }
+    let idx = Object.keys(db).length;
+    ST.drawn.forEach((d) => {
+      if (d.type === "vertical") {
+        const dtV = String(d.x0).slice(0, 10);
+        db[`${P.ticker}_${P.tf}_vertical_${idx++}`] = { Ticker: P.ticker, Timeframe_Label: P.tfLabel, Timeframe: P.tf, Tipo_Geometria: "vertical", x0: dtV, x1: dtV, y0: d.y0, y1: d.y0, Regola: d.Regola, Soglia_Corpo_Pct: 0, Stato: "ATTIVO" };
+      } else if (d.type === "horizontal") {
+        db[`${P.ticker}_${P.tf}_horizontal_${idx++}`] = { Ticker: P.ticker, Timeframe_Label: P.tfLabel, Timeframe: P.tf, Tipo_Geometria: "horizontal", x0: String(d.x0), x1: dEndStr, y0: d.y0, y1: d.y0, Regola: d.Regola, Soglia_Corpo_Pct: maruPct, Stato: "ATTIVO" };
+      } else if (d.type === "trendline") {
+        db[`${P.ticker}_${P.tf}_line_${idx++}`] = { Ticker: P.ticker, Timeframe_Label: P.tfLabel, Timeframe: P.tf, Tipo_Geometria: "line", x0: String(d.x0), x1: String(d.x1), y0: d.y0, y1: d.y1, Regola: d.Regola, Soglia_Corpo_Pct: maruPct, Stato: "ATTIVO" };
+      } else if (d.type === "rect") {
+        db[`${P.ticker}_${P.tf}_rectangle_${idx++}`] = { Ticker: P.ticker, Timeframe_Label: P.tfLabel, Timeframe: P.tf, Tipo_Geometria: "rectangle", x0: String(d.x0), x1: dEndStr, y0: Math.max(d.y0, d.y1), y1: Math.min(d.y0, d.y1), Regola: d.Regola, Soglia_Corpo_Pct: maruPct, Stato: "ATTIVO" };
+      } else if (d.type === "rr_tool") {
+        [["Entry R:R", d.y0], ["Stop Loss R:R", d.y1], ["Take Profit R:R", d.tp]].forEach(([lbl, val]) => {
+          db[`${P.ticker}_${P.tf}_horizontal_${idx++}`] = { Ticker: P.ticker, Timeframe_Label: P.tfLabel, Timeframe: P.tf, Tipo_Geometria: "horizontal", x0: dEndStr, x1: dEndStr, y0: val, y1: val, Regola: `Alert ${lbl} (${val})`, Soglia_Corpo_Pct: 0, Stato: "ATTIVO" };
+        });
+      }
+    });
+
+    const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(db, null, 4))));
+    const body = { message: `Alert ${P.ticker} da TradingView Pro`, content: b64 };
+    if (sha) body.sha = sha;
+    const rPut = await fetch(apiUrl, { method: "PUT", headers: hdrs, body: JSON.stringify(body) });
+    if (rPut.ok) {
+      ST.drawn = new Array();
+      updOut();
+      $("tv-hint").textContent = "✅ Alert salvati direttamente su GitHub! (Clicca 'Aggiorna Dati Live' per vederli nel registro qui sotto)";
+    } else {
+      $("tv-hint").textContent = `❌ Errore GitHub HTTP ${rPut.status}`;
+    }
+  } catch (err) {
+    $("tv-hint").textContent = "❌ Errore di rete: " + err.message;
+  }
+  btn.disabled = false; btn.textContent = "🚀 Salva Alert su GitHub (1 Clic)";
+});
 
 function bootTVPro() {
   $("chk-vol").checked = Boolean(P.showVol);
@@ -4630,104 +4691,12 @@ if (typeof LightweightCharts !== "undefined") bootTVPro();
     # MODULO: TRADINGVIEW PRO — ARMA ALERT DA DISEGNI (BLOCCO 7/9)
     # ==========================================================================
     st.markdown("---")
-    st.markdown("##### 🔔 1. Arma Alert da Disegni (Prezzo, Trendline, Rettangoli & Linee Temporali)")
+    if st.button("🔄 Sincronizza & Aggiorna Registro Alert dal Cloud", use_container_width=True, key="tv_sync_cloud_btn"):
+        if os.path.exists("alerts_geometrici_v2.json"):
+            os.remove("alerts_geometrici_v2.json")
+        carica_dati_home_live.clear()
+        st.rerun()
 
-    gh_c1, gh_c2, gh_c3 = st.columns([1.3, 1.5, 1.2])
-    with gh_c1:
-        filtro_maru_tv = st.selectbox(
-            "Filtro Candela Conferma:",
-            ["80% Corpo Minimo (Standard)", "100% Marubozu Piena", "Qualsiasi Chiusura (0% - Immediato)"],
-            index=0,
-            key="tv_lab_maru_sel"
-        )
-        soglia_maru_tv = 80.0 if "80%" in filtro_maru_tv else (98.0 if "100%" in filtro_maru_tv else 0.0)
-    with gh_c2:
-        st.markdown("<div style='padding-top:28px;'></div>", unsafe_allow_html=True)
-        json_disegni_in = st.text_input(
-            "Incolla JSON copiato dal grafico:",
-            value="",
-            placeholder="Clicca '📋 Copia JSON per Salvataggio GitHub' nel grafico e incollalo qui...",
-            label_visibility="collapsed",
-            key="tv_json_disegni_in"
-        )
-    with gh_c3:
-        st.markdown("<div style='padding-top:28px;'></div>", unsafe_allow_html=True)
-        if st.button("💾 Arma & Salva su GitHub", type="primary", use_container_width=True, key="tv_lab_save_gh"):
-            if json_disegni_in.strip():
-                try:
-                    lista_d = json.loads(json_disegni_in.strip())
-                    db_esistente, _, _ = gestisci_alert_cloud(azione="leggi")
-                    base_idx = len(db_esistente)
-                    nuovi_alert_dict = {}
-                    aggiunti_tv = 0
-                    d_end_str = str(df_tv.index[-1])[:10]
-
-                    for shp in lista_d:
-                        st_t = shp.get("type")
-                        if st_t == "vertical":
-                            dt_v = str(shp.get("x0", ""))[:10]
-                            k_id = f"{tv_ticker}_{tv_tf}_vertical_{base_idx + aggiunti_tv}"
-                            nuovi_alert_dict[k_id] = {
-                                "Ticker": tv_ticker, "Timeframe_Label": tv_tf_label, "Timeframe": tv_tf,
-                                "Tipo_Geometria": "vertical", "x0": dt_v, "x1": dt_v,
-                                "y0": float(shp.get("y0", p_now_tv)), "y1": float(shp.get("y0", p_now_tv)),
-                                "Regola": f"⏳ Scadenza Temporale ({dt_v})", "Soglia_Corpo_Pct": 0.0, "Stato": "ATTIVO"
-                            }
-                            aggiunti_tv += 1
-                        elif st_t == "horizontal":
-                            k_id = f"{tv_ticker}_{tv_tf}_horizontal_{base_idx + aggiunti_tv}"
-                            nuovi_alert_dict[k_id] = {
-                                "Ticker": tv_ticker, "Timeframe_Label": tv_tf_label, "Timeframe": tv_tf,
-                                "Tipo_Geometria": "horizontal", "x0": str(shp.get("x0", d_end_str)), "x1": d_end_str,
-                                "y0": float(shp["y0"]), "y1": float(shp["y0"]),
-                                "Regola": shp.get("Regola", f"Rottura Orizzontale ({shp['y0']})"),
-                                "Soglia_Corpo_Pct": soglia_maru_tv, "Stato": "ATTIVO"
-                            }
-                            aggiunti_tv += 1
-                        elif st_t == "trendline":
-                            k_id = f"{tv_ticker}_{tv_tf}_line_{base_idx + aggiunti_tv}"
-                            nuovi_alert_dict[k_id] = {
-                                "Ticker": tv_ticker, "Timeframe_Label": tv_tf_label, "Timeframe": tv_tf,
-                                "Tipo_Geometria": "line", "x0": str(shp["x0"]), "x1": str(shp["x1"]),
-                                "y0": float(shp["y0"]), "y1": float(shp["y1"]),
-                                "Regola": shp.get("Regola", "Breakout Trendline"),
-                                "Soglia_Corpo_Pct": soglia_maru_tv, "Stato": "ATTIVO"
-                            }
-                            aggiunti_tv += 1
-                        elif st_t == "rect":
-                            y_top = max(float(shp["y0"]), float(shp["y1"]))
-                            y_bot = min(float(shp["y0"]), float(shp["y1"]))
-                            k_id = f"{tv_ticker}_{tv_tf}_rectangle_{base_idx + aggiunti_tv}"
-                            nuovi_alert_dict[k_id] = {
-                                "Ticker": tv_ticker, "Timeframe_Label": tv_tf_label, "Timeframe": tv_tf,
-                                "Tipo_Geometria": "rectangle", "x0": str(shp["x0"]), "x1": d_end_str,
-                                "y0": y_top, "y1": y_bot,
-                                "Regola": shp.get("Regola", f"Breakout Rettangolo ({y_bot} - {y_top})"),
-                                "Soglia_Corpo_Pct": soglia_maru_tv, "Stato": "ATTIVO"
-                            }
-                            aggiunti_tv += 1
-                        elif st_t == "rr_tool":
-                            for lbl_l, val_l in [("Entry R:R", float(shp["y0"])), ("Stop Loss R:R", float(shp["y1"])), ("Take Profit R:R", float(shp["tp"]))]:
-                                k_id = f"{tv_ticker}_{tv_tf}_horizontal_{base_idx + aggiunti_tv}"
-                                nuovi_alert_dict[k_id] = {
-                                    "Ticker": tv_ticker, "Timeframe_Label": tv_tf_label, "Timeframe": tv_tf,
-                                    "Tipo_Geometria": "horizontal", "x0": d_end_str, "x1": d_end_str,
-                                    "y0": val_l, "y1": val_l, "Regola": f"Alert {lbl_l} ({val_l})",
-                                    "Soglia_Corpo_Pct": 0.0, "Stato": "ATTIVO"
-                                }
-                                aggiunti_tv += 1
-
-                    _, ok_gh_tv, msg_gh_tv = gestisci_alert_cloud(azione="aggiungi", nuovi_items=nuovi_alert_dict, msg_commit=f"Nuovi alert {tv_ticker}")
-                    carica_dati_home_live.clear()
-                    if ok_gh_tv:
-                        st.success(f"✅ {aggiunti_tv} alert armati e sincronizzati su GitHub!")
-                        st.rerun()
-                    else:
-                        st.warning(f"⚠️ Salvati in locale ({aggiunti_tv} alert), ma sync GitHub non riuscito: {msg_gh_tv}")
-                except Exception as ex_tv:
-                    st.error(f"❌ Errore lettura JSON: {ex_tv}")
-            else:
-                st.warning("⚠️ Copia prima il JSON dal pulsante nel grafico e incollalo qui.")
     # ==========================================================================
     # MODULO: TRADINGVIEW PRO — ALERT SU INDICATORI & REGIMI (BLOCCO 8/9)
     # ==========================================================================
