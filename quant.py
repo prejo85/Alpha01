@@ -4094,7 +4094,7 @@ if scelta_modulo == "🧪 TradingView Pro":
   <script>
     function loadTVChartLib() {
       const s = document.createElement("script");
-      s.src = ["https:", "https://jsdelivr.net", "/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"].join("");
+      s.src = "https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js";
       s.onload = () => { if (typeof bootTVPro === "function") bootTVPro(); };
       document.head.appendChild(s);
     }
@@ -4155,7 +4155,7 @@ const P = __TV_PAYLOAD__;
     html_tv_2 = """
 const ST = { mode: "cursor", p1: null, drawn: [], charts: [] };
 const $ = (id) => document.getElementById(id);
-const lastBar = P.bars.length ? P.bars[P.bars.length - 1] :;
+const lastBar = P.bars.length ? P.bars[P.bars.length - 1] :new Array(0, 0, 0, 0, 0);
 const dp = lastBar[4] < 10 ? 4 : 2;
 const fmt = (v) => (v == null || !Number.isFinite(v) ? "—" : v.toFixed(dp));
 
