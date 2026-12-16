@@ -440,7 +440,8 @@
         "y1": 6.589,
         "Regola": "Livello Orizzontale (6.589)",
         "Soglia_Corpo_Pct": 0.0,
-        "Stato": "ATTIVO"
+        "Stato": "SCATTATO",
+        "Data_Scatto": "2026-12-16 18:51"
     },
     "QFIN_1d_horizontal_34": {
         "Ticker": "QFIN",
