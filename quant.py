@@ -4080,7 +4080,7 @@ if scelta_modulo == "🧪 TradingView Pro":
         "atr": round(atr_now_tv, dec_tv), "nBarsInit": n_barre_init,
         "showVol": tv_vol, "showBB": tv_bb, "emas": tv_ema_scelte,
         "oscs": tv_sub_osc_list, "benchRs": tv_bench_rs, "zWin": tv_z_win,
-        "bars": bars_js, "vwap": vwap_js, "rs": rs_js, "rsEma": rs_ema_js,
+        "bars": bars_js, "vwap": vwap_js, "rs": rs_js,
         "markers": markers_js, "hlines": hlines_auto, "tlines": cloud_lines_js
     })
     # ==========================================================================
