@@ -4673,7 +4673,7 @@ async function salvaDisegniSuGitHub() {
     if (resGet.ok) {
       const fileData = await resGet.json();
       sha = fileData.sha;
-      const decoded = decodeURIComponent(escape(atob(fileData.content.replace(/\n/g, ""))));
+      const decoded = decodeURIComponent(escape(atob(fileData.content.replace(/[^A-Za-z0-9+/=]/g, ""))));
       db = decoded.trim() ? JSON.parse(decoded) : {};
     }
 
