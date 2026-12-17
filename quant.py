@@ -4094,7 +4094,7 @@ if scelta_modulo == "🧪 TradingView Pro":
   <script>
     function loadTVChartLib() {
       const s = document.createElement("script");
-      s.src = "https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"];
+      s.src = "https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js";
       s.onload = () => { if (typeof bootTVPro === "function") bootTVPro(); };
       document.head.appendChild(s);
     }
