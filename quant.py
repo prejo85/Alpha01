@@ -4755,7 +4755,7 @@ async function salvaDisegniSuGitHub() {
     };
     if (sha) putBody.sha = sha;
 
-    const resPut = await fetch(`https://github.com{P.ghRepo}/contents/${P.ghPath}`, {
+    const resPut = await fetch(`https://api.github.com/repos/{P.ghRepo}/contents/${P.ghPath}`, {
       method: "PUT", headers, body: JSON.stringify(putBody)
     });
 
