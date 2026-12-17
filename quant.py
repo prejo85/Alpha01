@@ -4086,10 +4086,10 @@ if scelta_modulo == "🧪 TradingView Pro":
         "oscs": tv_sub_osc_list, "benchRs": tv_bench_rs, "zWin": tv_z_win,
         "bars": bars_js, "vwap": vwap_js, "rs": rs_js,
         "markers": markers_js, "hlines": hlines_auto, "tlines": cloud_lines_js, "zlines": cloud_z_js,
-        "ghToken": st.secrets.get("GITHUB_TOKEN", ""),
-        "ghRepo": st.secrets.get("GITHUB_REPO", ""),
-        "ghPath": st.secrets.get("GITHUB_FILE_PATH", "alerts_geometrici_v2.json"),
-        "ghBranch": st.secrets.get("GITHUB_BRANCH", "main"),
+        "ghToken": os.getenv("GITHUB_TOKEN", ""),
+        "ghRepo": os.getenv("GITHUB_REPO", ""),
+        "ghPath": "alerts_geometrici_v2.json",
+        "ghBranch": "main",
     })
 
     # ==========================================================================
@@ -4660,7 +4660,7 @@ async function salvaDisegniSuGitHub() {
   btn.textContent = "⏳ Salvataggio su GitHub...";
 
   try {
-    const apiUrl = `https://api.github.com/repos/{P.ghRepo}/contents/${P.ghPath}?ref=${P.ghBranch || "main"}`;
+    const apiUrl = `https://api.github.com/repos/${P.ghRepo}/contents/${P.ghPath}?ref=${P.ghBranch || "main"}`;
     const headers = {
       "Authorization": `Bearer ${P.ghToken}`,
       "Accept": "application/vnd.github.v3+json",
@@ -4755,7 +4755,7 @@ async function salvaDisegniSuGitHub() {
     };
     if (sha) putBody.sha = sha;
 
-    const resPut = await fetch(`https://api.github.com/repos/{P.ghRepo}/contents/${P.ghPath}`, {
+    const resPut = await fetch(`https://api.github.com/repos/${P.ghRepo}/contents/${P.ghPath}`, {
       method: "PUT", headers, body: JSON.stringify(putBody)
     });
 
