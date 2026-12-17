@@ -14,7 +14,7 @@ import re
 import base64
 from dotenv import load_dotenv
 from urllib.parse import quote
-import streamlit..v1 as 
+import streamlit.components.v1 as components
 
 # Carica le chiavi dal file .env (se presente)
 load_dotenv()
@@ -1846,80 +1846,129 @@ st.markdown("""
 
 logo_b64 = _get_base64_bg("logo_fmjp.png")
 
+# ==============================================================================
+# --- COMMAND BAR GLOBALE (RICERCA MODULI, TICKER CONDIVISO & SCORCIATOIE) ---
+# ==============================================================================
+if "ticker_globale_attivo" not in st.session_state:
+    st.session_state["ticker_globale_attivo"] = "NVDA"
+
+def _propaga_ticker_globale(nuovo_tk):
+    tk_clean = str(nuovo_tk).strip().upper()
+    if not tk_clean:
+        return
+    st.session_state["ticker_globale_attivo"] = tk_clean
+    # Precompila automaticamente tutti i principali laboratori
+    chiavi_tk = [
+        "tv_test_tk", "garch_tk_input", "bt_tk_in", "smc_tk_in",
+        "v_tk_in", "s8_custom_tk_in", "hurst_tk_in", "seas_tk_in",
+        "t24_sh_tk_in", "t35_pead_tk", "mc_tk_in", "t36_ai_tk",
+        "t34_wf_tk", "t40_oms_tk_in", "sw_chk_tk"
+    ]
+    for k_t in chiavi_tk:
+        st.session_state[k_t] = tk_clean
+
+# Esclude le macro-aree dal menu di ricerca diretta lasciando solo Home + Studi operativi
+moduli_ricercabili = [m for m in opzioni_menu if not m.startswith(("📊 Area", "🤖 Area", "📉 Area", "💼 Area", "🔬 Area", "🎯 Area", "🧪 Area", "📡 Area"))]
+
+with st.container(border=True):
+    cb_r1_c1, cb_r1_c2, cb_r1_c3, cb_r1_c4 = st.columns([1.15, 2.25, 0.85, 0.65])
+    with cb_r1_c1:
+        if logo_b64:
+            st.markdown(
+                f"<div style='display:flex; align-items:center; gap:9px; padding-top:4px;'>"
+                f"<img src='data:image/png;base64,{logo_b64}' style='width:38px; border-radius:8px;'>"
+                f"<span style='color:#38bdf8; font-weight:800; font-size:14px; letter-spacing:0.3px;'>QUANTANALISYS</span></div>",
+                unsafe_allow_html=True
+            )
+        else:
+            st.markdown("<div style='color:#38bdf8; font-weight:800; font-size:15px; padding-top:6px;'>📐 QUANTANALISYS</div>", unsafe_allow_html=True)
+
+    with cb_r1_c2:
+        idx_corrente_cb = moduli_ricercabili.index(scelta_modulo) if scelta_modulo in moduli_ricercabili else 0
+        def _on_select_modulo_cb():
+            dest_cb = st.session_state["cmd_bar_search_mod"]
+            if dest_cb and dest_cb != st.session_state.get("modulo_attivo"):
+                naviga_a(dest_cb)
+
+        st.selectbox(
+            "🔎 Cerca & Salta al Modulo (digita nome studio):",
+            options=moduli_ricercabili,
+            index=idx_corrente_cb,
+            label_visibility="collapsed",
+            key="cmd_bar_search_mod",
+            on_change=_on_select_modulo_cb
+        )
+
+    with cb_r1_c3:
+        st.button(
+            "🏠 Home",
+            use_container_width=True,
+            disabled=(scelta_modulo == "🏠 Home Page"),
+            key="cmd_bar_btn_home",
+            on_click=lambda: naviga_a("🏠 Home Page")
+        )
+
+    with cb_r1_c4:
+        if st.button("🔒 Esci", use_container_width=True, key="cmd_bar_btn_logout"):
+            st.session_state["autenticato"] = False
+            st.rerun()
+
+    # Seconda riga della Command Bar: Ticker Globale + 4 Pulsanti Rapidi
+    cb_r2_c1, cb_r2_c2, cb_r2_c3, cb_r2_c4, cb_r2_c5, cb_r2_c6 = st.columns([1.15, 0.95, 0.95, 0.95, 0.95, 0.95])
+    with cb_r2_c1:
+        def _on_change_tk_globale():
+            _propaga_ticker_globale(st.session_state["cmd_bar_tk_in"])
+
+        tk_glob_val = st.text_input(
+            "🎯 Ticker:",
+            value=st.session_state["ticker_globale_attivo"],
+            placeholder="Ticker (es. NVDA)",
+            label_visibility="collapsed",
+            key="cmd_bar_tk_in",
+            on_change=_on_change_tk_globale
+        ).strip().upper()
+
+    def _salta_con_ticker(dest_mod):
+        _propaga_ticker_globale(st.session_state.get("cmd_bar_tk_in", "NVDA"))
+        naviga_a(dest_mod)
+
+    with cb_r2_c2:
+        st.button("🧪 TV Pro", use_container_width=True, key="cb_pin_tv", on_click=lambda: _salta_con_ticker("🧪 TradingView Pro"))
+    with cb_r2_c3:
+        st.button("🚦 Verdetto", use_container_width=True, key="cb_pin_verd", on_click=lambda: _salta_con_ticker("🚦 Verdetto Quantitativo (Compra/Scarta)"))
+    with cb_r2_c4:
+        st.button("🧭 8-Pilastri", use_container_width=True, key="cb_pin_8p", on_click=lambda: _salta_con_ticker("🧭 Scanner Quantitativo 8-Pilastri"))
+    with cb_r2_c5:
+        st.button("🎯 Radar POC", use_container_width=True, key="cb_pin_poc", on_click=lambda: _salta_con_ticker("🎯 Radar POC & Audit AI"))
+    with cb_r2_c6:
+        st.button("⚖️ Portafoglio", use_container_width=True, key="cb_pin_pf", on_click=lambda: naviga_a("⚖️ Gestione Portafoglio Live (Gross/Net & Corr)"))
+
+    # Riga Breadcrumb / Cronologia Recenti
+    crono_cb = st.session_state.get("cronologia_moduli", [])
+    if scelta_modulo != "🏠 Home Page":
+        percorso_str = "  ›  ".join((crono_cb[-2:] + [scelta_modulo]))
+        b_col_sx, b_col_dx = st.columns([3.2, 1.0])
+        with b_col_sx:
+            st.caption(f"📍 **Percorso:** {percorso_str}  |  🎯 **Ticker Attivo:** `{tk_glob_val}`")
+        with b_col_dx:
+            if len(crono_cb) > 0:
+                def _back_cb():
+                    if st.session_state["cronologia_moduli"]:
+                        prev_m = st.session_state["cronologia_moduli"].pop()
+                        st.session_state["modulo_attivo"] = prev_m
+                        st.session_state["menu_navigazione_moduli"] = prev_m
+                st.button("⬅️ Indietro", use_container_width=True, key="cb_btn_back", on_click=_back_cb)
+
 if scelta_modulo == "🏠 Home Page":
     st.session_state["cronologia_moduli"] = []
-    hdr_c1, hdr_c2, hdr_c3 = st.columns([0.85, 3.3, 0.85])
-    with hdr_c1:
-        if logo_b64:
-            st.markdown(
-                f"<img src='data:image/png;base64,{logo_b64}' style='width: 115px; border-radius: 12px; box-shadow: 0 4px 18px rgba(56,189,248,0.25);'>",
-                unsafe_allow_html=True
-            )
-    with hdr_c2:
-        st.markdown("""
-        <div style='padding-top: 6px;'>
-            <h1 style='margin:0; font-size: 2.1rem; color: #f8fafc;'>ANALISI QUANTISTICA DEI MERCATI</h1>
-            <p style='margin:2px 0 0 0; color: #94a3b8; font-size: 14px;'>Sala Operativa Quantitativa, Monitor Alert & Rotazione Capitali</p>
-        </div>
-        """, unsafe_allow_html=True)
-    with hdr_c3:
-        st.markdown("<div style='padding-top: 10px;'></div>", unsafe_allow_html=True)
-        if st.button("🔒 Logout", use_container_width=True, key="btn_logout_home"):
-            st.session_state["autenticato"] = False
-            st.rerun()
+    st.markdown("""
+    <div style='padding: 4px 0 8px 0;'>
+        <h2 style='margin:0; font-size: 1.75rem; color: #f8fafc;'>📐 SALA OPERATIVA QUANTITATIVA</h2>
+        <p style='margin:2px 0 0 0; color: #94a3b8; font-size: 13.5px;'>Usa la barra superiore per cercare qualsiasi studio o lanciare un ticker direttamente nei laboratori.</p>
+    </div>
+    """, unsafe_allow_html=True)
 else:
-    # Barra superiore in ogni modulo con Tasto Indietro allo studio precedente + Home Page
-    nav_c1, nav_c2, nav_c3 = st.columns([1.65, 2.7, 0.75])
-    with nav_c1:
-        if logo_b64:
-            st.markdown(
-                f"<div style='display:flex; align-items:center; gap:10px; margin-bottom:6px;'>"
-                f"<img src='data:image/png;base64,{logo_b64}' style='width: 40px; border-radius: 8px;'>"
-                f"<span style='color:#38bdf8; font-weight:700; font-size:13px;'>QUANTANALISYS</span></div>",
-                unsafe_allow_html=True
-            )
-
-        crono = st.session_state.get("cronologia_moduli", [])
-        if len(crono) > 0:
-            prev_mod = crono[-1]
-            b_nav1, b_nav2 = st.columns([1.5, 0.9])
-            with b_nav1:
-                def _torna_indietro():
-                    if st.session_state["cronologia_moduli"]:
-                        dest_back = st.session_state["cronologia_moduli"].pop()
-                        st.session_state["modulo_attivo"] = dest_back
-                        st.session_state["menu_navigazione_moduli"] = dest_back
-
-                nome_breve_prev = prev_mod.split(" ", 1)[1] if " " in prev_mod else prev_mod
-                st.button(
-                    f"⬅️ Torna a {nome_breve_prev}",
-                    type="primary",
-                    use_container_width=True,
-                    key=f"btn_back_prev_{scelta_modulo}",
-                    on_click=_torna_indietro
-                )
-            with b_nav2:
-                st.button(
-                    "🏠 Home",
-                    use_container_width=True,
-                    key=f"btn_back_home_{scelta_modulo}",
-                    on_click=lambda: naviga_a("🏠 Home Page")
-                )
-        else:
-            st.button(
-                "🏠 Torna alla Home Page",
-                use_container_width=True,
-                key=f"btn_back_home_{scelta_modulo}",
-                on_click=lambda: naviga_a("🏠 Home Page")
-            )
-
-    with nav_c2:
-        st.title(f"{scelta_modulo}")
-    with nav_c3:
-        st.markdown("<div style='padding-top: 14px;'></div>", unsafe_allow_html=True)
-        if st.button("🔒 Logout", use_container_width=True, key=f"btn_logout_{scelta_modulo}"):
-            st.session_state["autenticato"] = False
-            st.rerun()
+    st.title(f"{scelta_modulo}")
 
 
 # ==============================================================================
