@@ -4370,18 +4370,15 @@ function renderTV(keepRange) {
   ST.panes.push({ chart: main, series: candle, getVal: (i) => close[i], updLbl: null });
 
   const subBox = $("tv-subs");
-
   let renormalizeRS = null;
 
   if ($("chk-rs").checked && P.rs && P.rs.length) {
     const wrap = document.createElement("div"); wrap.className = "sub-wrap";
     const lbl = document.createElement("div"); lbl.className = "sub-lbl"; lbl.style.color = "#22c55e"; wrap.appendChild(lbl);
     subBox.appendChild(wrap);
-
     const ch = LightweightCharts.createChart(wrap, mkOpts(wrap, 140, false));
     const s1 = ch.addLineSeries(lCfg("#22c55e", 1.8, 0, "RS"));
     const s2 = ch.addLineSeries(lCfg("#f59e0b", 1.3, 2, "EMA20 RS"));
-    // Linea tratteggiata di riferimento fisso a 100
     s1.createPriceLine({ price: 100, color: "rgba(148, 163, 184, 0.45)", lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: "100" });
 
     const rsRawArr = P.rs.map((x) => (x.value !== undefined && Number.isFinite(x.value)) ? x.value : NaN);
@@ -4393,20 +4390,14 @@ function renderTV(keepRange) {
       while (startIdx < N && !Number.isFinite(rsRawArr[startIdx])) startIdx++;
       if (startIdx >= N || startIdx === lastBaseIdx) return;
       lastBaseIdx = startIdx;
-
       const baseVal = rsRawArr[startIdx];
       if (!(baseVal > 0)) return;
-
       rsNormArr = rsRawArr.map((v) => Number.isFinite(v) ? (v / baseVal) * 100.0 : NaN);
-      const rsEmaArr = ema(rsNormArr, 20);
-
       s1.setData(toL(rsNormArr));
-      s2.setData(toL(rsEmaArr));
+      s2.setData(toL(ema(rsNormArr, 20)));
     };
 
-    // Inizializza subito sull'orizzonte di partenza
-    const initFrom = P.nBarsInit >= N ? 0 : N - P.nBarsInit;
-    renormalizeRS(initFrom);
+    renormalizeRS(P.nBarsInit >= N ? 0 : N - P.nBarsInit);
 
     const updRs = (i) => {
       const v = rsNormArr[i];
@@ -4417,7 +4408,6 @@ function renderTV(keepRange) {
     updRs(N - 1);
     ST.panes.push({ chart: ch, series: s1, getVal: (i) => Number.isFinite(rsNormArr[i]) ? rsNormArr[i] : 100, updLbl: updRs });
   }
-
 
   if ($("chk-rsi").checked) {
     const wrap = document.createElement("div"); wrap.className = "sub-wrap";
@@ -4458,27 +4448,47 @@ function renderTV(keepRange) {
     subBox.appendChild(wrap);
     const ch = LightweightCharts.createChart(wrap, mkOpts(wrap, 140, false));
     const zv = zscore(close, P.zWin || 50), zma = sma(zv, 9);
-    const s = ch.addLineSeries(lCfg("#38bdf8", 1.8, 0, "Z-Score")); s.setData(zv.map((v, i) => i >= 49 ? { time: times[i], value: v } : { time: times[i] }));
+    const s = ch.addLineSeries(lCfg("#38bdf8", 1.8, 0, "Z-Score"));
+    s.setData(zv.map((v, i) => i >= (P.zWin || 50) - 1 ? { time: times[i], value: v } : { time: times[i] }));
     ch.addLineSeries(lCfg("#f59e0b", 1.5, 0, "SMA 9")).setData(toL(zma));
     s.createPriceLine({ price: 2, color: "#22c55e", lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: "+2" });
     s.createPriceLine({ price: -2, color: "#ef4444", lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: "-2" });
+
+    ST.drawn.forEach((d) => {
+      if (d.type === "zscore_line") {
+        s.createPriceLine({ price: d.y0, color: "#06b6d4", lineWidth: 2, axisLabelVisible: true, title: `🔔 Z ${d.y0}` });
+      }
+    });
+
+    ch.subscribeClick((p) => {
+      if (!p || !p.point) return;
+      if (ST.mode === "del") {
+        if (ST.drawn.length) { ST.drawn.pop(); updOut(); renderTV(true); }
+        return;
+      }
+      if (ST.mode === "h" || ST.mode === "cursor") {
+        const zPrice = s.coordinateToPrice(p.point.y);
+        if (zPrice == null || !Number.isFinite(zPrice)) return;
+        const zVal = Number(zPrice.toFixed(2));
+        const tStr = String(p.time || times[N - 1]);
+        ST.drawn.push({
+          ticker: P.ticker, type: "zscore_line", x0: tStr, y0: zVal,
+          Regola: `🌀 Z-Score (${P.zWin || 50}) incrocia ${zVal > 0 ? "+" + zVal : zVal}`
+        });
+        setM("cursor"); updOut(); renderTV(true);
+      }
+    });
+
     const updZ = (i) => { lbl.textContent = `🌀 Z-Score (${P.zWin || 50}): ${fmt(zv[i], 2)} | SMA 9: ${fmt(zma[i], 2)}`; };
     updZ(N - 1);
     ST.panes.push({ chart: ch, series: s, getVal: (i) => Number.isFinite(zv[i]) ? zv[i] : 0, updLbl: updZ });
   }
-  ST.panes.forEach((src) => {
-    src.chart.timeScale().subscribeVisibleLogicalRangeChange((r) => {
-      if (lockRange || !r) return; lockRange = true;
-      if (renormalizeRS) {
-        renormalizeRS(r.from);
-        const lastVis = Math.max(0, Math.min(N - 1, Math.floor(r.to)));
-        const rsPane = ST.panes.find((p) => p.updLbl && p.getVal);
-        if (rsPane) rsPane.updLbl(lastVis);
-      }
-      ST.panes.forEach((o) => { if (o !== src) try { o.chart.timeScale().setVisibleLogicalRange(r); } catch (e) {} });
-      lockRange = false;
-    });
 
+  ST.panes.forEach((p) => {
+    if (prevRange) p.chart.timeScale().setVisibleLogicalRange(prevRange);
+    else if (P.nBarsInit >= N) p.chart.timeScale().fitContent();
+    else p.chart.timeScale().setVisibleLogicalRange({ from: N - P.nBarsInit, to: N + 10 });
+  });
 
   function drawVPCanvas() {
     const cv = $("tv-vp-cv"); if (!cv || !ST.panes.length) return;
@@ -4533,6 +4543,11 @@ function renderTV(keepRange) {
   ST.panes.forEach((src) => {
     src.chart.timeScale().subscribeVisibleLogicalRangeChange((r) => {
       if (lockRange || !r) return; lockRange = true;
+      if (renormalizeRS) {
+        renormalizeRS(r.from);
+        const lastVis = Math.max(0, Math.min(N - 1, Math.floor(r.to)));
+        if (ST.panes[1] && ST.panes[1].updLbl) ST.panes[1].updLbl(lastVis);
+      }
       ST.panes.forEach((o) => { if (o !== src) try { o.chart.timeScale().setVisibleLogicalRange(r); } catch (e) {} });
       lockRange = false;
     });
@@ -4597,17 +4612,26 @@ function renderTV(keepRange) {
 function setM(m) {
   ST.mode = m; ST.p1 = null;
   document.querySelectorAll("#tv-tb button[data-m]").forEach((b) => b.classList.toggle("on", b.dataset.m === m));
-  const h = { h: "Clicca sul grafico per linea orizzontale...", v: "Clicca la data per linea verticale temporale...", t: "Clicca il 1° punto della trendline...", rect: "Clicca il 1° angolo del rettangolo...", fib: "Clicca il 1° estremo di Fibonacci...", rr: "Clicca il livello di ENTRY (poi lo Stop Loss)...", del: "Clicca sul grafico per rimuovere l'ultimo disegno..." };
+  const h = { h: "Clicca sul grafico (o sullo Z-Score) per linea orizzontale...", v: "Clicca la data per linea verticale temporale...", t: "Clicca il 1° punto della trendline...", rect: "Clicca il 1° angolo del rettangolo...", fib: "Clicca il 1° estremo di Fibonacci...", rr: "Clicca il livello di ENTRY (poi lo Stop Loss)...", del: "Clicca sul grafico per rimuovere l'ultimo disegno..." };
   $("tv-hint").textContent = h[m] || "";
 }
 function updOut() {
   const tb = $("tv-tbl"), out = $("tv-json");
-  if (!ST.drawn.length) { tb.innerHTML = "Nessun nuovo disegno in questa sessione."; out.value = ""; return; }
-  tb.innerHTML = `<table><thead><tr><th>Strumento</th><th>Dettaglio</th></tr></thead><tbody>${ST.drawn.map((d) => `<tr><td>${d.type.toUpperCase()}</td><td>${d.Regola}</td></tr>`).join("")}</tbody></table>`;
-  out.value = JSON.stringify(ST.drawn);
+  if (!ST.drawn.length) {
+    if (tb) tb.innerHTML = "Nessun nuovo disegno in questa sessione.";
+    if (out) out.value = "";
+    return;
+  }
+  if (tb) tb.innerHTML = `<table><thead><tr><th>Strumento</th><th>Dettaglio</th></tr></thead><tbody>${ST.drawn.map((d) => `<tr><td>${d.type.toUpperCase()}</td><td>${d.Regola}</td></tr>`).join("")}</tbody></table>`;
+  if (out) {
+    out.value = JSON.stringify(ST.drawn);
+    if (navigator.clipboard) navigator.clipboard.writeText(out.value).catch(() => {});
+  }
 }
 document.querySelectorAll("#tv-tb button[data-m]").forEach((b) => b.addEventListener("click", () => setM(b.dataset.m === ST.mode && b.dataset.m !== "cursor" ? "cursor" : b.dataset.m)));
-$("tv-copy").addEventListener("click", () => { const el = $("tv-json"); el.select(); document.execCommand("copy"); $("tv-hint").textContent = "✅ JSON copiato! Incollalo qui sotto per salvarlo su GitHub."; });
+if ($("tv-copy")) {
+  $("tv-copy").addEventListener("click", () => { const el = $("tv-json"); if (el) { el.select(); document.execCommand("copy"); $("tv-hint").textContent = "✅ JSON copiato! Incollalo qui sotto per salvarlo su GitHub."; } });
+}
 
 function bootTVPro() {
   $("chk-vol").checked = Boolean(P.showVol);
@@ -4630,7 +4654,6 @@ if (typeof LightweightCharts !== "undefined") bootTVPro();
 </body>
 </html>
     """
-
 
     import streamlit.components.v1 as components
     components.html(html_tv_1 + html_tv_2 + html_tv_3, height=840 + (135 * len(tv_sub_osc_list)), scrolling=False)
