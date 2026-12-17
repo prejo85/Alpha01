@@ -14,7 +14,7 @@ import re
 import base64
 from dotenv import load_dotenv
 from urllib.parse import quote
-import streamlit.components.v1 as components
+import streamlit..v1 as 
 
 # Carica le chiavi dal file .env (se presente)
 load_dotenv()
@@ -4802,7 +4802,7 @@ if (typeof LightweightCharts !== "undefined") bootTVPro();
 </html>
 """
 
-    import streamlit..v1 as components
+    import streamlit.components.v1 as components
     components.html(html_tv_1 + html_tv_2 + html_tv_3, height=620 + (135 * len(tv_sub_osc_list)), scrolling=False)
     
     # ==========================================================================
