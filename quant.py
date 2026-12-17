@@ -4102,7 +4102,7 @@ if scelta_modulo == "🧪 TradingView Pro":
   <script>
     function loadTVChartLib() {
       const s = document.createElement("script");
-      s.src = "https://jsdelivr.net";
+      s.src = "https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js";
       s.onload = () => { if (typeof bootTVPro === "function") bootTVPro(); };
       document.head.appendChild(s);
     }
@@ -4660,7 +4660,7 @@ async function salvaDisegniSuGitHub() {
   btn.textContent = "⏳ Salvataggio su GitHub...";
 
   try {
-    const apiUrl = `https://github.com{P.ghRepo}/contents/${P.ghPath}?ref=${P.ghBranch || "main"}`;
+    const apiUrl = `https://api.github.com/repos/{P.ghRepo}/contents/${P.ghPath}?ref=${P.ghBranch || "main"}`;
     const headers = {
       "Authorization": `Bearer ${P.ghToken}`,
       "Accept": "application/vnd.github.v3+json",
