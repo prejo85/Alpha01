@@ -4802,8 +4802,8 @@ if (typeof LightweightCharts !== "undefined") bootTVPro();
 </html>
 """
 
-    import streamlit.components.v1 as components
-    components.html(html_tv_1 + html_tv_2 + html_tv_3, height=840 + (135 * len(tv_sub_osc_list)), scrolling=False)
+    import streamlit..v1 as components
+    components.html(html_tv_1 + html_tv_2 + html_tv_3, height=620 + (135 * len(tv_sub_osc_list)), scrolling=False)
     
     # ==========================================================================
     # MODULO: TRADINGVIEW PRO — CALCOLATORE FINECOX OMS (BLOCCO 6/9)
