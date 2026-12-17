@@ -4008,17 +4008,16 @@ if scelta_modulo == "🧪 TradingView Pro":
         vwap_js = [{"time": times_list[i], "value": round(float(vw_s.iloc[i]), dec_tv + 2)} for i in range(len(df_tv)) if not np.isnan(vw_s.iloc[i])]
 
     rs_js = []
-    rs_ema_js = []
     if "Forza Relativa vs Benchmark (RS)" in tv_sub_osc_list:
         df_b_rs = _dl_tv_pro_fast(tv_bench_rs, tv_tf)
         if not df_b_rs.empty:
             b_close = df_b_rs["Close"].astype(float).reindex(df_tv.index).ffill().bfill()
             rs_raw = (close_s / b_close.replace(0, np.nan)).ffill().bfill()
-            p0_rs = float(rs_raw.iloc[0]) if len(rs_raw) > 0 else 1.0
-            rs_norm = (rs_raw / p0_rs) * 100.0 if p0_rs > 0 else rs_raw
-            rs_ema = rs_norm.ewm(span=20, adjust=False).mean()
-            rs_js = [{"time": times_list[i], "value": round(float(rs_norm.iloc[i]), 3)} for i in range(len(df_tv)) if not np.isnan(rs_norm.iloc[i])]
-            rs_ema_js = [{"time": times_list[i], "value": round(float(rs_ema.iloc[i]), 3)} for i in range(len(df_tv)) if not np.isnan(rs_ema.iloc[i])]
+            rs_js = [
+                {"time": times_list[i], "value": float(rs_raw.iloc[i])}
+                if not np.isnan(rs_raw.iloc[i]) else {"time": times_list[i]}
+                for i in range(len(df_tv))
+            ]
 
     markers_js = []
     if tv_swings and len(df_tv) > (tv_swing_order * 2 + 1):
@@ -4284,7 +4283,7 @@ function renderTV(keepRange) {
   const bars = P.bars, N = bars.length;
   const times = bars.map((b) => b[0]), close = bars.map((b) => b[4]);
   const tMap = new Map(times.map((t, i) => [t, i]));
-  const toL = (arr) => arr.map((v, i) => Number.isFinite(v) ? { time: times[i], value: v } : null).filter(Boolean);
+  const toL = (arr) => arr.map((v, i) => Number.isFinite(v) ? { time: times[i], value: v } : { time: times[i] });
   const lCfg = (c, w = 1.6, st = 0, title = "") => ({ color: c, lineWidth: w, lineStyle: st, title: title, lastValueVisible: Boolean(title), priceLineVisible: false, crosshairMarkerVisible: false });
 
   const elM = $("tv-main");
@@ -4372,18 +4371,53 @@ function renderTV(keepRange) {
 
   const subBox = $("tv-subs");
 
+  let renormalizeRS = null;
+
   if ($("chk-rs").checked && P.rs && P.rs.length) {
     const wrap = document.createElement("div"); wrap.className = "sub-wrap";
     const lbl = document.createElement("div"); lbl.className = "sub-lbl"; lbl.style.color = "#22c55e"; wrap.appendChild(lbl);
     subBox.appendChild(wrap);
+
     const ch = LightweightCharts.createChart(wrap, mkOpts(wrap, 140, false));
-    const s1 = ch.addLineSeries(lCfg("#22c55e", 1.8, 0, "RS")); s1.setData(P.rs);
-    const s2 = ch.addLineSeries(lCfg("#f59e0b", 1.3, 2, "EMA20 RS")); s2.setData(P.rsEma || new Array());
-    const rsMap = new Map(P.rs.map((x) => [x.time, x.value]));
-    const updRs = (i) => { const v = rsMap.get(times[i]); lbl.textContent = `📊 Forza Relativa vs ${P.benchRs} (Base 100): ${fmt(v, 2)}`; };
+    const s1 = ch.addLineSeries(lCfg("#22c55e", 1.8, 0, "RS"));
+    const s2 = ch.addLineSeries(lCfg("#f59e0b", 1.3, 2, "EMA20 RS"));
+    // Linea tratteggiata di riferimento fisso a 100
+    s1.createPriceLine({ price: 100, color: "rgba(148, 163, 184, 0.45)", lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: "100" });
+
+    const rsRawArr = P.rs.map((x) => (x.value !== undefined && Number.isFinite(x.value)) ? x.value : NaN);
+    let rsNormArr = new Array(N).fill(NaN);
+    let lastBaseIdx = -1;
+
+    renormalizeRS = (fromLogical) => {
+      let startIdx = Math.max(0, Math.min(N - 1, Math.floor(fromLogical || 0)));
+      while (startIdx < N && !Number.isFinite(rsRawArr[startIdx])) startIdx++;
+      if (startIdx >= N || startIdx === lastBaseIdx) return;
+      lastBaseIdx = startIdx;
+
+      const baseVal = rsRawArr[startIdx];
+      if (!(baseVal > 0)) return;
+
+      rsNormArr = rsRawArr.map((v) => Number.isFinite(v) ? (v / baseVal) * 100.0 : NaN);
+      const rsEmaArr = ema(rsNormArr, 20);
+
+      s1.setData(toL(rsNormArr));
+      s2.setData(toL(rsEmaArr));
+    };
+
+    // Inizializza subito sull'orizzonte di partenza
+    const initFrom = P.nBarsInit >= N ? 0 : N - P.nBarsInit;
+    renormalizeRS(initFrom);
+
+    const updRs = (i) => {
+      const v = rsNormArr[i];
+      const diff = Number.isFinite(v) ? (v - 100).toFixed(2) : "—";
+      const sign = Number.isFinite(v) && v >= 100 ? "+" : "";
+      lbl.textContent = `📊 Forza Relativa vs ${P.benchRs} (Base 100): ${fmt(v, 2)} (${sign}${diff}%)`;
+    };
     updRs(N - 1);
-    ST.panes.push({ chart: ch, series: s1, getVal: (i) => rsMap.get(times[i]) ?? 100, updLbl: updRs });
+    ST.panes.push({ chart: ch, series: s1, getVal: (i) => Number.isFinite(rsNormArr[i]) ? rsNormArr[i] : 100, updLbl: updRs });
   }
+
 
   if ($("chk-rsi").checked) {
     const wrap = document.createElement("div"); wrap.className = "sub-wrap";
@@ -4432,11 +4466,19 @@ function renderTV(keepRange) {
     updZ(N - 1);
     ST.panes.push({ chart: ch, series: s, getVal: (i) => Number.isFinite(zv[i]) ? zv[i] : 0, updLbl: updZ });
   }
-  ST.panes.forEach((p) => {
-    if (prevRange) p.chart.timeScale().setVisibleLogicalRange(prevRange);
-    else if (P.nBarsInit >= N) p.chart.timeScale().fitContent();
-    else p.chart.timeScale().setVisibleLogicalRange({ from: N - P.nBarsInit, to: N + 10 });
-  });
+  ST.panes.forEach((src) => {
+    src.chart.timeScale().subscribeVisibleLogicalRangeChange((r) => {
+      if (lockRange || !r) return; lockRange = true;
+      if (renormalizeRS) {
+        renormalizeRS(r.from);
+        const lastVis = Math.max(0, Math.min(N - 1, Math.floor(r.to)));
+        const rsPane = ST.panes.find((p) => p.updLbl && p.getVal);
+        if (rsPane) rsPane.updLbl(lastVis);
+      }
+      ST.panes.forEach((o) => { if (o !== src) try { o.chart.timeScale().setVisibleLogicalRange(r); } catch (e) {} });
+      lockRange = false;
+    });
+
 
   function drawVPCanvas() {
     const cv = $("tv-vp-cv"); if (!cv || !ST.panes.length) return;
