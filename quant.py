@@ -4379,6 +4379,17 @@ function renderTV(keepRange) {
   ST.vpSegs = $("chk-poc").checked ? buildTripleVP(bars) : new Array();
 
   const mks = new Array(...(P.markers || new Array()), ...($("chk-swings").checked ? (P.swingMarkers || new Array()) : new Array()));
+ 
+  const drawLine = (t1, p1, t2, p2, col, title = "") => {
+    const i1 = tMap.get(t1), i2 = tMap.get(t2);
+    if (i1 !== undefined && i2 !== undefined && i1 !== i2) {
+      const s = main.addLineSeries({ color: col, lineWidth: 2, lastValueVisible: Boolean(title), title, priceLineVisible: false, crosshairMarkerVisible: false });
+      const pts = new Array({ time: times[i1], value: p1 }, { time: times[i2], value: p2 });
+      if (N - 1 > i2) pts.push({ time: times[N - 1], value: p1 + ((p2 - p1) / (i2 - i1)) * (N - 1 - i1) });
+      s.setData(pts);
+    }
+  };
+  (P.tlines || []).forEach((tl) => drawLine(tl.t1, tl.p1, tl.t2, tl.p2, "#22c55e", tl.title));
 
 """
 
