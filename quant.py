@@ -3005,6 +3005,88 @@ if scelta_modulo in CATEGORIE_PAGINE:
 # ==========================================
 # --- TAB 1: TRE POC SCANNER (PARTE 1/6) ---
 # ==========================================
+def calcola_vp_gambe_swing(df_in, swing_order=8, min_var_pct=4.0, max_gambe=10):
+    """Segmenta il grafico in tutti i rally di salita e discesa e calcola il POC di ciascuna gamba."""
+    if df_in is None or len(df_in) < max(30, swing_order * 3):
+        return []
+
+    highs = df_in["High"].astype(float).values
+    lows = df_in["Low"].astype(float).values
+    closes = df_in["Close"].astype(float).values
+    dates = df_in.index
+    n = len(df_in)
+
+    sh_idx = argrelextrema(highs, np.greater_equal, order=swing_order)[0]
+    sl_idx = argrelextrema(lows, np.less_equal, order=swing_order)[0]
+
+    punti = []
+    for i in sh_idx:
+        punti.append((int(i), "H", float(highs[i])))
+    for i in sl_idx:
+        punti.append((int(i), "L", float(lows[i])))
+    punti.sort(key=lambda x: x[0])
+
+    # Alterna rigorosamente Massimi (H) e Minimi (L)
+    pivot_alt = []
+    for idx, tipo, val in punti:
+        if not pivot_alt:
+            pivot_alt.append([idx, tipo, val])
+        elif pivot_alt[-1][1] == tipo:
+            if (tipo == "H" and val > pivot_alt[-1][2]) or (tipo == "L" and val < pivot_alt[-1][2]):
+                pivot_alt[-1] = [idx, tipo, val]
+        else:
+            var_pct = abs(val - pivot_alt[-1][2]) / max(1e-6, pivot_alt[-1][2]) * 100.0
+            if var_pct >= min_var_pct:
+                pivot_alt.append([idx, tipo, val])
+
+    # Aggiunge l'ultima barra attuale per chiudere l'ultima gamba in corso
+    if pivot_alt and pivot_alt[-1][0] < n - 2:
+        last_tipo = "L" if pivot_alt[-1][1] == "H" else "H"
+        last_val = float(lows[-1]) if last_tipo == "L" else float(highs[-1])
+        pivot_alt.append([n - 1, last_tipo, last_val])
+
+    gambe = []
+    for k in range(len(pivot_alt) - 1):
+        i0, t0, p0 = pivot_alt[k]
+        i1, t1, p1 = pivot_alt[k + 1]
+        if i1 - i0 < 3:
+            continue
+
+        df_leg = df_in.iloc[i0 : i1 + 1]
+        poc_l, vah_l, val_l, pr_bins, vl_bins = calc_vp(df_leg, div=60)
+        if poc_l is None:
+            continue
+
+        direzione = "RALLY" if t1 == "H" else "DISCESA"
+        low_leg = float(df_leg["Low"].min())
+        high_leg = float(df_leg["High"].max())
+        rng_leg = max(1e-6, high_leg - low_leg)
+        pos_poc_pct = ((poc_l - low_leg) / rng_leg) * 100.0
+        var_gamba = ((p1 - p0) / max(1e-6, p0)) * 100.0
+
+        if direzione == "RALLY":
+            lettura = "🟢 Accumulo Basso" if pos_poc_pct <= 45 else ("🔴 PISAC / Distrib. Alta" if pos_poc_pct >= 55 else "🟡 Equilibrio")
+        else:
+            lettura = "🟢 Assorbimento Fondo" if pos_poc_pct <= 45 else ("🔴 Vendite in Alto" if pos_poc_pct >= 55 else "🟡 Equilibrio")
+
+        gambe.append({
+            "direzione": direzione,
+            "x0": dates[i0],
+            "x1": dates[i1],
+            "p0": p0,
+            "p1": p1,
+            "var_pct": round(var_gamba, 2),
+            "poc": float(poc_l),
+            "vah": float(vah_l),
+            "val": float(val_l),
+            "pos_poc_pct": round(pos_poc_pct, 1),
+            "lettura": lettura,
+            "prices": pr_bins,
+            "vols": vl_bins
+        })
+
+    return gambe[-max_gambe:]
+
 if scelta_modulo == "📁 Analisi Triple-POC":
 
     st.subheader("📊 Analisi Grafica Avanzata Volume Profile & Indicatori")
@@ -3514,6 +3596,130 @@ if scelta_modulo == "📁 Analisi Triple-POC":
                             key=f"chart_{ticker}",
                             config={"scrollZoom": True, "displayModeBar": True}
                         )
+                        # ==================================================================
+                        # SECONDO STUDIO: VOLUME PROFILE & POC DI TUTTI I RALLY E DISCESE
+                        # ==================================================================
+                        st.markdown("---")
+                        st.markdown(f"#### 🌊 Studio 2: Volume Profile & POC di Tutti i Rally di Salita e Discesa — **{ticker}**")
+
+                        sw_leg_c1, sw_leg_c2, sw_leg_c3 = st.columns(3)
+                        with sw_leg_c1:
+                            sens_swing_vp = st.slider(
+                                "Sensibilità Inversione Swing (Candele):",
+                                min_value=4, max_value=20, value=8, step=1,
+                                key=f"sw_vp_ord_{ticker}"
+                            )
+                        with sw_leg_c2:
+                            min_amp_gamba = st.slider(
+                                "Ampiezza Minima Gamba (%):",
+                                min_value=2.0, max_value=15.0, value=5.0, step=0.5,
+                                key=f"sw_vp_amp_{ticker}"
+                            )
+                        with sw_leg_c3:
+                            finestra_gambe_lbl = st.selectbox(
+                                "Finestra Grafico Gambe:",
+                                ["Ultimi 2 Anni (504g)", "Ultimi 3 Anni (756g)", "Tutto lo Storico"],
+                                index=0,
+                                key=f"sw_vp_win_{ticker}"
+                            )
+
+                        df_per_gambe = (
+                            df_c.tail(504).copy() if "2 Anni" in finestra_gambe_lbl
+                            else (df_c.tail(756).copy() if "3 Anni" in finestra_gambe_lbl else df_c.copy())
+                        )
+
+                        gambe_vp = calcola_vp_gambe_swing(
+                            df_per_gambe,
+                            swing_order=sens_swing_vp,
+                            min_var_pct=min_amp_gamba,
+                            max_gambe=12
+                        )
+
+                        fig_gambe = grp.Figure()
+                        fig_gambe.add_trace(grp.Candlestick(
+                            x=df_per_gambe.index,
+                            open=df_per_gambe["Open"].astype(float),
+                            high=df_per_gambe["High"].astype(float),
+                            low=df_per_gambe["Low"].astype(float),
+                            close=df_per_gambe["Close"].astype(float),
+                            name=ticker
+                        ))
+
+                        righe_tab_gambe = []
+                        for idx_g, g in enumerate(gambe_vp):
+                            is_rally = g["direzione"] == "RALLY"
+                            col_linea = "#22c55e" if is_rally else "#ef4444"
+                            col_hist = "rgba(34, 197, 94, 0.24)" if is_rally else "rgba(239, 68, 68, 0.24)"
+
+                            # 1. Linea di tendenza della gamba (dal minimo al massimo o viceversa)
+                            fig_gambe.add_trace(grp.Scatter(
+                                x=[g["x0"], g["x1"]],
+                                y=[g["p0"], g["p1"]],
+                                mode="lines",
+                                line=dict(color=col_linea, width=1.4, dash="dot"),
+                                showlegend=False,
+                                hoverinfo="skip"
+                            ))
+
+                            # 2. Linea orizzontale POC dentro la gamba
+                            fig_gambe.add_shape(
+                                type="line",
+                                x0=g["x0"], x1=g["x1"],
+                                y0=g["poc"], y1=g["poc"],
+                                line=dict(color=col_linea, width=2.4)
+                            )
+
+                            # 3. Istogramma volumetrico dentro la finestra temporale della gamba
+                            v_b, p_b = g["vols"], g["prices"]
+                            if v_b and max(v_b) > 0:
+                                m_v = max(v_b)
+                                dur_sec = max(86400, (pd.to_datetime(g["x1"]) - pd.to_datetime(g["x0"])).total_seconds())
+                                step_b = max(1, len(v_b) // 25)
+                                for b_i in range(0, len(v_b), step_b):
+                                    idx_end = min(b_i + step_b, len(v_b) - 1)
+                                    w_sec = (float(v_b[b_i]) / m_v) * (dur_sec * 0.45)
+                                    fig_gambe.add_shape(
+                                        type="rect",
+                                        x0=g["x0"],
+                                        x1=pd.to_datetime(g["x0"]) + pd.Timedelta(seconds=w_sec),
+                                        y0=float(p_b[b_i]),
+                                        y1=float(p_b[idx_end]),
+                                        fillcolor=col_hist,
+                                        line=dict(width=0)
+                                    )
+
+                            # Etichetta POC della gamba
+                            fig_gambe.add_annotation(
+                                x=g["x1"], y=g["poc"],
+                                text=f"{'▲' if is_rally else '▼'} POC {round(g['poc'], dec_f)} ({g['pos_poc_pct']:.0f}%)",
+                                showarrow=False, xanchor="right", yshift=9 if is_rally else -10,
+                                font=dict(color=col_linea, size=9, weight="bold"),
+                                bgcolor="rgba(15, 23, 42, 0.85)"
+                            )
+
+                            righe_tab_gambe.append({
+                                "Gamba #": f"#{idx_g + 1}",
+                                "Movimento": f"🟢 RALLY ({g['var_pct']:+.1f}%)" if is_rally else f"🔴 DISCESA ({g['var_pct']:+.1f}%)",
+                                "Dal → Al": f"{pd.to_datetime(g['x0']).strftime('%d/%m/%y')} → {pd.to_datetime(g['x1']).strftime('%d/%m/%y')}",
+                                "Prezzo Inizio → Fine": f"{round(g['p0'], dec_f)} → {round(g['p1'], dec_f)}",
+                                "POC Gamba": round(g["poc"], dec_f),
+                                "Posizione POC nella Gamba": f"{g['pos_poc_pct']:.0f}% (0%=Fondo, 100%=Cima)",
+                                "Lettura Istituzionale (Dove sono i soldi)": g["lettura"]
+                            })
+
+                        fig_gambe.update_layout(
+                            template="plotly_dark",
+                            height=580,
+                            margin=dict(l=20, r=20, t=25, b=20),
+                            xaxis_rangeslider_visible=False,
+                            dragmode="pan",
+                            showlegend=False
+                        )
+                        applica_crosshair_tv(fig_gambe, hovermode="x", sync_all_x=False)
+                        st.plotly_chart(fig_gambe, use_container_width=True, key=f"chart_gambe_vp_{ticker}", config={"scrollZoom": True})
+
+                        if righe_tab_gambe:
+                            st.dataframe(pd.DataFrame(righe_tab_gambe).iloc[::-1], use_container_width=True, hide_index=True)
 
                     else: 
                         st.warning(f"Dati storici insufficienti per {ticker}.")
