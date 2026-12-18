@@ -3893,6 +3893,7 @@ if scelta_modulo == "📉 Studio Drawdown & Futures":
     # ==========================================================================
     # MODULO: TRADINGVIEW PRO — WORKSTATION 60 FPS (BLOCCO 1/6)
     # ==========================================================================
+if scelta_modulo == "🧪 TradingView Pro":
     st.subheader("🧪 TradingView Pro — Workstation Grafica 60 FPS & Alert Prezzo/Tempo")
 
     tv_c1, tv_c2, tv_c3, tv_c4, tv_c5 = st.columns([1.1, 1.2, 1.1, 1.0, 0.9])
