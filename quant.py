@@ -3890,11 +3890,9 @@ if scelta_modulo == "📉 Studio Drawdown & Futures":
                         f"+{rialzo_necessario:.2f}% potenziale al target",
                         delta_color="normal"
                     )
-# ==============================================================================
-# MODULO: TRADINGVIEW PRO — WORKSTATION 60 FPS (BLOCCO 1/6)
-# ==============================================================================
-if scelta_modulo == "🧪 TradingView Pro":
-
+    # ==========================================================================
+    # MODULO: TRADINGVIEW PRO — WORKSTATION 60 FPS (BLOCCO 1/6)
+    # ==========================================================================
     st.subheader("🧪 TradingView Pro — Workstation Grafica 60 FPS & Alert Prezzo/Tempo")
 
     tv_c1, tv_c2, tv_c3, tv_c4, tv_c5 = st.columns([1.1, 1.2, 1.1, 1.0, 0.9])
@@ -3925,44 +3923,16 @@ if scelta_modulo == "🧪 TradingView Pro":
     with tv_c5:
         tv_rischio_pct = st.number_input("Rischio %:", min_value=0.1, max_value=10.0, value=1.0, step=0.25, key="tv_test_risk")
 
-    with st.expander("📊 Indicatori Tecnici, Livelli HTF, Forza Relativa & Oscillatori", expanded=False):
-        ind_col1, ind_col2, ind_col3 = st.columns(3)
-        with ind_col1:
-            tv_log_scale = st.checkbox("📐 Scala Logaritmica", value=False, key="tv_test_log")
-            tv_show_vp = st.checkbox("📊 Mostra 3 Volume Profile (POC)", value=True, key="tv_test_vp")
-            tv_show_htf = st.checkbox("🏛️ Livelli Istituzionali (PWH/PWL & PMH/PML)", value=False, key="tv_test_htf")
-            tv_ema_scelte = st.multiselect(
-                "Medie Mobili Esponenziali (EMA):",
-                options=["EMA 20", "EMA 50", "EMA 100", "EMA 200"],
-                default=["EMA 20", "EMA 50", "EMA 200"],
-                key="tv_test_emas"
-            )
-            tv_bb = st.checkbox("Bande di Bollinger (20, 2)", value=False, key="tv_test_bb")
-        with ind_col2:
-            tv_vwap = st.checkbox("VWAP Ancorato al Periodo", value=False, key="tv_test_vwap")
-            tv_vol = st.checkbox("Istogramma Volumi (Separato)", value=True, key="tv_test_vol")
-            tv_swings = st.checkbox("🔺🔻 Mostra Swing High / Low", value=False, key="tv_test_swings")
-            tv_choch_smc = st.checkbox("📐 Setup SMC: CHoCH + BOS + Fib OTE", value=False, key="tv_choch_smc_chk")
-            tv_swing_order = st.slider(
-                "Sensibilità Swing (Candele dx/sx):",
-                min_value=2, max_value=15, value=5, step=1,
-                disabled=not (tv_swings or tv_choch_smc),
-                key="tv_swing_ord"
-            )
-        with ind_col3:
-            tv_sub_osc_list = st.multiselect(
-                "Oscillatori Inferiori (Seleziona 1 o più):",
-                options=["Forza Relativa vs Benchmark (RS)", "RSI (14)", "MACD (12, 26, 9)", "Z-Score (±2)"],
-                default=["Forza Relativa vs Benchmark (RS)", "RSI (14)"],
-                key="tv_test_osc_multi"
-            )
-            tv_bench_rs = "SPY"
-            if "Forza Relativa vs Benchmark (RS)" in tv_sub_osc_list:
-                tv_bench_rs = st.selectbox("Benchmark RS:", ["SPY", "QQQ", "FTSEMIB.MI", "BTC-USD"], index=0, key="tv_rs_bench_sel")
-            tv_z_win = 50
-            if "Z-Score (±2)" in tv_sub_osc_list:
-                tv_z_win = st.slider("Finestra Z-Score (Candele):", min_value=20, max_value=100, value=50, step=5, key="tv_z_win_sl")
-            tv_rr_ratio = st.selectbox("Rapporto R:R Default:", [1.5, 2.0, 2.5, 3.0, 4.0], index=2, key="tv_test_rr_mult")
+    # Riga parametri tecnici compatti (senza expander)
+    p_r1, p_r2, p_r3, p_r4 = st.columns(4)
+    with p_r1:
+        tv_bench_rs = st.selectbox("Benchmark RS:", ["SPY", "QQQ", "FTSEMIB.MI", "BTC-USD"], index=0, key="tv_rs_bench_sel")
+    with p_r2:
+        tv_z_win = st.number_input("Finestra Z-Score:", min_value=20, max_value=100, value=50, step=5, key="tv_z_win_sl")
+    with p_r3:
+        tv_swing_order = st.number_input("Sensibilità Swing:", min_value=2, max_value=15, value=5, step=1, key="tv_swing_ord")
+    with p_r4:
+        tv_rr_ratio = st.selectbox("Rapporto R:R Default:", [1.5, 2.0, 2.5, 3.0, 4.0], index=2, key="tv_test_rr_mult")
 
     @st.cache_data(ttl=300, show_spinner=False)
     def _dl_tv_pro_fast(simbolo, tf_code):
@@ -3985,6 +3955,7 @@ if scelta_modulo == "🧪 TradingView Pro":
     if df_tv is None or df_tv.empty:
         st.error("❌ Impossibile caricare i dati per il ticker/timeframe selezionato.")
         st.stop()
+
     # ==========================================================================
     # MODULO: TRADINGVIEW PRO — METRICHE & LIVELLI (BLOCCO 2/6)
     # ==========================================================================
@@ -4051,22 +4022,21 @@ if scelta_modulo == "🧪 TradingView Pro":
     ]
 
     vwap_js = []
-    if tv_vwap and vol_s.sum() > 0:
+    if vol_s.sum() > 0:
         tp_s = (high_s + low_s + close_s) / 3.0
         vw_s = (tp_s * vol_s).cumsum() / vol_s.cumsum().replace(0, np.nan)
         vwap_js = [{"time": times_list[i], "value": round(float(vw_s.iloc[i]), dec_tv + 2)} for i in range(len(df_tv)) if not np.isnan(vw_s.iloc[i])]
 
     rs_js = []
-    if "Forza Relativa vs Benchmark (RS)" in tv_sub_osc_list:
-        df_b_rs = _dl_tv_pro_fast(tv_bench_rs, tv_tf)
-        if not df_b_rs.empty:
-            b_close = df_b_rs["Close"].astype(float).reindex(df_tv.index).ffill().bfill()
-            rs_raw = (close_s / b_close.replace(0, np.nan)).ffill().bfill()
-            rs_js = [
-                {"time": times_list[i], "value": float(rs_raw.iloc[i])}
-                if not np.isnan(rs_raw.iloc[i]) else {"time": times_list[i]}
-                for i in range(len(df_tv))
-            ]
+    df_b_rs = _dl_tv_pro_fast(tv_bench_rs, tv_tf)
+    if not df_b_rs.empty:
+        b_close = df_b_rs["Close"].astype(float).reindex(df_tv.index).ffill().bfill()
+        rs_raw = (close_s / b_close.replace(0, np.nan)).ffill().bfill()
+        rs_js = [
+            {"time": times_list[i], "value": float(rs_raw.iloc[i])}
+            if not np.isnan(rs_raw.iloc[i]) else {"time": times_list[i]}
+            for i in range(len(df_tv))
+        ]
 
     markers_js = []
     if tv_swings and len(df_tv) > (tv_swing_order * 2 + 1):
@@ -4078,42 +4048,51 @@ if scelta_modulo == "🧪 TradingView Pro":
             markers_js.append({"time": times_list[idx_l], "position": "belowBar", "color": "#22c55e", "shape": "arrowUp", "text": f"{float(low_s.iloc[idx_l]):.{dec_tv}f}"})
 
     hlines_auto = []
-    if tv_show_vp and len(df_tv) > 10:
+    if len(df_tv) > 10:
         p1, _, _, _, _ = calc_vp(df_tv, div=100)
         idx_ath = high_s.idxmax()
         p2, _, _, _, _ = calc_vp(df_tv.loc[idx_ath:], div=80) if len(df_tv.loc[idx_ath:]) > 5 else (None, None, None, [], [])
         p3, _, _, _, _ = calc_vp(df_tv.tail(min(120, len(df_tv))), div=80)
         for pv, pc, pl, pdash in [(p1, "#ef4444", "POC Storico", 0), (p2, "#3b82f6", "POC ATH", 2), (p3, "#10b981", "POC Recente", 3)]:
             if pv is not None:
-                hlines_auto.append({"price": round(float(pv), dec_tv), "color": pc, "title": pl, "style": pdash})
+                hlines_auto.append({"price": round(float(pv), dec_tv), "color": pc, "title": pl, "style": pdash, "cat": "poc"})
 
-    if tv_show_htf and tv_tf in ["15m", "1h", "4h", "1d"]:
+    if tv_tf in ["15m", "1h", "4h", "1d"]:
         df_htf = _dl_tv_pro_fast(tv_ticker, "1d")
         if len(df_htf) >= 25:
             df_w = df_htf.resample("W-FRI").agg({"High": "max", "Low": "min"}).dropna()
             df_m = df_htf.resample("ME").agg({"High": "max", "Low": "min"}).dropna()
             if len(df_w) >= 2:
-                hlines_auto.append({"price": round(float(df_w["High"].iloc[-2]), dec_tv), "color": "#38bdf8", "title": "PWH", "style": 2})
-                hlines_auto.append({"price": round(float(df_w["Low"].iloc[-2]), dec_tv), "color": "#38bdf8", "title": "PWL", "style": 2})
+                hlines_auto.append({"price": round(float(df_w["High"].iloc[-2]), dec_tv), "color": "#38bdf8", "title": "PWH", "style": 2, "cat": "htf"})
+                hlines_auto.append({"price": round(float(df_w["Low"].iloc[-2]), dec_tv), "color": "#38bdf8", "title": "PWL", "style": 2, "cat": "htf"})
             if len(df_m) >= 2:
-                hlines_auto.append({"price": round(float(df_m["High"].iloc[-2]), dec_tv), "color": "#f59e0b", "title": "PMH", "style": 1})
-                hlines_auto.append({"price": round(float(df_m["Low"].iloc[-2]), dec_tv), "color": "#f59e0b", "title": "PML", "style": 1})
+                hlines_auto.append({"price": round(float(df_m["High"].iloc[-2]), dec_tv), "color": "#f59e0b", "title": "PMH", "style": 1, "cat": "htf"})
+                hlines_auto.append({"price": round(float(df_m["Low"].iloc[-2]), dec_tv), "color": "#f59e0b", "title": "PML", "style": 1, "cat": "htf"})
 
-    if tv_choch_smc:
-        smc_tv = rileva_choch_bos_fib(df_tv, swing_order=tv_swing_order, lookback=180)
-        if smc_tv.get("valido", False):
-            hlines_auto.append({"price": round(float(smc_tv["choch_y"]), dec_tv), "color": "#22c55e", "title": "CHoCH", "style": 0})
-            hlines_auto.append({"price": round(float(smc_tv["fib_levels"]["0.618"]), dec_tv), "color": "#facc15", "title": "OTE 0.618", "style": 2})
-            hlines_auto.append({"price": round(float(smc_tv["fib_levels"]["0.786"]), dec_tv), "color": "#38bdf8", "title": "OTE 0.786", "style": 2})
+    smc_tv = rileva_choch_bos_fib(df_tv, swing_order=tv_swing_order, lookback=180)
+    if smc_tv.get("valido", False):
+        hlines_auto.append({"price": round(float(smc_tv["choch_y"]), dec_tv), "color": "#22c55e", "title": "CHoCH", "style": 0, "cat": "smc"})
+        hlines_auto.append({"price": round(float(smc_tv["fib_levels"]["0.618"]), dec_tv), "color": "#facc15", "title": "OTE 0.618", "style": 2, "cat": "smc"})
+        hlines_auto.append({"price": round(float(smc_tv["fib_levels"]["0.786"]), dec_tv), "color": "#38bdf8", "title": "OTE 0.786", "style": 2, "cat": "smc"})
+
+    swing_markers_js = []
+    if len(df_tv) > (tv_swing_order * 2 + 1):
+        sh_raw = argrelextrema(high_s.values, np.greater_equal, order=tv_swing_order)[0]
+        sl_raw = argrelextrema(low_s.values, np.less_equal, order=tv_swing_order)[0]
+        for idx_h in [int(i) for k, i in enumerate(sh_raw) if k == 0 or (i - sh_raw[k - 1]) >= tv_swing_order]:
+            swing_markers_js.append({"time": times_list[idx_h], "position": "aboveBar", "color": "#ef4444", "shape": "arrowDown", "text": f"{float(high_s.iloc[idx_h]):.{dec_tv}f}"})
+        for idx_l in [int(i) for k, i in enumerate(sl_raw) if k == 0 or (i - sl_raw[k - 1]) >= tv_swing_order]:
+            swing_markers_js.append({"time": times_list[idx_l], "position": "belowBar", "color": "#22c55e", "shape": "arrowUp", "text": f"{float(low_s.iloc[idx_l]):.{dec_tv}f}"})
 
     db_geo_view, _, _ = gestisci_alert_cloud(azione="leggi")
+    markers_js = []
     cloud_lines_js = []
     cloud_z_js = []
     for k_gv, cfg_gv in db_geo_view.items():
         if isinstance(cfg_gv, dict) and cfg_gv.get("Ticker") == tv_ticker and cfg_gv.get("Stato") == "ATTIVO":
             tg_v = cfg_gv.get("Tipo_Geometria")
             if tg_v == "horizontal":
-                hlines_auto.append({"price": round(float(cfg_gv["y0"]), dec_tv), "color": "#22c55e", "title": "🔔 ALERT", "style": 0})
+                hlines_auto.append({"price": round(float(cfg_gv["y0"]), dec_tv), "color": "#22c55e", "title": "🔔 ALERT", "style": 0, "cat": "alert"})
             elif tg_v == "line":
                 cloud_lines_js.append({"t1": str(cfg_gv["x0"])[:10], "p1": float(cfg_gv["y0"]), "t2": str(cfg_gv["x1"])[:10], "p2": float(cfg_gv["y1"]), "title": "🔔"})
             elif tg_v == "vertical":
@@ -4128,18 +4107,23 @@ if scelta_modulo == "🧪 TradingView Pro":
 
     tv_payload_json = json.dumps({
         "ticker": tv_ticker, "tf": tv_tf, "tfLabel": tv_tf_label,
-        "isIntraday": is_intraday, "logScale": tv_log_scale,
+        "isIntraday": is_intraday, "logScale": False,
         "capitale": float(tv_capitale), "rischioPct": float(tv_rischio_pct), "rrMult": float(tv_rr_ratio),
         "atr": round(atr_now_tv, dec_tv), "nBarsInit": n_barre_init,
-        "showVol": tv_vol, "showBB": tv_bb, "emas": tv_ema_scelte,
-        "oscs": tv_sub_osc_list, "benchRs": tv_bench_rs, "zWin": tv_z_win,
+        "showVol": True, "showBB": False, "showPoc": True, "showHtf": False,
+        "showSwings": False, "showSmc": False, "showVwap": False,
+        "emas": ["EMA 20", "EMA 50", "EMA 200"],
+        "oscs": ["Forza Relativa vs Benchmark (RS)", "RSI (14)"],
+        "benchRs": tv_bench_rs, "zWin": int(tv_z_win),
         "bars": bars_js, "vwap": vwap_js, "rs": rs_js,
-        "markers": markers_js, "hlines": hlines_auto, "tlines": cloud_lines_js, "zlines": cloud_z_js,
-        "ghToken": os.getenv("GITHUB_TOKEN", ""),
-        "ghRepo": os.getenv("GITHUB_REPO", ""),
+        "markers": markers_js, "swingMarkers": swing_markers_js,
+        "hlines": hlines_auto, "tlines": cloud_lines_js, "zlines": cloud_z_js,
+        "ghToken": str(os.getenv("GITHUB_TOKEN") or ""),
+        "ghRepo": str(os.getenv("GITHUB_REPO") or ""),
         "ghPath": "alerts_geometrici_v2.json",
         "ghBranch": "main",
     })
+
 
     # ==========================================================================
     # MODULO: TRADINGVIEW PRO — HTML & TOOLBAR (BLOCCO 3/6)
@@ -4148,20 +4132,12 @@ if scelta_modulo == "🧪 TradingView Pro":
 <html lang="it">
 <head>
   <meta charset="utf-8">
-  <script>
-    function loadTVChartLib() {
-      const s = document.createElement("script");
-      s.src = "https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js";
-      s.onload = () => { if (typeof bootTVPro === "function") bootTVPro(); };
-      document.head.appendChild(s);
-    }
-    window.addEventListener("DOMContentLoaded", loadTVChartLib);
-  </script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { background: #090b11; color: #e2e8f0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 13px; }
     .tb-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; background: #111622; padding: 7px 10px; border: 1px solid #1e293b; border-radius: 10px; margin-bottom: 6px; }
-    .tb-lbl { font-size: 11px; font-weight: 700; color: #38bdf8; text-transform: uppercase; letter-spacing: 0.4px; margin-right: 4px; }
+    .tb-lbl { font-size: 11px; font-weight: 700; color: #38bdf8; text-transform: uppercase; letter-spacing: 0.4px; margin-right: 6px; min-width: 95px; }
+    .tb-lbl.osc { color: #c084fc; }
     .btn { background: #1e293b; color: #e2e8f0; border: 1px solid #334155; padding: 5px 10px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600; }
     .btn:hover { border-color: #38bdf8; color: #fff; }
     .btn.on { background: rgba(56, 189, 248, 0.22); border-color: #38bdf8; color: #38bdf8; }
@@ -4170,7 +4146,8 @@ if scelta_modulo == "🧪 TradingView Pro":
     .btn.save-gh { background: #16a34a; border-color: #22c55e; color: #fff; font-weight: 700; }
     .btn.save-gh:hover { background: #15803d; }
     .sep { width: 1px; height: 18px; background: #334155; margin: 0 3px; }
-    label.chk { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; font-size: 12px; color: #cbd5e1; user-select: none; padding: 2px 4px; }
+    label.chk { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; font-size: 12px; color: #cbd5e1; user-select: none; padding: 3px 7px; background: rgba(30, 41, 59, 0.55); border: 1px solid rgba(51, 65, 85, 0.6); border-radius: 6px; }
+    label.chk:hover { border-color: #38bdf8; color: #fff; }
     #tv-leg { background: #0f172a; padding: 7px 10px; border-radius: 6px; border: 1px solid #1e293b; margin-bottom: 6px; font-size: 12px; line-height: 1.5; }
     #tv-wrap { border: 1px solid #1e293b; border-radius: 10px; overflow: hidden; background: #131722; }
     #tv-main { position: relative; width: 100%; height: 480px; }
@@ -4207,7 +4184,7 @@ if scelta_modulo == "🧪 TradingView Pro":
     <button type="button" class="btn save-gh" id="tv-save-gh">💾 Salva Alert su GitHub (0)</button>
   </div>
 
-  <!-- RIGA 2: INDICATORI & OSCILLATORI -->
+  <!-- RIGA 2: SOLO INDICATORI SUL GRAFICO -->
   <div class="tb-row" id="tv-ind-bar">
     <span class="tb-lbl">📊 Indicatori:</span>
     <label class="chk"><input type="checkbox" id="chk-vol"> Volumi</label>
@@ -4217,12 +4194,18 @@ if scelta_modulo == "🧪 TradingView Pro":
     <label class="chk"><input type="checkbox" id="chk-e200"> EMA 200</label>
     <label class="chk"><input type="checkbox" id="chk-bb"> Bande Bollinger</label>
     <label class="chk"><input type="checkbox" id="chk-vwap"> VWAP</label>
-    <label class="chk"><input type="checkbox" id="chk-poc" checked> 🏛️ 3 Volume Profile & POC</label>
-    <div class="sep"></div>
-    <span class="tb-lbl">📉 Oscillatori:</span>
+    <label class="chk"><input type="checkbox" id="chk-poc"> 🏛️ 3 Volume Profile & POC</label>
+    <label class="chk"><input type="checkbox" id="chk-htf"> 🏛️ Livelli HTF (PWH/PMH)</label>
+    <label class="chk"><input type="checkbox" id="chk-swings"> 🔺🔻 Swing High/Low</label>
+    <label class="chk"><input type="checkbox" id="chk-smc"> 📐 SMC (CHoCH+Fib)</label>
+  </div>
+
+  <!-- RIGA 3 (A CAPO): SOLO OSCILLATORI INFERIORI -->
+  <div class="tb-row" id="tv-osc-bar">
+    <span class="tb-lbl osc">📉 Oscillatori:</span>
     <label class="chk"><input type="checkbox" id="chk-rs"> Forza Relativa (RS)</label>
     <label class="chk"><input type="checkbox" id="chk-rsi"> RSI (14)</label>
-    <label class="chk"><input type="checkbox" id="chk-macd"> MACD</label>
+    <label class="chk"><input type="checkbox" id="chk-macd"> MACD (12, 26, 9)</label>
     <label class="chk"><input type="checkbox" id="chk-z"> Z-Score (±2)</label>
   </div>
 
@@ -4383,24 +4366,20 @@ function renderTV(keepRange) {
   }
 
   (P.hlines || []).forEach((h) => {
-    if (!h.title.startsWith("POC") || $("chk-poc").checked) {
+    const cat = h.cat || "alert";
+    const vis = (cat === "poc" && $("chk-poc").checked) ||
+                (cat === "htf" && $("chk-htf").checked) ||
+                (cat === "smc" && $("chk-smc").checked) ||
+                (cat === "alert");
+    if (vis) {
       candle.createPriceLine({ price: h.price, color: h.color, lineWidth: 2, lineStyle: h.style || 0, lineVisible: true, axisLabelVisible: true, title: h.title });
     }
   });
 
   ST.vpSegs = $("chk-poc").checked ? buildTripleVP(bars) : new Array();
 
-  const mks = new Array(...(P.markers || new Array()));
-  const drawLine = (t1, p1, t2, p2, col, title = "") => {
-    const i1 = tMap.get(t1), i2 = tMap.get(t2);
-    if (i1 !== undefined && i2 !== undefined && i1 !== i2) {
-      const s = main.addLineSeries({ color: col, lineWidth: 2, lastValueVisible: Boolean(title), title, priceLineVisible: false, crosshairMarkerVisible: false });
-      const pts = new Array({ time: times[i1], value: p1 }, { time: times[i2], value: p2 });
-      if (N - 1 > i2) pts.push({ time: times[N - 1], value: p1 + ((p2 - p1) / (i2 - i1)) * (N - 1 - i1) });
-      s.setData(pts);
-    }
-  };
-  (P.tlines || []).forEach((tl) => drawLine(tl.t1, tl.p1, tl.t2, tl.p2, "#22c55e", tl.title));
+  const mks = new Array(...(P.markers || new Array()), ...($("chk-swings").checked ? (P.swingMarkers || new Array()) : new Array()));
+
 """
 
     # ==========================================================================
@@ -4836,12 +4815,16 @@ function bootTVPro() {
   $("chk-e100").checked = (P.emas || new Array()).includes("EMA 100");
   $("chk-e200").checked = (P.emas || new Array()).includes("EMA 200");
   $("chk-bb").checked = Boolean(P.showBB);
-  $("chk-vwap").checked = Boolean(P.vwap && P.vwap.length);
+  $("chk-vwap").checked = Boolean(P.showVwap && P.vwap && P.vwap.length);
+  $("chk-poc").checked = Boolean(P.showPoc);
+  $("chk-htf").checked = Boolean(P.showHtf);
+  $("chk-swings").checked = Boolean(P.showSwings);
+  $("chk-smc").checked = Boolean(P.showSmc);
   $("chk-rs").checked = (P.oscs || new Array()).includes("Forza Relativa vs Benchmark (RS)");
   $("chk-rsi").checked = (P.oscs || new Array()).includes("RSI (14)");
   $("chk-macd").checked = (P.oscs || new Array()).includes("MACD (12, 26, 9)");
   $("chk-z").checked = (P.oscs || new Array()).includes("Z-Score (±2)");
-  ["chk-vol", "chk-e20", "chk-e50", "chk-e100", "chk-e200", "chk-bb", "chk-vwap", "chk-poc", "chk-rs", "chk-rsi", "chk-macd", "chk-z"].forEach((id) => $(id).addEventListener("change", () => renderTV(true)));
+  ["chk-vol", "chk-e20", "chk-e50", "chk-e100", "chk-e200", "chk-bb", "chk-vwap", "chk-poc", "chk-htf", "chk-swings", "chk-smc", "chk-rs", "chk-rsi", "chk-macd", "chk-z"].forEach((id) => $(id).addEventListener("change", () => renderTV(true)));
   renderTV(false);
   updOut();
 }
@@ -4852,7 +4835,7 @@ if (typeof LightweightCharts !== "undefined") bootTVPro();
 """
 
     import streamlit.components.v1 as components
-    components.html(html_tv_1 + html_tv_2 + html_tv_3, height=620 + (135 * len(tv_sub_osc_list)), scrolling=False)
+    components.html(html_tv_1 + html_tv_2 + html_tv_3, height=640 + (140 * len(tv_sub_osc_list)), scrolling=False)
     
     # ==========================================================================
     # MODULO: TRADINGVIEW PRO — CALCOLATORE FINECOX OMS (BLOCCO 6/9)
