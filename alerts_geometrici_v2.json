@@ -624,5 +624,18 @@
     "Regola": "Rottura Livello Orizzontale (13.86)",
     "Soglia_Corpo_Pct": 80,
     "Stato": "ATTIVO"
+  },
+  "RDDT_1d_horizontal_48": {
+    "Ticker": "RDDT",
+    "Timeframe_Label": "Giornaliero (1D)",
+    "Timeframe": "1d",
+    "Tipo_Geometria": "horizontal",
+    "x0": "2026-12-18",
+    "x1": "2026-12-18",
+    "y0": 105.77,
+    "y1": 105.77,
+    "Regola": "Rottura Livello Orizzontale (105.77)",
+    "Soglia_Corpo_Pct": 80,
+    "Stato": "ATTIVO"
   }
 }
