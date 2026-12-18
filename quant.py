@@ -4038,15 +4038,6 @@ if scelta_modulo == "📉 Studio Drawdown & Futures":
             for i in range(len(df_tv))
         ]
 
-    markers_js = []
-    if tv_swings and len(df_tv) > (tv_swing_order * 2 + 1):
-        sh_raw = argrelextrema(high_s.values, np.greater_equal, order=tv_swing_order)[0]
-        sl_raw = argrelextrema(low_s.values, np.less_equal, order=tv_swing_order)[0]
-        for idx_h in [int(i) for k, i in enumerate(sh_raw) if k == 0 or (i - sh_raw[k - 1]) >= tv_swing_order]:
-            markers_js.append({"time": times_list[idx_h], "position": "aboveBar", "color": "#ef4444", "shape": "arrowDown", "text": f"{float(high_s.iloc[idx_h]):.{dec_tv}f}"})
-        for idx_l in [int(i) for k, i in enumerate(sl_raw) if k == 0 or (i - sl_raw[k - 1]) >= tv_swing_order]:
-            markers_js.append({"time": times_list[idx_l], "position": "belowBar", "color": "#22c55e", "shape": "arrowUp", "text": f"{float(low_s.iloc[idx_l]):.{dec_tv}f}"})
-
     hlines_auto = []
     if len(df_tv) > 10:
         p1, _, _, _, _ = calc_vp(df_tv, div=100)
@@ -4844,7 +4835,7 @@ if (typeof LightweightCharts !== "undefined") bootTVPro();
 """
 
     import streamlit.components.v1 as components
-    components.html(html_tv_1 + html_tv_2 + html_tv_3, height=640 + (140 * len(tv_sub_osc_list)), scrolling=False)
+    components.html(html_tv_1 + html_tv_2 + html_tv_3, height=920, scrolling=False)
     
     # ==========================================================================
     # MODULO: TRADINGVIEW PRO — CALCOLATORE FINECOX OMS (BLOCCO 6/9)
