@@ -1649,6 +1649,7 @@ opzioni_menu = [
     "📡 Area Segnali, Macro Breadth & Esecuzione FinecoX",
     "🛡️ Screener Indici & VIX",
     "📉 Drop Giornaliero Cumulato",
+    "🌍 Scanner Globale Indici & Ampiezza (RSP / SPY)",
     "🤖 Esecuzione OMS / EMS (Bracket API)",
     "📐 Strategia CHoCH + BOS + Fibonacci",  
     "📊 Comparazione Asset",  
@@ -2055,6 +2056,13 @@ descrizioni_moduli = {
         "**Gestione Rischio Asimmetrica**). Cliccando su qualsiasi riga genera automaticamente il **Piano Operativo Narrativo** "
         "con prezzi esatti, taglia in azioni e invio diretto a TradingView Pro o FinecoX."
     ),
+    "🌍 Scanner Globale Indici & Ampiezza (RSP / SPY)": (
+        "**Scopo Operativo & Architettura:** Confronta in un colpo d'occhio i principali indici mondiali (USA, Europa, Asia, Oro e Bitcoin) "
+        "su **Percentile YTD nella nuvola storica**, **Performance del mese corrente**, **Orizzonte rolling 100% positivo** e **Punteggio Buy-the-Dip**. "
+        "Integra il grafico del rapporto **`RSP / SPY` (Equal-Weight vs Market-Cap)** e il confronto con **Dow Jones** e **Russell 2000** "
+        "per misurare la reale rotazione di liquidità tra mega-cap e resto del mercato."
+    ),
+
 }
 
 if scelta_modulo in descrizioni_moduli:
@@ -2703,19 +2711,24 @@ if scelta_modulo == "🏠 Home Page":
             ]
         },
         "📡 Area Segnali, Macro Breadth & Esecuzione FinecoX": {
-            "sottotitolo": "Screener Indici/VIX con backtest ETF Fineco, indicatore stress Market Breadth e ticket ordini Bracket.",
-            "badge": "3 Studi Attivi",
+            "sottotitolo": "Screener Indici/VIX con backtest ETF Fineco, indicatore stress Market Breadth, Scanner Globale e ticket ordini.",
+            "badge": "4 Studi Attivi",
             "key_cat": "cat_oms_macro",
             "moduli": [
                 {
                     "titolo": "🛡️ Screener Indici & VIX",
-                    "desc": "Correlazione rolling Indici/VIX, p-value, regimi di panico e segnali swing su ETF Fineco.",
+                    "desc": "Correlazione rolling Indici/VIX, p-value, regimi di panico, monitor VVIX e segnali swing su ETF Fineco.",
                     "key_btn": "go_vix_cat"
                 },
                 {
                     "titolo": "📉 Drop Giornaliero Cumulato",
                     "desc": "Misura lo stress interno (Market Breadth) contando i crolli giornalieri su S&P 500 e NASDAQ 100.",
                     "key_btn": "go_drop_cat"
+                },
+                {
+                    "titolo": "🌍 Scanner Globale Indici & Ampiezza (RSP / SPY)",
+                    "desc": "Tabella comparativa indici mondiali (percentili YTD, Buy-the-Dip) e rapporto RSP/SPY per la rotazione di liquidità.",
+                    "key_btn": "go_glob_cat"
                 },
                 {
                     "titolo": "🤖 Esecuzione OMS / EMS (Bracket API)",
@@ -2929,17 +2942,22 @@ CATEGORIE_PAGINE = {
         ]
     },
     "📡 Area Segnali, Macro Breadth & Esecuzione FinecoX": {
-        "descrizione": "Monitoraggio sistemico di volatilità e ampiezza di mercato abbinato alla generazione di ticket ordini FinecoX.",
+        "descrizione": "Monitoraggio sistemico di volatilità, rotazione globale e ampiezza di mercato abbinato ai ticket ordini FinecoX.",
         "moduli": [
             {
                 "titolo": "🛡️ Screener Indici & VIX",
-                "desc": "Correlazione rolling Indici/VIX, p-value, regimi di panico e segnali swing su ETF Fineco.",
+                "desc": "Correlazione rolling Indici/VIX, p-value, regimi di panico, monitor VVIX e segnali swing su ETF Fineco.",
                 "key_btn": "go_vix_sub"
             },
             {
                 "titolo": "📉 Drop Giornaliero Cumulato",
                 "desc": "Misura lo stress interno (Market Breadth) contando i crolli giornalieri su S&P 500 e NASDAQ 100.",
                 "key_btn": "go_drop_sub"
+            },
+            {
+                "titolo": "🌍 Scanner Globale Indici & Ampiezza (RSP / SPY)",
+                "desc": "Tabella comparativa indici mondiali (percentili YTD, Buy-the-Dip) e rapporto RSP/SPY per la rotazione di liquidità.",
+                "key_btn": "go_glob_sub"
             },
             {
                 "titolo": "🤖 Esecuzione OMS / EMS (Bracket API)",
@@ -3825,8 +3843,9 @@ if scelta_modulo == "📉 Studio Drawdown & Futures":
                     fig_uw.add_hline(y=100.0, line_dash="dot", line_color="rgba(255,255,255,0.25)", row=3, col=1)
 
                 fig_uw.update_layout(template="plotly_dark", height=760 if has_rs_plot else 620, margin=dict(l=20, r=20, t=35, b=20), showlegend=False)
-                applica_crosshair_tv(fig_uw, hovermode="x", sync_all_x=True)                
+                applica_crosshair_tv(fig_uw, hovermode="x", sync_all_x=True)
                 st.plotly_chart(fig_uw, use_container_width=True, key=f"uw_chart_{tk_dd_focus}_{bm_usato}")
+
                 gg_attuali_uw = int(riga_sel["Giorni Underwater"])
                 gg_storici_rec = int(riga_sel["Recupero Storico Medio (gg)"])
                 gg_max_rec = int(riga_sel.get("Recupero Max Storico (gg)", gg_storici_rec))
@@ -3846,17 +3865,6 @@ if scelta_modulo == "📉 Studio Drawdown & Futures":
                     f"📅 **Finestra Storica Analizzata:** dal **{data_inizio_studio}** al **{data_fine_studio}** ({tot_sedute_studio} sedute di borsa)  |  "
                     f"🏔️ **Data Massimo di Riferimento (ATH):** **{data_picco_ath}** (Quota **{picco_da_rec:.2f}**)"
                 )
-
-                with st.expander("📖 Legenda & Spiegazione dei 4 Indicatori di Recupero", expanded=False):
-                    st.markdown(f"""
-                    * **Contesto Temporale:** Tutti i calcoli statistici (medie, record e percentili) sono estratti sulla finestra dal **{data_inizio_studio}** al **{data_fine_studio}**. Il calo attuale è misurato a partire dal massimo toccato il **{data_picco_ath}**.
-                    * **1. Giorni dal Picco ({data_picco_ath}):** Conta quante sedute di borsa sono trascorse dal massimo del **{data_picco_ath}** fino a oggi. Il valore sotto indica la **perdita attuale** dal picco (in **rosso** se negativo, in **verde** se sui massimi).
-                    * **2. Tempo Medio Cali Simili:** Analizza tutti i drawdown passati dello stesso strumento (dal **{data_inizio_studio}** ad oggi) con profondità simile a quello attuale e calcola quanti giorni di borsa sono serviti **in media** (e nel **caso peggiore storico**) per tornare in pari.
-                    * **3. Stato / Giorni Mancanti al Recupero:** Confronta i giorni già trascorsi dal **{data_picco_ath}** con la media storica:
-                      * 🟢 **Verde (Entro la media / Sui massimi):** Indica quanti giorni di borsa mancano teoricamente al recupero completo (`~21 giorni di borsa = 1 mese solare`).
-                      * 🔴 **Rosso (Fase Estesa / Record Storico):** Il recupero sta impiegando più della media storica o ha superato il record massimo della finestra analizzata.
-                    * **4. Target Pari (ATH {data_picco_ath}):** È la quotazione esatta da raggiungere per azzerare il drawdown, accompagnata dal **rendimento % necessario** dai prezzi attuali.
-                    """)
 
                 rc1, rc2, rc3, rc4 = st.columns(4)
                 with rc1:
@@ -3890,7 +3898,176 @@ if scelta_modulo == "📉 Studio Drawdown & Futures":
                         f"+{rialzo_necessario:.2f}% potenziale al target",
                         delta_color="normal"
                     )
-    # ==========================================================================
+                # ==============================================================
+                # NUOVI STUDI QUANTITATIVI: SOGLIA 150 GG, 100 PEGGIORI GG & BEAR
+                # ==============================================================
+                st.markdown("---")
+                st.markdown(f"##### 🧠 Studio Avanzato Drawdown Annuale (Soglia 150 Giorni) & Reattività Buy-the-Dip — **{desc_dd_focus}**")
+
+                # Scarica storico massimo per avere più anni solari possibili nello scatter
+                df_max_yr = yf.download(tickers=tk_dd_focus, period="max", interval="1d", auto_adjust=False, multi_level_index=False, progress=False)
+                if df_max_yr is not None and len(df_max_yr) > 252:
+                    df_max_yr.columns = [str(c).strip() for c in df_max_yr.columns]
+                    c_my = df_max_yr["Close"].astype(float).dropna()
+                else:
+                    c_my = c_foc
+
+                # 1. Calcolo Max Drawdown Intra-Anno, Giorni in Drawdown nell'Anno & Rendimento Finale Anno
+                anni_unici = sorted(list(set(c_my.index.year)))
+                righe_anni_dd = []
+                for yr in anni_unici:
+                    sub_y = c_my[c_my.index.year == yr]
+                    if len(sub_y) < 40:
+                        continue
+                    p_ini_y = float(sub_y.iloc[0])
+                    p_fin_y = float(sub_y.iloc[-1])
+                    ret_anno_pct = ((p_fin_y - p_ini_y) / p_ini_y) * 100.0
+                    pk_y = sub_y.cummax()
+                    dd_y = ((sub_y - pk_y) / pk_y) * 100.0
+                    max_dd_y = float(dd_y.min())
+                    gg_in_dd_y = int((dd_y < -2.0).sum())
+                    righe_anni_dd.append({
+                        "Anno": int(yr),
+                        "Max_DD_Anno": round(max_dd_y, 2),
+                        "Giorni_in_DD": gg_in_dd_y,
+                        "Chiusura_Anno_Pct": round(ret_anno_pct, 2),
+                        "Esito": "🟢 Positivo" if ret_anno_pct >= 0 else "🔴 Negativo"
+                    })
+
+                df_anni_dd = pd.DataFrame(righe_anni_dd)
+
+                # 2. Reattività dopo i 100 Peggiori Giorni (entro 10 sedute arriva uno dei 100 Migliori?)
+                ret_1d_my = c_my.pct_change().dropna()
+                n_estremi = min(100, max(10, len(ret_1d_my) // 15))
+                idx_worst = set(ret_1d_my.nsmallest(n_estremi).index)
+                idx_best = set(ret_1d_my.nlargest(n_estremi).index)
+
+                dates_my = list(ret_1d_my.index)
+                rimbalzi_10g = 0
+                for pos_w, dt_w in enumerate(dates_my):
+                    if dt_w in idx_worst:
+                        finestra_10 = dates_my[pos_w + 1 : min(len(dates_my), pos_w + 11)]
+                        if any(d_f in idx_best for d_f in finestra_10):
+                            rimbalzi_10g += 1
+                prob_rimb_100 = (rimbalzi_10g / len(idx_worst) * 100.0) if idx_worst else 0.0
+
+                # 3. Distanza tra Bear Market (-20%) e successivo ritracciamento (-10%)
+                pk_all = c_my.cummax()
+                dd_all = ((c_my - pk_all) / pk_all) * 100.0
+                distanze_bear_10 = []
+                in_bear = False
+                idx_bear_start = 0
+                for k_b in range(len(dd_all)):
+                    val_b = float(dd_all.iloc[k_b])
+                    if not in_bear and val_b <= -20.0:
+                        in_bear = True
+                        idx_bear_start = k_b
+                    elif in_bear and val_b > -5.0:
+                        # Uscito dal bear market: cerca dopo quanti giorni arriva un nuovo -10%
+                        for k_next in range(k_b + 1, len(dd_all)):
+                            if float(dd_all.iloc[k_next]) <= -10.0:
+                                distanze_bear_10.append(k_next - k_b)
+                                break
+                        in_bear = False
+                med_gg_post_bear = int(np.median(distanze_bear_10)) if distanze_bear_10 else 0
+
+                # KPI Sintetici
+                if not df_anni_dd.empty:
+                    anni_entro_20 = df_anni_dd[df_anni_dd["Max_DD_Anno"] >= -20.0]
+                    wr_entro_20 = (anni_entro_20["Chiusura_Anno_Pct"] >= 0).mean() * 100.0 if not anni_entro_20.empty else 0.0
+
+                    anni_oltre_150g = df_anni_dd[df_anni_dd["Giorni_in_DD"] > 150]
+                    wr_oltre_150g = (anni_oltre_150g["Chiusura_Anno_Pct"] >= 0).mean() * 100.0 if not anni_oltre_150g.empty else 0.0
+
+                    q_c1, q_c2, q_c3, q_c4 = st.columns(4)
+                    with q_c1:
+                        st.metric(
+                            "Recupero Anno se DD ≤ -20%",
+                            f"{wr_entro_20:.0f}% degli anni",
+                            f"Su {len(anni_entro_20)} anni con calo entro -20%",
+                            delta_color="normal"
+                        )
+                    with q_c2:
+                        st.metric(
+                            "Chiusura Positiva > 150gg in DD",
+                            f"{wr_oltre_150g:.0f}% degli anni",
+                            f"Su {len(anni_oltre_150g)} anni oltre soglia 150g",
+                            delta_color="inverse" if wr_oltre_150g < 40 else "normal"
+                        )
+                    with q_c3:
+                        st.metric(
+                            f"Reattività Post-{n_estremi} Peggiori GG",
+                            f"{prob_rimb_100:.1f}%",
+                            "Prob. Top Giorno entro 10 sedute (S&P ~72%)",
+                            delta_color="normal" if prob_rimb_100 >= 55 else "off"
+                        )
+                    with q_c4:
+                        st.metric(
+                            "Pausa Post-Bear (-20% → -10%)",
+                            f"{med_gg_post_bear} gg borsa" if med_gg_post_bear > 0 else "N/D",
+                            "Giorni mediani prima di nuovo -10%",
+                            delta_color="off"
+                        )
+
+                    # Due Grafici Scatter: (Sx) Max DD Anno vs Chiusura Anno | (Dx) Giorni in DD vs Chiusura Anno (Soglia 150g)
+                    sc_1, sc_2 = st.columns(2)
+                    with sc_1:
+                        fig_sc_dd = grp.Figure()
+                        fig_sc_dd.add_trace(grp.Scatter(
+                            x=df_anni_dd["Max_DD_Anno"],
+                            y=df_anni_dd["Chiusura_Anno_Pct"],
+                            mode="markers+text",
+                            text=df_anni_dd["Anno"].astype(str),
+                            textposition="top center",
+                            textfont=dict(size=9, color="#cbd5e1"),
+                            marker=dict(
+                                size=10,
+                                color=["#22c55e" if v >= 0 else "#ef4444" for v in df_anni_dd["Chiusura_Anno_Pct"]]
+                            ),
+                            hovertemplate="Anno: %{text}<br>Max DD: %{x:.1f}%<br>Chiusura Anno: %{y:+.1f}%<extra></extra>"
+                        ))
+                        fig_sc_dd.add_hline(y=0, line_dash="dash", line_color="rgba(255,255,255,0.4)")
+                        fig_sc_dd.add_vline(x=-20.0, line_dash="dot", line_color="#f59e0b", annotation_text="Soglia -20%")
+                        fig_sc_dd.update_layout(
+                            template="plotly_dark",
+                            title="Max Drawdown Annuale vs Chiusura d'Anno (%)",
+                            xaxis_title="Max Drawdown Intra-Anno (%)",
+                            yaxis_title="Rendimento Finale Anno (%)",
+                            height=380,
+                            margin=dict(l=15, r=15, t=40, b=15),
+                            showlegend=False
+                        )
+                        st.plotly_chart(fig_sc_dd, use_container_width=True, key=f"sc_dd_yr_{tk_dd_focus}")
+
+                    with sc_2:
+                        fig_sc_150 = grp.Figure()
+                        fig_sc_150.add_trace(grp.Scatter(
+                            x=df_anni_dd["Giorni_in_DD"],
+                            y=df_anni_dd["Chiusura_Anno_Pct"],
+                            mode="markers+text",
+                            text=df_anni_dd["Anno"].astype(str),
+                            textposition="top center",
+                            textfont=dict(size=9, color="#cbd5e1"),
+                            marker=dict(
+                                size=10,
+                                color=["#22c55e" if v >= 0 else "#ef4444" for v in df_anni_dd["Chiusura_Anno_Pct"]]
+                            ),
+                            hovertemplate="Anno: %{text}<br>Giorni in DD: %{x} gg<br>Chiusura Anno: %{y:+.1f}%<extra></extra>"
+                        ))
+                        fig_sc_150.add_hline(y=0, line_dash="dash", line_color="rgba(255,255,255,0.4)")
+                        fig_sc_150.add_vline(x=150, line_dash="dash", line_color="#ef4444", annotation_text="Soglia Critica 150 gg")
+                        fig_sc_150.update_layout(
+                            template="plotly_dark",
+                            title="Giorni in Drawdown nell'Anno vs Chiusura d'Anno (Soglia 150gg)",
+                            xaxis_title="Giorni Borsa in Drawdown (<-2%)",
+                            yaxis_title="Rendimento Finale Anno (%)",
+                            height=380,
+                            margin=dict(l=15, r=15, t=40, b=15),
+                            showlegend=False
+                        )
+                        st.plotly_chart(fig_sc_150, use_container_width=True, key=f"sc_150_yr_{tk_dd_focus}")
+
+# ==========================================================================
     # MODULO: TRADINGVIEW PRO — WORKSTATION 60 FPS (BLOCCO 1/6)
     # ==========================================================================
 if scelta_modulo == "🧪 TradingView Pro":
@@ -8002,23 +8179,21 @@ if scelta_modulo == "🧭 Scanner Quantitativo 8-Pilastri":
                     st.plotly_chart(fig_rs_s8, use_container_width=True, key=f"rs_s8_{tk_det}")
 
 # ==============================================================================
-# MODULO: FRONTIERA EFFICIENTE DI MARKOWITZ (PARTE 1/3 - GUIDA, INPUT & CALCOLO)
+# MODULO: FRONTIERA EFFICIENTE DI MARKOWITZ + VIX HEDGING (PARTE 1/3)
 # ==============================================================================
 if scelta_modulo == "📈 Frontiera Efficiente Markowitz":
     from scipy.optimize import minimize
 
-    st.subheader("📈 Ottimizzatore di Portafoglio: Frontiera Efficiente di Markowitz")
+    st.subheader("📈 Ottimizzatore di Portafoglio: Frontiera Efficiente & Copertura VIX")
 
-    with st.expander("📖 Guida Dettagliata all'Utilizzo: Come Configurare e Leggere la Frontiera", expanded=False):
+    with st.expander("📖 Guida Dettagliata all'Utilizzo: Frontiera Efficiente, Copertura VIX & Rollover", expanded=False):
         st.markdown("""
         ### 🎯 Cosa fa questo modulo?
-        Applica la **Modern Portfolio Theory (MPT)** di Harry Markowitz per trovare la combinazione matematica ideale dei pesi tra più asset, massimizzando il rendimento atteso per ogni livello di rischio assunto.
-
-        ### 📊 Come leggere il grafico e i portafogli ottimi
-        * **⭐ Stella Verde (Max Sharpe Ratio):** Il portafoglio matematicamente più efficiente in assoluto (miglior rapporto rendimento/rischio).
-        * **🛡️ Rombo Azzurro (Minima Volatilità):** La combinazione più difensiva che riduce al minimo le oscillazioni del capitale.
-        * **⚖️ Triangolo Viola (Risk-Parity):** Pesa i titoli sull'inverso della loro volatilità (robusto contro gli outlier).
-        * **⚪ Quadrato Bianco (Equal Weight):** Il portafoglio ingenuo in cui dividi i soldi in parti uguali.
+        Applica la **Modern Portfolio Theory (MPT)** di Harry Markowitz per trovare l'allocazione ottimale tra più asset, integrando il **Simulatore di Copertura VIX (`^VIX`)**:
+        * **⭐ Stella Verde (Max Sharpe Ratio):** Il portafoglio con il miglior rapporto rendimento/rischio.
+        * **🛡️ Rombo Azzurro (Minima Volatilità):** La combinazione più difensiva che riduce al minimo le oscillazioni.
+        * **⚖️ Triangolo Viola (Risk-Parity):** Pesa i titoli sull'inverso della loro volatilità ($1 / \\sigma$).
+        * **🛡️ Copertura VIX & Costo Rollover:** Simula l'inserimento di una quota di volatilità (`10%–20%`) deducendo il **costo annuo di rollover (*contango drag*)** dei Mini VIX Futures (`VXM`). In modalità **Dinamica**, la copertura si attiva solo quando il VIX è in compressione (`< 13`) e incassa sugli spike (`> 25`).
         """)
 
     mk_col1, mk_col2, mk_col3 = st.columns(3)
@@ -8038,10 +8213,10 @@ if scelta_modulo == "📈 Frontiera Efficiente Markowitz":
         st.markdown("#### 📅 2. Storico & Tasso Risk-Free")
         mk_periodo = st.selectbox(
             "Orizzonte Storico Dati:",
-            ["1 Anno", "3 Anni", "5 Anni", "10 Anni"],
-            index=1, key="mk_per_sel"
+            ["1 Anno", "3 Anni", "5 Anni", "10 Anni", "Storico Massimo (Max)"],
+            index=2, key="mk_per_sel"
         )
-        mappa_per_mk = {"1 Anno": "1y", "3 Anni": "3y", "5 Anni": "5y", "10 Anni": "10y"}
+        mappa_per_mk = {"1 Anno": "1y", "3 Anni": "3y", "5 Anni": "5y", "10 Anni": "10y", "Storico Massimo (Max)": "max"}
 
         mk_rf = st.number_input(
             "Tasso Risk-Free Annuo (%):",
@@ -8061,32 +8236,70 @@ if scelta_modulo == "📈 Frontiera Efficiente Markowitz":
             key="mk_maxw_sl"
         ) / 100.0
 
+    # --- SEZIONE COPERTURA VIX & CONTANGO DRAG ---
+    with st.container(border=True):
+        st.markdown("##### 🛡️ Simulatore Copertura VIX (`^VIX`) — Abbattimento Drawdown & Costo Rollover")
+        vx_c1, vx_c2, vx_c3 = st.columns(3)
+        with vx_c1:
+            mk_vix_peso = st.slider(
+                "Quota Copertura VIX in Portafoglio (%):",
+                min_value=0, max_value=25, value=0, step=1,
+                help="Imposta es. 14% per simulare l'effetto copertura VIX sul portafoglio Max Sharpe.",
+                key="mk_vix_w_sl"
+            ) / 100.0
+        with vx_c2:
+            mk_vix_roll_cost = st.slider(
+                "Costo Annuo Rollover / Contango (%):",
+                min_value=0.0, max_value=15.0, value=1.5, step=0.5,
+                help="Costo annuo stimato per il rinnovo mensile dei Mini VIX Futures (es. ~1.200$/anno su 100k = 1.2%–1.5%).",
+                key="mk_vix_cost_sl"
+            ) / 100.0
+        with vx_c3:
+            mk_vix_mode = st.selectbox(
+                "Modalità Gestione VIX:",
+                [
+                    "Sempre Attiva (Buy & Hold VIX)",
+                    "Dinamica (Attiva solo se VIX < 13, Take Profit > 25)"
+                ],
+                index=0,
+                key="mk_vix_mode_sel"
+            )
+
     st.markdown("---")
 
     if st.button("🚀 Calcola Frontiera Efficiente & Ottimizza Pesi", type="primary", use_container_width=True, key="btn_run_markowitz"):
-        lista_mk = [t.strip().upper() for t in mk_tickers_in.split(",") if t.strip()]
+        lista_mk = [t.strip().upper() for t in mk_tickers_in.split(",") if t.strip() and t.strip().upper() != "^VIX"]
 
         if len(lista_mk) < 3:
-            st.error("❌ Inserisci almeno 3 ticker validi per tracciare la Frontiera Efficiente.")
+            st.error("❌ Inserisci almeno 3 ticker validi (escluso ^VIX) per tracciare la Frontiera Efficiente.")
             st.stop()
 
         if mk_max_peso * len(lista_mk) < 1.0:
             st.error(f"❌ Vincolo impossibile: con {len(lista_mk)} titoli il peso massimo per singolo asset deve essere almeno {int(np.ceil(100 / len(lista_mk)))}%.")
             st.stop()
 
-        with st.spinner("Scaricamento dati storici e ottimizzazione matriciale Markowitz..."):
-            dati_mk = yf.download(
-                tickers=lista_mk, period=mappa_per_mk[mk_periodo], interval="1d",
+        with st.spinner("Scaricamento dati storici, ottimizzazione Markowitz e simulazione VIX..."):
+            tickers_dl_mk = lista_mk + (["^VIX"] if mk_vix_peso > 0 else [])
+            raw_mk = yf.download(
+                tickers=tickers_dl_mk, period=mappa_per_mk[mk_periodo], interval="1d",
                 auto_adjust=False, progress=False
-            )["Close"].dropna()
+            )["Close"]
 
-            if isinstance(dati_mk, pd.Series) or dati_mk.empty or len(dati_mk) < 50:
+            if isinstance(raw_mk, pd.Series) or raw_mk.empty:
                 st.error("❌ Dati storici insufficienti per uno o più ticker inseriti.")
                 st.stop()
 
-            lista_mk_validi = [c for c in lista_mk if c in dati_mk.columns]
-            dati_mk = dati_mk[lista_mk_validi]
+            lista_mk_validi = [c for c in lista_mk if c in raw_mk.columns and raw_mk[c].dropna().shape[0] >= 50]
+            if len(lista_mk_validi) < 3:
+                st.error("❌ Servono almeno 3 titoli con storico valido di almeno 50 sedute.")
+                st.stop()
+
+            dati_mk = raw_mk[lista_mk_validi].dropna()
             num_assets = len(lista_mk_validi)
+
+            vix_close_s = pd.Series(dtype=float)
+            if mk_vix_peso > 0 and "^VIX" in raw_mk.columns:
+                vix_close_s = raw_mk["^VIX"].reindex(dati_mk.index).ffill().bfill()
 
             log_ret = np.log(dati_mk / dati_mk.shift(1)).dropna()
             mean_ret_ann = log_ret.mean() * 252
@@ -8137,6 +8350,7 @@ if scelta_modulo == "📈 Frontiera Efficiente Markowitz":
                 w_rp = np.clip(w_rp, 0, mk_max_peso)
                 w_rp /= np.sum(w_rp)
             ret_rp, vol_rp, sh_rp = portfolio_stats(w_rp)
+
             # ==================================================================
             # MODULO: FRONTIERA EFFICIENTE DI MARKOWITZ (PARTE 2/3 - GRAFICI)
             # ==================================================================
@@ -8155,12 +8369,44 @@ if scelta_modulo == "📈 Frontiera Efficiente Markowitz":
                 r_p = rets_semplici.dot(pesi)
                 eq_p = (1.0 + r_p).cumprod()
                 dd_p = ((eq_p - eq_p.cummax()) / eq_p.cummax()) * 100.0
-                return eq_p * 100.0, dd_p, float(dd_p.min())
+                return eq_p * 100.0, dd_p, float(dd_p.min()), r_p
 
-            eq_sh_s, dd_sh_s, mdd_sh = _calc_dd_portafoglio(w_sharpe)
-            eq_mv_s, dd_mv_s, mdd_mv = _calc_dd_portafoglio(w_minvol)
-            eq_rp_s, dd_rp_s, mdd_rp = _calc_dd_portafoglio(w_rp)
-            eq_eq_s, dd_eq_s, mdd_eq = _calc_dd_portafoglio(w_eq)
+            eq_sh_s, dd_sh_s, mdd_sh, r_sh_daily = _calc_dd_portafoglio(w_sharpe)
+            eq_mv_s, dd_mv_s, mdd_mv, _ = _calc_dd_portafoglio(w_minvol)
+            eq_rp_s, dd_rp_s, mdd_rp, _ = _calc_dd_portafoglio(w_rp)
+            eq_eq_s, dd_eq_s, mdd_eq, _ = _calc_dd_portafoglio(w_eq)
+
+            # Calcolo Portafoglio Max Sharpe + Copertura VIX (se attiva)
+            has_vix_hedge = (mk_vix_peso > 0) and (not vix_close_s.empty)
+            if has_vix_hedge:
+                vix_aligned = vix_close_s.reindex(rets_semplici.index).ffill().bfill()
+                vix_ret_daily = vix_aligned.pct_change().fillna(0.0).clip(-0.50, 1.50)
+                daily_drag = mk_vix_roll_cost / 252.0
+
+                if "Dinamica" in mk_vix_mode:
+                    # Attiva copertura quando VIX < 13, chiude/incassa quando VIX > 25
+                    attivo_arr = np.zeros(len(vix_aligned))
+                    stato_v = 0.0
+                    v_vals = vix_aligned.values
+                    for k_v in range(len(v_vals)):
+                        if stato_v == 0.0 and v_vals[k_v] < 13.0:
+                            stato_v = 1.0
+                        elif stato_v == 1.0 and v_vals[k_v] > 25.0:
+                            stato_v = 0.0
+                        attivo_arr[k_v] = stato_v
+                    attivo_s = pd.Series(attivo_arr, index=rets_semplici.index).shift(1).fillna(0.0)
+                    w_vix_eff = mk_vix_peso * attivo_s
+                    r_vix_hedged = ((1.0 - w_vix_eff) * r_sh_daily) + (w_vix_eff * vix_ret_daily) - (attivo_s * daily_drag)
+                else:
+                    r_vix_hedged = ((1.0 - mk_vix_peso) * r_sh_daily) + (mk_vix_peso * vix_ret_daily) - daily_drag
+
+                eq_vx_s = (1.0 + r_vix_hedged).cumprod() * 100.0
+                dd_vx_s = ((eq_vx_s - eq_vx_s.cummax()) / eq_vx_s.cummax()) * 100.0
+                mdd_vx = float(dd_vx_s.min())
+                anni_vx = max(0.1, len(r_vix_hedged) / 252.0)
+                ret_vx_ann = ((float(eq_vx_s.iloc[-1]) / 100.0) ** (1.0 / anni_vx)) - 1.0
+                vol_vx_ann = float(r_vix_hedged.std() * np.sqrt(252.0))
+                sh_vx = (ret_vx_ann - mk_rf) / vol_vx_ann if vol_vx_ann > 0 else 0.0
 
         k1, k2, k3, k4 = st.columns(4)
         with k1:
@@ -8170,7 +8416,15 @@ if scelta_modulo == "📈 Frontiera Efficiente Markowitz":
         with k3:
             st.metric("⚖️ Risk-Parity (Inverso Vol)", f"Sharpe: {sh_rp:.2f} | MaxDD: {mdd_rp:.1f}%", f"Rend: {ret_rp*100:.1f}% | Vol: {vol_rp*100:.1f}%")
         with k4:
-            st.metric("⚪ Equal-Weight (1/N)", f"Sharpe: {sh_eq:.2f} | MaxDD: {mdd_eq:.1f}%", f"Rend: {ret_eq*100:.1f}% | Vol: {vol_eq*100:.1f}%")
+            if has_vix_hedge:
+                st.metric(
+                    f"🔥 Max Sharpe + {int(mk_vix_peso*100)}% VIX",
+                    f"Sharpe: {sh_vx:.2f} | MaxDD: {mdd_vx:.1f}%",
+                    f"Rend: {ret_vx_ann*100:.1f}% | DD salvato: {mdd_vx - mdd_sh:+.1f}%",
+                    delta_color="normal"
+                )
+            else:
+                st.metric("⚪ Equal-Weight (1/N)", f"Sharpe: {sh_eq:.2f} | MaxDD: {mdd_eq:.1f}%", f"Rend: {ret_eq*100:.1f}% | Vol: {vol_eq*100:.1f}%")
 
         fig_mk = grp.Figure()
         fig_mk.add_trace(grp.Scatter(
@@ -8184,11 +8438,13 @@ if scelta_modulo == "📈 Frontiera Efficiente Markowitz":
         fig_mk.add_trace(grp.Scatter(x=[vol_sh * 100], y=[ret_sh * 100], mode="markers", marker=dict(color="#22c55e", size=18, symbol="star", line=dict(color="white", width=1.5)), name=f"⭐ Max Sharpe ({sh_sh:.2f})"))
         fig_mk.add_trace(grp.Scatter(x=[vol_mv * 100], y=[ret_mv * 100], mode="markers", marker=dict(color="#38bdf8", size=15, symbol="diamond", line=dict(color="white", width=1.5)), name=f"🛡️ Min Vol ({vol_mv*100:.1f}%)"))
         fig_mk.add_trace(grp.Scatter(x=[vol_rp * 100], y=[ret_rp * 100], mode="markers", marker=dict(color="#a855f7", size=15, symbol="triangle-up", line=dict(color="white", width=1.5)), name=f"⚖️ Risk-Parity ({sh_rp:.2f})"))
+        if has_vix_hedge:
+            fig_mk.add_trace(grp.Scatter(x=[vol_vx_ann * 100], y=[ret_vx_ann * 100], mode="markers", marker=dict(color="#f43f5e", size=18, symbol="hexagram", line=dict(color="white", width=1.5)), name=f"🔥 Max Sharpe + VIX ({sh_vx:.2f})"))
         fig_mk.add_trace(grp.Scatter(x=[vol_eq * 100], y=[ret_eq * 100], mode="markers", marker=dict(color="#ffffff", size=13, symbol="square", line=dict(color="#0f172a", width=1.5)), name="⚪ Equal Weight"))
 
         fig_mk.update_layout(
             template="plotly_dark",
-            title="Frontiera Efficiente di Markowitz vs Risk-Parity",
+            title="Frontiera Efficiente di Markowitz vs Risk-Parity & Copertura VIX",
             xaxis_title="Volatilità Annua (%)",
             yaxis_title="Rendimento Annuo (%)",
             height=520,
@@ -8201,16 +8457,20 @@ if scelta_modulo == "📈 Frontiera Efficiente Markowitz":
         applica_crosshair_tv(fig_mk, hovermode="closest", sync_all_x=False)
         st.plotly_chart(fig_mk, use_container_width=True, key="chart_markowitz_ef", config={"scrollZoom": True})
 
-        st.markdown("### 📉 Stress Test Storico: Equity & Drawdown Reali (Max Sharpe vs Min Vol vs Risk-Parity)")
+        st.markdown("### 📉 Stress Test Storico: Equity & Drawdown Reali")
         fig_mk_dd = make_subplots(rows=2, cols=1, shared_xaxes=True, vertical_spacing=0.07, row_heights=[0.55, 0.45], subplot_titles=("Crescita Storica Base 100", "Curva Drawdown % nei Crolli Reali"))
-        for nome_p, eq_s, dd_s, col_p in [
+        serie_portafogli = [
             ("⭐ Max Sharpe", eq_sh_s, dd_sh_s, "#22c55e"),
             ("🛡️ Min Volatility", eq_mv_s, dd_mv_s, "#38bdf8"),
             ("⚖️ Risk-Parity", eq_rp_s, dd_rp_s, "#a855f7"),
             ("⚪ Equal Weight", eq_eq_s, dd_eq_s, "#94a3b8"),
-        ]:
-            fig_mk_dd.add_trace(grp.Scatter(x=eq_s.index, y=eq_s, mode="lines", name=nome_p, line=dict(color=col_p, width=2.0)), row=1, col=1)
-            fig_mk_dd.add_trace(grp.Scatter(x=dd_s.index, y=dd_s, mode="lines", name=f"DD {nome_p}", line=dict(color=col_p, width=1.6), showlegend=False), row=2, col=1)
+        ]
+        if has_vix_hedge:
+            serie_portafogli.insert(0, (f"🔥 Max Sharpe + {int(mk_vix_peso*100)}% VIX", eq_vx_s, dd_vx_s, "#f43f5e"))
+
+        for nome_p, eq_s, dd_s, col_p in serie_portafogli:
+            fig_mk_dd.add_trace(grp.Scatter(x=eq_s.index, y=eq_s, mode="lines", name=nome_p, line=dict(color=col_p, width=2.2 if "VIX" in nome_p else 1.8)), row=1, col=1)
+            fig_mk_dd.add_trace(grp.Scatter(x=dd_s.index, y=dd_s, mode="lines", name=f"DD {nome_p}", line=dict(color=col_p, width=1.8 if "VIX" in nome_p else 1.4), showlegend=False), row=2, col=1)
 
         fig_mk_dd.update_layout(template="plotly_dark", height=540, margin=dict(l=20, r=20, t=35, b=20), dragmode="pan", legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1))
         fig_mk_dd.update_yaxes(title_text="Base 100", row=1, col=1)
@@ -8218,31 +8478,71 @@ if scelta_modulo == "📈 Frontiera Efficiente Markowitz":
         applica_crosshair_tv(fig_mk_dd, hovermode="x", sync_all_x=True)
         st.plotly_chart(fig_mk_dd, use_container_width=True, key="chart_markowitz_dd_comp", config={"scrollZoom": True})
 
-        st.markdown("### 🎯 Allocazione Ottimale del Capitale (Confronto Pesi)")
+        st.markdown("### 🎯 Allocazione Reale del Capitale (Position Sizing & Quote Intere)")
         prezzi_attuali_mk = dati_mk.iloc[-1]
         righe_alloc_mk = []
+        tot_speso_sh_int = 0.0
+        tot_speso_rp_int = 0.0
+        scala_azionario = 1.0 - (mk_vix_peso if has_vix_hedge else 0.0)
+
         for i, tk in enumerate(lista_mk_validi):
             p_att = float(prezzi_attuali_mk[tk])
-            cap_sh = w_sharpe[i] * mk_capitale
-            cap_rp = w_rp[i] * mk_capitale
+            peso_sh_eff = w_sharpe[i] * scala_azionario
+            peso_rp_eff = w_rp[i] * scala_azionario
+
+            cap_sh = peso_sh_eff * mk_capitale
+            cap_rp = peso_rp_eff * mk_capitale
+            q_sh_int = int(np.floor(cap_sh / p_att)) if p_att > 0 else 0
+            q_rp_int = int(np.floor(cap_rp / p_att)) if p_att > 0 else 0
+
+            tot_speso_sh_int += q_sh_int * p_att
+            tot_speso_rp_int += q_rp_int * p_att
+
             righe_alloc_mk.append({
                 "Ticker": tk,
-                "Prezzo": round(p_att, 2),
-                "Peso Max Sharpe (%)": f"{w_sharpe[i]*100:.1f} %",
-                "Quote Max Sharpe": round(cap_sh / p_att, 2),
-                "Peso Min Vol (%)": f"{w_minvol[i]*100:.1f} %",
-                "Peso Risk-Parity (%)": f"{w_rp[i]*100:.1f} %",
-                "Quote Risk-Parity": round(cap_rp / p_att, 2),
+                "Prezzo Live": round(p_att, 2),
+                "Peso Max Sharpe (%)": f"{peso_sh_eff*100:.1f} %",
+                "Quote Intere (Max Sharpe)": q_sh_int,
+                "Controvalore Reale (Sh)": round(q_sh_int * p_att, 2),
+                "Peso Risk-Parity (%)": f"{peso_rp_eff*100:.1f} %",
+                "Quote Intere (Risk-Parity)": q_rp_int,
+                "Controvalore Reale (RP)": round(q_rp_int * p_att, 2),
             })
+
+        if has_vix_hedge:
+            cap_vix_alloc = mk_vix_peso * mk_capitale
+            vix_spot_now = float(vix_close_s.iloc[-1])
+            n_contratti_vxm = int(round(cap_vix_alloc / (vix_spot_now * 100.0))) if vix_spot_now > 0 else 0
+            righe_alloc_mk.append({
+                "Ticker": "🛡️ ^VIX (Mini Future VXM)",
+                "Prezzo Live": round(vix_spot_now, 2),
+                "Peso Max Sharpe (%)": f"{mk_vix_peso*100:.1f} %",
+                "Quote Intere (Max Sharpe)": n_contratti_vxm,
+                "Controvalore Reale (Sh)": round(cap_vix_alloc, 2),
+                "Peso Risk-Parity (%)": f"{mk_vix_peso*100:.1f} %",
+                "Quote Intere (Risk-Parity)": n_contratti_vxm,
+                "Controvalore Reale (RP)": round(cap_vix_alloc, 2),
+            })
+            tot_speso_sh_int += cap_vix_alloc
+            tot_speso_rp_int += cap_vix_alloc
+
         st.dataframe(pd.DataFrame(righe_alloc_mk), use_container_width=True, hide_index=True)
+
+        cash_res_sh = max(0.0, float(mk_capitale) - tot_speso_sh_int)
+        cash_res_rp = max(0.0, float(mk_capitale) - tot_speso_rp_int)
+        st.info(
+            f"💵 **Liquidità Residua (Quote Intere):** Max Sharpe: **`{cash_res_sh:,.2f}`** su `{mk_capitale:,.0f}`  |  "
+            f"Risk-Parity: **`{cash_res_rp:,.2f}`** su `{mk_capitale:,.0f}`"
+        )
 
         st.session_state["mk_last_alloc"] = {
             "tickers": lista_mk_validi,
             "prezzi": {tk: float(prezzi_attuali_mk[tk]) for tk in lista_mk_validi},
-            "w_sharpe": [float(w) for w in w_sharpe],
-            "w_rp": [float(w) for w in w_rp],
+            "w_sharpe": [float(w * scala_azionario) for w in w_sharpe],
+            "w_rp": [float(w * scala_azionario) for w in w_rp],
             "capitale": float(mk_capitale)
         }
+
     # ==========================================================================
     # MODULO: FRONTIERA EFFICIENTE DI MARKOWITZ (PARTE 3/3 - INVIO A PORTAFOGLIO)
     # ==========================================================================
@@ -9359,35 +9659,34 @@ if scelta_modulo == "🧭 Regime Hurst & Test ADF":
                 ]
             })
             st.dataframe(df_reg_h, use_container_width=True, hide_index=True)
+            
 # ==============================================================================
-# MODULO: SCANNER STAGIONALITÀ & T-TEST
+# MODULO: SCANNER STAGIONALITÀ, NUVOLA PERCENTILI YTD & T-TEST
 # ==============================================================================
 if scelta_modulo == "📅 Scanner Stagionalità & T-Test":
 
-    st.subheader("📅 Laboratorio Stagionalità & Anomalie di Calendario (Con T-Test)")
-    with st.expander("📖 Guida Dettagliata all'Utilizzo: Come Leggere Heatmap e Significatività Statistica", expanded=False):
+    st.subheader("📅 Laboratorio Stagionalità, Nuvola Percentili YTD & Anomalie (T-Test)")
+    with st.expander("📖 Guida Dettagliata all'Utilizzo: Nuvola Percentili YTD, Fuori Statistica & Heatmap", expanded=False):
         st.markdown("""
         ### 🎯 Cosa fa questo modulo e a cosa serve?
-        Analizza decenni di dati storici per scoprire se un titolo, indice o materia prima tende a salire o scendere in **specifici mesi dell'anno** o **giorni della settimana**, filtrando il rumore casuale tramite test statistici rigorosi.
-
-        ### 📊 Come leggere i risultati
-        * **Heatmap Anno x Mese:** Mostra il rendimento percentuale esatto registrato in ogni singolo mese della storia del titolo.
-        * **Win Rate Mensile (%):** Percentuale di volte in cui quel mese ha chiuso in positivo (es. `80%` su 15 anni significa 12 volte verde e 3 volte rosso).
-        * **P-Value (Test T di Student):** È il filtro quantitativo fondamentale. Se il **P-Value è inferiore a 0.05** (`✅ SI`), significa che il rendimento medio di quel mese ha meno del 5% di probabilità di essere frutto del caso.
-        * **Effetto Giorno della Settimana:** Verifica se esistono giorni sistematicamente più favorevoli per entrare o chiudere posizioni swing.
+        1. **Nuvola Storica a Percentili YTD (1–252 sedute):** Confronta la performance dell'anno in corso (linea azzurra) con la distribuzione storica di tutti gli anni passati:
+           * **Fascia 25°–75° Percentile:** Comportamento normale / nella media dell'asset.
+           * **Fascia 10°–90° Percentile:** Limiti estremi; se la linea azzurra esce sopra il **90° percentile** o sotto il **10° percentile**, scatta il **Badge "Fuori Statistica"** (utile per valutare ribilanciamenti o eccessi).
+           * **Correlazione di Pearson Annuale:** Individua i 3 anni storici che si sono mossi in modo più simile all'anno corrente.
+        2. **Heatmap Anno x Mese & Test T di Student:** Isola i mesi e i giorni della settimana statisticamente significativi (`P-Value < 0.05`).
         """)
 
     st_col1, st_col2, st_col3 = st.columns(3)
     with st_col1:
-        seas_ticker = st.text_input("Inserisci Ticker (es. AAPL, ^GSPC, BTC-USD):", value="^GSPC", key="seas_tk_in").strip().upper()
+        seas_ticker = st.text_input("Inserisci Ticker (es. AAPL, ^GSPC, ^GDAXI, BTC-USD):", value="^GSPC", key="seas_tk_in").strip().upper()
     with st_col2:
-        seas_periodo = st.selectbox("Anni di storico:", ["5 Anni", "10 Anni", "15 Anni", "20 Anni", "Storico Massimo (Max)"], index=2, key="seas_per_sel")
+        seas_periodo = st.selectbox("Anni di storico:", ["5 Anni", "10 Anni", "15 Anni", "20 Anni", "Storico Massimo (Max)"], index=3, key="seas_per_sel")
         mappa_per_seas = {"5 Anni": "5y", "10 Anni": "10y", "15 Anni": "15y", "20 Anni": "20y", "Storico Massimo (Max)": "max"}
     with st_col3:
         seas_alpha = st.selectbox("Soglia Significatività (P-Value):", [0.05, 0.10, 0.01], index=0, key="seas_alpha_sel")
 
-    if st.button("📅 Elabora Stagionalità & Test T", type="primary", use_container_width=True, key="btn_run_seasonality"):
-        with st.spinner(f"Esecuzione T-Test stagionali per {seas_ticker}..."):
+    if st.button("📅 Elabora Stagionalità, Nuvola Percentili YTD & Test T", type="primary", use_container_width=True, key="btn_run_seasonality"):
+        with st.spinner(f"Elaborazione Nuvola Percentili YTD e T-Test stagionali per {seas_ticker}..."):
             df_seas = yf.download(tickers=seas_ticker, period=mappa_per_seas[seas_periodo], interval="1d", auto_adjust=False, multi_level_index=False, progress=False)
             if df_seas is None or df_seas.empty or len(df_seas) < 100:
                 st.error("❌ Dati storici insufficienti.")
@@ -9402,6 +9701,111 @@ if scelta_modulo == "📅 Scanner Stagionalità & T-Test":
                 st.error("❌ Servono almeno 12 mesi completi di storico.")
                 st.stop()
 
+            # ==================================================================
+            # 1. NUVOLA STORICA A PERCENTILI YTD & BADGE "FUORI STATISTICA"
+            # ==================================================================
+            anno_corrente = int(close_s.index.max().year)
+            anno_prec = anno_corrente - 1
+            anni_tutti = sorted(list(set(close_s.index.year)))
+
+            matrice_ytd = {}
+            for yr in anni_tutti:
+                sub_y = close_s[close_s.index.year == yr]
+                if len(sub_y) >= 15:
+                    p0_y = float(sub_y.iloc[0])
+                    if p0_y > 0:
+                        perf_y = ((sub_y.values / p0_y) - 1.0) * 100.0
+                        matrice_ytd[int(yr)] = pd.Series(perf_y, index=range(1, len(perf_y) + 1))
+
+            df_ytd = pd.DataFrame(matrice_ytd)
+            anni_storici_only = [y for y in df_ytd.columns if y < anno_corrente]
+
+            if len(anni_storici_only) >= 4 and anno_corrente in df_ytd.columns:
+                df_hist_ytd = df_ytd[anni_storici_only]
+                p10_s = df_hist_ytd.quantile(0.10, axis=1)
+                p25_s = df_hist_ytd.quantile(0.25, axis=1)
+                p50_s = df_hist_ytd.quantile(0.50, axis=1)
+                p75_s = df_hist_ytd.quantile(0.75, axis=1)
+                p90_s = df_hist_ytd.quantile(0.90, axis=1)
+
+                curva_oggi = df_ytd[anno_corrente].dropna()
+                giorno_oggi_idx = int(curva_oggi.index[-1])
+                perf_oggi_ytd = float(curva_oggi.iloc[-1])
+
+                val_p90 = float(p90_s.loc[giorno_oggi_idx]) if giorno_oggi_idx in p90_s.index else perf_oggi_ytd
+                val_p75 = float(p75_s.loc[giorno_oggi_idx]) if giorno_oggi_idx in p75_s.index else perf_oggi_ytd
+                val_p25 = float(p25_s.loc[giorno_oggi_idx]) if giorno_oggi_idx in p25_s.index else perf_oggi_ytd
+                val_p10 = float(p10_s.loc[giorno_oggi_idx]) if giorno_oggi_idx in p10_s.index else perf_oggi_ytd
+
+                # Calcolo 3 anni storici più correlati (Correlazione di Pearson sulla finestra attuale)
+                correlazioni_anni = []
+                if len(curva_oggi) >= 15:
+                    for yr_h in anni_storici_only:
+                        s_h = df_hist_ytd[yr_h].reindex(curva_oggi.index).dropna()
+                        if len(s_h) == len(curva_oggi) and s_h.std() > 0 and curva_oggi.std() > 0:
+                            r_p = float(np.corrcoef(curva_oggi.values, s_h.values)[0, 1])
+                            fine_yr = float(df_hist_ytd[yr_h].dropna().iloc[-1])
+                            correlazioni_anni.append((yr_h, r_p, fine_yr))
+                correlazioni_anni.sort(key=lambda x: x[1], reverse=True)
+                top3_corr_str = ", ".join([f"{y} (r={r:.2f} → {f:+.1f}%)" for y, r, f in correlazioni_anni[:3]]) if correlazioni_anni else "N/D"
+
+                # Badge di Allerta "Fuori Statistica"
+                if perf_oggi_ytd > val_p90:
+                    st.error(
+                        f"🚨 **BADGE FUORI STATISTICA — ECCESSO RIALZISTA (> 90° Percentile):** "
+                        f"`{seas_ticker}` segna **{perf_oggi_ytd:+.2f}% YTD** (soglia 90° pct: `{val_p90:+.2f}%`). "
+                        f"Fase di estensione estrema: valuta prese di profitto o ribilanciamento."
+                    )
+                elif perf_oggi_ytd < val_p10:
+                    st.warning(
+                        f"⚠️ **BADGE FUORI STATISTICA — ECCESSO RIBASSISTA (< 10° Percentile):** "
+                        f"`{seas_ticker}` segna **{perf_oggi_ytd:+.2f}% YTD** (soglia 10° pct: `{val_p10:+.2f}%`). "
+                        f"Anomalia negativa rispetto allo storico."
+                    )
+                elif perf_oggi_ytd > val_p75:
+                    st.info(f"🟢 **FASCIA ALTA (75°–90° Percentile):** `{seas_ticker}` a **{perf_oggi_ytd:+.2f}% YTD** (sopra la media storica, ma ancora entro il 90° pct).")
+                elif perf_oggi_ytd < val_p25:
+                    st.info(f"🟡 **FASCIA BASSA (10°–25° Percentile):** `{seas_ticker}` a **{perf_oggi_ytd:+.2f}% YTD** (sotto la media storica).")
+                else:
+                    st.success(f"✅ **NELLA MEDIA STORICA (25°–75° Percentile):** `{seas_ticker}` a **{perf_oggi_ytd:+.2f}% YTD**, perfettamente allineato al suo comportamento tipico.")
+
+                st.caption(f"🔗 **Anni Storici più Correlati (Pearson):** {top3_corr_str}")
+                fig_nuvola = grp.Figure()
+                # Fascia 10° - 90° percentile
+                fig_nuvola.add_trace(grp.Scatter(x=p90_s.index, y=p90_s, mode="lines", line=dict(width=0), showlegend=False, hoverinfo="skip"))
+                fig_nuvola.add_trace(grp.Scatter(x=p10_s.index, y=p10_s, mode="lines", line=dict(width=0), fill="tonexty", fillcolor="rgba(148, 163, 184, 0.14)", name="Fascia 10°–90° Pct"))
+
+                # Fascia 25° - 75° percentile
+                fig_nuvola.add_trace(grp.Scatter(x=p75_s.index, y=p75_s, mode="lines", line=dict(width=0), showlegend=False, hoverinfo="skip"))
+                fig_nuvola.add_trace(grp.Scatter(x=p25_s.index, y=p25_s, mode="lines", line=dict(width=0), fill="tonexty", fillcolor="rgba(56, 189, 248, 0.22)", name="Fascia Media 25°–75° Pct"))
+
+                # Mediana storica
+                fig_nuvola.add_trace(grp.Scatter(x=p50_s.index, y=p50_s, mode="lines", line=dict(color="rgba(255,255,255,0.45)", width=1.3, dash="dot"), name="Mediana Storica"))
+
+                # Anno Precedente
+                if anno_prec in df_ytd.columns:
+                    c_prec = df_ytd[anno_prec].dropna()
+                    fig_nuvola.add_trace(grp.Scatter(x=c_prec.index, y=c_prec, mode="lines", line=dict(color="#f59e0b", width=1.8), name=f"Anno {anno_prec}"))
+
+                # Anno Corrente
+                fig_nuvola.add_trace(grp.Scatter(x=curva_oggi.index, y=curva_oggi, mode="lines", line=dict(color="#38bdf8", width=3.0), name=f"Anno {anno_corrente} (Attuale)"))
+                fig_nuvola.add_hline(y=0, line_dash="dash", line_color="rgba(255,255,255,0.25)")
+
+                fig_nuvola.update_layout(
+                    template="plotly_dark",
+                    title=f"Nuvola Storica a Percentili YTD — {seas_ticker} (Giorni di Borsa 1–252)",
+                    xaxis_title="Giorno di Borsa dell'Anno",
+                    yaxis_title="Rendimento YTD (%)",
+                    height=430,
+                    margin=dict(l=20, r=20, t=40, b=20),
+                    legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1)
+                )
+                applica_crosshair_tv(fig_nuvola, hovermode="x", sync_all_x=False)
+                st.plotly_chart(fig_nuvola, use_container_width=True, key="chart_seas_nuvola_ytd", config={"scrollZoom": True})
+
+            # ==================================================================
+            # 2. HEATMAP ANNO X MESE & T-TEST STAGIONALE
+            # ==================================================================
             df_m = pd.DataFrame({"Anno": monthly_ret.index.year, "Mese_Num": monthly_ret.index.month, "Rendimento": monthly_ret.values})
             nomi_mesi = ["Gen", "Feb", "Mar", "Apr", "Mag", "Giu", "Lug", "Ago", "Set", "Ott", "Nov", "Dic"]
             pivot_mesi = df_m.pivot(index="Anno", columns="Mese_Num", values="Rendimento").reindex(columns=range(1, 13))
@@ -9461,6 +9865,7 @@ if scelta_modulo == "📅 Scanner Stagionalità & T-Test":
                     righe_dow.append({"Giorno": nomi_giorni[d_idx], "Sedute": len(s_d), "Rendimento Medio (%)": round(float(s_d.mean()), 3), "Win Rate (%)": round(float((s_d > 0).mean() * 100.0), 1), "P-Value": round(float(p_d), 4)})
             st.markdown("##### 📆 Effetto Giorno della Settimana")
             st.dataframe(pd.DataFrame(righe_dow), use_container_width=True, hide_index=True)
+
 # ==============================================================================
 # MODULO: TEST DI SHUFFLE & DRIFT
 # ==============================================================================
@@ -10578,11 +10983,101 @@ if scelta_modulo == "🛡️ Screener Indici & VIX":
                             fig_pair.update_layout(template="plotly_dark", yaxis=dict(range=[-1.05, 1.05]), height=400, margin=dict(l=20, r=20, t=25, b=20))
                             applica_crosshair_tv(fig_pair, hovermode="x", sync_all_x=False)
                             st.plotly_chart(fig_pair, use_container_width=True, key=f"pair_chart_{asset1}_{asset2}")
+
     # ==========================================================================
-    # MODULO: SCREENER INDICI & VIX (PARTE 2/2 - SCREENER FINECO & BACKTEST)
+    # MODULO: SCREENER INDICI & VIX (PARTE 2/2 - VVIX 2° LIVELLO & FINECO)
     # ==========================================================================
     st.markdown("---")
-    st.markdown("### 🎯 2. Screener Serale Swing Trading & Backtest Fineco")
+    st.markdown("### ⚡ 2. Monitor Volatilità di 2° Livello (`VIX` vs `VVIX` — Bande Bollinger 3 Mesi)")
+    st.caption("Studio Sartorelli/Rea (Ep. 15): intercetta le coperture istituzionali nascoste confrontando il VIX con il VVIX (volatilità delle opzioni sul VIX) sulle Bande di Bollinger a 63 sedute (3 mesi).")
+
+    if st.button("📡 Analizza Regime VIX vs VVIX (Bande 3 Mesi)", type="primary", use_container_width=True, key="btn_run_vvix_monitor"):
+        with st.spinner("Scaricamento serie storiche ^VIX e ^VVIX e calcolo Bande di Bollinger a 63 giorni..."):
+            raw_vv = yf.download(["^VIX", "^VVIX"], period="2y", interval="1d", auto_adjust=False, progress=False)
+            if raw_vv is None or raw_vv.empty or not isinstance(raw_vv.columns, pd.MultiIndex):
+                st.error("❌ Dati ^VIX / ^VVIX non disponibili al momento.")
+            else:
+                df_vv = raw_vv["Close"][["^VIX", "^VVIX"]].dropna().copy()
+                if len(df_vv) < 70:
+                    st.warning("⚠️ Storico insufficiente per calcolare le Bande di Bollinger a 3 mesi (63g).")
+                else:
+                    win_bb3m = 63
+                    for col_v in ["^VIX", "^VVIX"]:
+                        ma_v = df_vv[col_v].rolling(win_bb3m).mean()
+                        sd_v = df_vv[col_v].rolling(win_bb3m).std()
+                        df_vv[f"{col_v}_MA"] = ma_v
+                        df_vv[f"{col_v}_UP"] = ma_v + 2.0 * sd_v
+                        df_vv[f"{col_v}_LO"] = ma_v - 2.0 * sd_v
+                        df_vv[f"{col_v}_PCT"] = df_vv[col_v].rolling(win_bb3m).rank(pct=True) * 100.0
+
+                    df_vv_plot = df_vv.tail(252).copy()
+                    last_vv = df_vv_plot.iloc[-1]
+
+                    vix_now = float(last_vv["^VIX"])
+                    vix_pct = float(last_vv["^VIX_PCT"])
+                    vvix_now = float(last_vv["^VVIX"])
+                    vvix_pct = float(last_vv["^VVIX_PCT"])
+                    vvix_up = float(last_vv["^VVIX_UP"])
+                    vvix_ma = float(last_vv["^VVIX_MA"])
+
+                    # Logica Divergenza Istituzionale (VIX calmo in basso, VVIX alto o sopra banda 3M)
+                    if vvix_now >= vvix_up and vix_pct < 50.0:
+                        st.error(
+                            f"🚨 **ALLERTA DIVERGENZA ISTITUZIONALE (`VIX` calmo vs `VVIX` in breakout):** "
+                            f"Il VIX è basso (`{vix_now:.2f}`, {vix_pct:.0f}° pct), ma il **VVIX (`{vvix_now:.2f}`) ha sfondato la banda superiore a 3 mesi (`{vvix_up:.2f}`)**! "
+                            f"Gli operatori professionali stanno comprando protezione."
+                        )
+                    elif vvix_now > vvix_ma and vix_pct < 35.0:
+                        st.warning(
+                            f"⚠️ **TENSIONE LATENTE SULLE OPZIONI (`VVIX` sopra media 3M):** "
+                            f"VIX schiacciato in basso (`{vix_now:.2f}`, {vix_pct:.0f}° pct) ma VVIX sopra la media 3M (`{vvix_now:.2f}` vs `{vvix_ma:.2f}`). Monitora eventuali strappi."
+                        )
+                    elif vvix_now >= vvix_up:
+                        st.error(f"🔥 **PICCO DI VOLATILITÀ DI 2° LIVELLO:** Sia VIX (`{vix_now:.2f}`) che VVIX (`{vvix_now:.2f}`) sono in tensione estrema.")
+                    else:
+                        st.success(
+                            f"🟢 **REGIME VOLATILITÀ ORDINATO:** VIX a `{vix_now:.2f}` ({vix_pct:.0f}° pct 3M) e VVIX a `{vvix_now:.2f}` ({vvix_pct:.0f}° pct 3M) entro le bande."
+                        )
+
+                    kv1, kv2, kv3, kv4 = st.columns(4)
+                    with kv1:
+                        st.metric("⚡ VIX Spot (1° Livello)", f"{vix_now:.2f}", f"Percentile 3M: {vix_pct:.0f}° pct")
+                    with kv2:
+                        st.metric("🎯 VVIX Spot (2° Livello)", f"{vvix_now:.2f}", f"Percentile 3M: {vvix_pct:.0f}° pct")
+                    with kv3:
+                        st.metric("📏 Banda Sup. VVIX (3M)", f"{vvix_up:.2f}", f"Distanza: {((vvix_now - vvix_up)/vvix_up)*100:+.1f}%")
+                    with kv4:
+                        st.metric("📊 Rapporto VVIX / VIX", f"{(vvix_now / max(1.0, vix_now)):.2f}x", "Alto = Coperture code attive")
+
+                    fig_vv = make_subplots(
+                        rows=2, cols=1, shared_xaxes=True, vertical_spacing=0.07, row_heights=[0.52, 0.48],
+                        subplot_titles=(
+                            "1. VVIX (Volatilità delle Opzioni sul VIX) + Bande di Bollinger 3 Mesi (63g)",
+                            "2. VIX (Volatilità S&P 500) + Bande di Bollinger 3 Mesi (63g)"
+                        )
+                    )
+
+                    # Pannello 1: VVIX + BB 63g
+                    fig_vv.add_trace(grp.Scatter(x=df_vv_plot.index, y=df_vv_plot["^VVIX_UP"], mode="lines", line=dict(color="rgba(239,68,68,0.45)", width=1.2, dash="dash"), name="Banda Sup. 3M"), row=1, col=1)
+                    fig_vv.add_trace(grp.Scatter(x=df_vv_plot.index, y=df_vv_plot["^VVIX_LO"], mode="lines", line=dict(color="rgba(34,197,94,0.45)", width=1.2, dash="dash"), fill="tonexty", fillcolor="rgba(168,85,247,0.08)", name="Banda Inf. 3M"), row=1, col=1)
+                    fig_vv.add_trace(grp.Scatter(x=df_vv_plot.index, y=df_vv_plot["^VVIX_MA"], mode="lines", line=dict(color="#f59e0b", width=1.3, dash="dot"), name="Media 3M"), row=1, col=1)
+                    fig_vv.add_trace(grp.Scatter(x=df_vv_plot.index, y=df_vv_plot["^VVIX"], mode="lines", line=dict(color="#c084fc", width=2.2), name="VVIX"), row=1, col=1)
+
+                    # Pannello 2: VIX + BB 63g
+                    fig_vv.add_trace(grp.Scatter(x=df_vv_plot.index, y=df_vv_plot["^VIX_UP"], mode="lines", line=dict(color="rgba(239,68,68,0.45)", width=1.2, dash="dash"), showlegend=False), row=2, col=1)
+                    fig_vv.add_trace(grp.Scatter(x=df_vv_plot.index, y=df_vv_plot["^VIX_LO"], mode="lines", line=dict(color="rgba(34,197,94,0.45)", width=1.2, dash="dash"), fill="tonexty", fillcolor="rgba(56,189,248,0.08)", showlegend=False), row=2, col=1)
+                    fig_vv.add_trace(grp.Scatter(x=df_vv_plot.index, y=df_vv_plot["^VIX_MA"], mode="lines", line=dict(color="#f59e0b", width=1.3, dash="dot"), showlegend=False), row=2, col=1)
+                    fig_vv.add_trace(grp.Scatter(x=df_vv_plot.index, y=df_vv_plot["^VIX"], mode="lines", line=dict(color="#38bdf8", width=2.2), name="VIX"), row=2, col=1)
+
+                    fig_vv.update_layout(
+                        template="plotly_dark", height=540, margin=dict(l=20, r=20, t=35, b=20), dragmode="pan",
+                        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1)
+                    )
+                    applica_crosshair_tv(fig_vv, hovermode="x", sync_all_x=True)
+                    st.plotly_chart(fig_vv, use_container_width=True, key="chart_vvix_bb3m", config={"scrollZoom": True})
+
+    st.markdown("---")
+    st.markdown("### 🎯 3. Screener Serale Swing Trading & Backtest Fineco")
 
     vix_col1, vix_col2, vix_col3 = st.columns(3)
     with vix_col1:
@@ -10643,6 +11138,7 @@ if scelta_modulo == "🛡️ Screener Indici & VIX":
                 continue
         if results_vix:
             st.dataframe(pd.DataFrame(results_vix), use_container_width=True, hide_index=True)
+
 # ==============================================================================
 # MODULO: DROP GIORNALIERO CUMULATO (MARKET BREADTH & STRESS)
 # ==============================================================================
@@ -11237,7 +11733,7 @@ if scelta_modulo == "💤 Aziende da Coma":
         key="coma_custom_in"
     ).strip().upper()
     # ==========================================================================
-    # MODULO: AZIENDE DA COMA — FUNZIONE VP MOMENTUM (BLOCCO 2)
+    # MODULO: AZIENDE DA COMA — FUNZIONE VP MOMENTUM & PAGELLA (BLOCCO 2)
     # ==========================================================================
     def _analizza_vp_momentum_inviolati(df_in, z_win=50):
         c = df_in["Close"].astype(float)
@@ -11289,7 +11785,7 @@ if scelta_modulo == "💤 Aziende da Coma":
 
         return vp_list, tutti_inviolati
 
-    if st.button("💤 Avvia Screener 'Aziende da Coma' (≥20Y + VP Momentum + Rolling 5Y + Eccessi)", type="primary", use_container_width=True, key="coma_btn_run"):
+    if st.button("💤 Avvia Screener 'Aziende da Coma' (≥20Y + VP Momentum + Rolling 5Y + Pagella)", type="primary", use_container_width=True, key="coma_btn_run"):
         lista_target_cm = [t.strip().upper() for t in coma_custom_tk.split(",") if t.strip()] if coma_custom_tk else [t.strip().upper() for t in coma_tickers_str.split(",") if t.strip()][:coma_max_tk]
 
         if not lista_target_cm:
@@ -11364,6 +11860,32 @@ if scelta_modulo == "💤 Aziende da Coma":
                     sma200 = float(c_s.rolling(200).mean().iloc[-1])
                     dist_sma200 = ((p_now - sma200) / sma200) * 100.0 if sma200 > 0 else 0.0
 
+                    # 4. Pagella Multi-Fattore (Ep. 14): % Giorni in Bear Market (<-20%) & Reattività
+                    dd_full_s = ((c_s - c_s.cummax()) / c_s.cummax()) * 100.0
+                    pct_gg_bear20 = float((dd_full_s < -20.0).mean() * 100.0)
+
+                    ret_1d = c_s.pct_change().dropna()
+                    n_ext = min(100, max(10, len(ret_1d) // 15))
+                    idx_w = set(ret_1d.nsmallest(n_ext).index)
+                    idx_b = set(ret_1d.nlargest(n_ext).index)
+                    dts_r = list(ret_1d.index)
+                    rimb_10 = sum(1 for pw, dw in enumerate(dts_r) if dw in idx_w and any(df_i in idx_b for df_i in dts_r[pw + 1 : min(len(dts_r), pw + 11)]))
+                    prob_reatt = (rimb_10 / len(idx_w) * 100.0) if idx_w else 0.0
+
+                    # Calcolo Voto Pagella (0-100)
+                    voto_pagella = 0
+                    voto_pagella += 30 if tutti_poc_inviolati else 10
+                    voto_pagella += 30 if pct_pos_5y >= 98.0 else (20 if pct_pos_5y >= 90.0 else 5)
+                    voto_pagella += 25 if pct_gg_bear20 <= 20.0 else (15 if pct_gg_bear20 <= 35.0 else 5)
+                    voto_pagella += 15 if prob_reatt >= 50.0 else (8 if prob_reatt >= 35.0 else 0)
+
+                    if voto_pagella >= 80:
+                        profilo_razza = "🏆 VERA DA COMA (Buy-the-Dip)"
+                    elif voto_pagella >= 60:
+                        profilo_razza = "🟢 BUON COMPOUNDER"
+                    else:
+                        profilo_razza = "🟡 LENTA (Accumulo Spalmato)"
+
                     if z_now <= -1.2 or rsi_now <= 40.0:
                         stato_eccesso = "💤 IN COMA / SCARICO (Opportunità)"
                     elif z_now >= 1.8 or rsi_now >= 72.0:
@@ -11378,6 +11900,10 @@ if scelta_modulo == "💤 Aziende da Coma":
                         "Descrizione": _ottieni_descrizione_ticker(tk),
                         "Esito Filtri": "✅ PROMOSSA" if promossa else "❌ SCARTATA",
                         "_promossa": promossa,
+                        "Pagella (0-100)": int(voto_pagella),
+                        "Razza Titolo": profilo_razza,
+                        "Giorni in Bear (<-20%)": f"{pct_gg_bear20:.1f}%",
+                        "Reattività 10g": f"{prob_reatt:.0f}%",
                         "Anni Storico": anni_storico,
                         "Prezzo": round(p_now, 2),
                         "VP Momentum (# / Stato)": f"{len(vp_mom_list)} VP ({'🟢 Mai Violati' if tutti_poc_inviolati else '🔴 Perforati'})",
@@ -11397,7 +11923,6 @@ if scelta_modulo == "💤 Aziende da Coma":
         barra_cm.empty()
         st.session_state["coma_df_cache"] = pd.DataFrame(risultati_coma) if risultati_coma else pd.DataFrame()
         st.session_state["coma_scan_lbl"] = f"{coma_macro} — {coma_borsa}"
-
     # ==========================================================================
     # MODULO: AZIENDE DA COMA — TABELLA & STUDIO GRAFICO ECCESSI (PARTE 3/3)
     # ==========================================================================
@@ -11407,14 +11932,19 @@ if scelta_modulo == "💤 Aziende da Coma":
         if df_cm_all.empty:
             st.warning("⚠️ Nessun titolo nel paniere possiede lo storico minimo richiesto.")
         else:
+            if "Pagella (0-100)" not in df_cm_all.columns:
+                del st.session_state["coma_df_cache"]
+                st.info("🔄 Aggiornamento struttura Pagella: clicca di nuovo su **Avvia Screener 'Aziende da Coma'**.")
+                st.stop()
+
             df_cm_view = df_cm_all[df_cm_all["_promossa"]].copy() if coma_solo_promosse else df_cm_all.copy()
-            df_cm_view = df_cm_view.sort_values(by=["_promossa", "Z-Score (50)"], ascending=[False, True]).reset_index(drop=True)
+            df_cm_view = df_cm_view.sort_values(by=["_promossa", "Pagella (0-100)", "Z-Score (50)"], ascending=[False, False, True]).reset_index(drop=True)
 
             n_prom = int(df_cm_all["_promossa"].sum())
             st.success(f"📊 **{st.session_state.get('coma_scan_lbl', '')}:** Su **{len(df_cm_all)}** titoli con ≥{coma_min_anni} anni di storico, **{n_prom}** soddisfano tutti i criteri!")
 
             if not df_cm_view.empty:
-                st.caption("💡 Clicca su una riga per aprire lo **Studio degli Eccessi, i Volume Profile ancorati ai cambi di momentum e la Curva Rolling 5Y**.")
+                st.caption("💡 Clicca su una riga per aprire lo **Studio degli Eccessi, i Volume Profile, la Curva Rolling 5Y e le Barre Rosse in Bear Market (<-20%)**.")
                 ev_cm = st.dataframe(
                     df_cm_view.drop(columns=["_promossa"]),
                     use_container_width=True,
@@ -11432,7 +11962,7 @@ if scelta_modulo == "💤 Aziende da Coma":
                 st.markdown("---")
                 hc_cm1, hc_cm2, hc_cm3 = st.columns([2.1, 1.0, 1.1])
                 with hc_cm1:
-                    st.markdown(f"#### 🔍 Radiografia Storica & Studio degli Eccessi: **{tk_cm_foc}** — *{riga_cm['Descrizione']}*")
+                    st.markdown(f"#### 🔍 Radiografia Storica & Pagella ({riga_cm['Pagella (0-100)']}/100): **{tk_cm_foc}** — *{riga_cm['Descrizione']}*")
                 with hc_cm2:
                     st.markdown("<div style='padding-top: 8px;'></div>", unsafe_allow_html=True)
                     scala_log_cm = st.checkbox("📐 Scala Logaritmica", value=False, key=f"chk_log_cm_{tk_cm_foc}")
@@ -11547,6 +12077,29 @@ if scelta_modulo == "💤 Aziende da Coma":
                     )
 
                     st.plotly_chart(fig_cm, use_container_width=True, key=f"chart_coma_{tk_cm_foc}_{scala_log_cm}", config={"scrollZoom": True})
+
+                    # Grafico Barre Rosse Annuali (Giorni nell'anno passati in Bear Market < -20%)
+                    dd_fc_all = ((c_fc - c_fc.cummax()) / c_fc.cummax()) * 100.0
+                    df_bear_yr = pd.DataFrame({"Anno": dd_fc_all.index.year, "In_Bear20": (dd_fc_all < -20.0).astype(int)})
+                    bear_by_yr = df_bear_yr.groupby("Anno")["In_Bear20"].sum().reset_index()
+
+                    st.markdown("##### 🟥 Barre Rosse Annuali: Giorni passati in Bear Market (<-20%) — Meno rosso = Comprata su ogni dip")
+                    fig_bear_bars = grp.Figure(data=[grp.Bar(
+                        x=bear_by_yr["Anno"].astype(str),
+                        y=bear_by_yr["In_Bear20"],
+                        marker_color=["#ef4444" if g > 0 else "#22c55e" for g in bear_by_yr["In_Bear20"]],
+                        text=bear_by_yr["In_Bear20"],
+                        textposition="outside"
+                    )])
+                    fig_bear_bars.update_layout(
+                        template="plotly_dark",
+                        height=280,
+                        margin=dict(l=20, r=20, t=20, b=20),
+                        yaxis_title="Giorni/Anno con DD < -20%",
+                        xaxis_title="Anno Solare",
+                        showlegend=False
+                    )
+                    st.plotly_chart(fig_bear_bars, use_container_width=True, key=f"bear_bars_{tk_cm_foc}")
 
                     if vp_mom_foc:
                         st.markdown("##### 📊 Dettaglio Volume Profile Ancorati ai Cambi di Momentum")
@@ -12079,3 +12632,207 @@ if scelta_modulo == "🎯 Checklist Swing Trading Pro":
                     key=f"sw_btn_oms_{tk_foc}",
                     on_click=lambda: invia_a_oms_finecox(tk_foc, entry_op, det["sl_prezzo"], det["tp_prezzo"], det["taglia_pz"], "BUY (Long)")
                 )
+# ==============================================================================
+# MODULO: SCANNER GLOBALE INDICI & AMPIEZZA DI MERCATO (RSP / SPY) - PARTE 1/2
+# ==============================================================================
+if scelta_modulo == "🌍 Scanner Globale Indici & Ampiezza (RSP / SPY)":
+
+    st.subheader("🌍 Scanner Globale Indici Mondiali & Rotazione Liquidità (RSP / SPY)")
+
+    with st.expander("📖 Guida Operativa (Studio Ep. 16): Percentili YTD, Buy-the-Dip & Rotazione RSP/SPY", expanded=False):
+        st.markdown("""
+        ### 🎯 Cosa fa questo modulo e a cosa serve?
+        1. **Tabella Comparativa Indici Mondiali:** Mette a confronto USA, Europa, Asia, Oro e Bitcoin su 4 metriche oggettive:
+           * **Percentile YTD:** Indica dove si trova l'anno in corso rispetto alla nuvola storica (`> 90° pct` = eccesso rialzista / candidato al ribilanciamento).
+           * **Stagionalità Mese Corrente:** Rendimento medio storico e Win Rate del mese attuale.
+           * **Orizzonte Rolling 100% Positivo:** Quanti anni di detenzione sono serviti storicamente affinché il 100% delle finestre mobili chiudesse in profitto.
+           * **Rendimento Buy-the-Dip (Anno Corrente):** Misura quanto ha reso comprare l'indice all'apertura del giorno successivo dopo ogni chiusura negativa.
+        2. **Indicatore di Ampiezza & Rotazione (`RSP / SPY` Ratio):** Confronta l'**S&P 500 Equal Weighted (`RSP`)** con l'**S&P 500 Market-Cap (`SPY`)** insieme a **Dow Jones** e **Russell 2000**. Quando la linea `RSP / SPY` sale, la liquidità sta ruotando dalle poche mega-cap al resto del mercato.
+        """)
+
+    INDICI_GLOBALI_SCAN = {
+        "🇺🇸 S&P 500": "^GSPC",
+        "🇺🇸 Nasdaq 100": "^NDX",
+        "🇺🇸 Dow Jones": "^DJI",
+        "🇺🇸 Russell 2000": "^RUT",
+        "🇩🇪 DAX 40 (Germania)": "^GDAXI",
+        "🇮🇹 FTSE MIB (Italia)": "FTSEMIB.MI",
+        "🇪🇺 EURO STOXX 50": "^STOXX50E",
+        "🇯🇵 Nikkei 225 (Giappone)": "^N225",
+        "🇭🇰 Hang Seng (Hong Kong)": "^HSI",
+        "🥇 Oro (Gold Futures)": "GC=F",
+        "🪙 Bitcoin (BTC-USD)": "BTC-USD",
+    }
+
+    mese_corrente_num = int(pd.Timestamp.now().month)
+    nomi_mesi_it = {
+        1: "Gennaio", 2: "Febbraio", 3: "Marzo", 4: "Aprile",
+        5: "Maggio", 6: "Giugno", 7: "Luglio", 8: "Agosto",
+        9: "Settembre", 10: "Ottobre", 11: "Novembre", 12: "Dicembre"
+    }
+    mese_corrente_lbl = nomi_mesi_it[mese_corrente_num]
+
+    if st.button("🌍 Avvia Scansione Globale Indici & Analisi Rotazione RSP / SPY", type="primary", use_container_width=True, key="btn_run_global_scanner"):
+        with st.spinner("Download storico massimo su tutti gli indici mondiali ed elaborazione metriche..."):
+            simboli_glob = list(INDICI_GLOBALI_SCAN.values()) + ["RSP", "SPY"]
+            raw_gl = yf.download(tickers=list(dict.fromkeys(simboli_glob)), period="max", interval="1d", auto_adjust=True, progress=False)
+
+            if raw_gl is None or raw_gl.empty or not isinstance(raw_gl.columns, pd.MultiIndex):
+                st.error("❌ Errore durante il download dei dati globali.")
+                st.stop()
+
+            closes_gl = raw_gl["Close"].copy()
+            closes_gl.index = pd.to_datetime(closes_gl.index).tz_localize(None)
+            anno_curr = int(closes_gl.index.max().year)
+
+            righe_glob = []
+            for nome_idx, tk_idx in INDICI_GLOBALI_SCAN.items():
+                if tk_idx not in closes_gl.columns:
+                    continue
+                s_c = closes_gl[tk_idx].astype(float).dropna()
+                if len(s_c) < 252:
+                    continue
+
+                # 1. Performance YTD & Percentile nella Nuvola Storica
+                anni_unici = sorted(list(set(s_c.index.year)))
+                mat_ytd = {}
+                for yr in anni_unici:
+                    sub_y = s_c[s_c.index.year == yr]
+                    if len(sub_y) >= 15 and float(sub_y.iloc[0]) > 0:
+                        perf_y = ((sub_y.values / float(sub_y.iloc[0])) - 1.0) * 100.0
+                        mat_ytd[int(yr)] = pd.Series(perf_y, index=range(1, len(perf_y) + 1))
+
+                df_y_gl = pd.DataFrame(mat_ytd)
+                ytd_now = 0.0
+                pct_ytd_rank = 50.0
+                if anno_curr in df_y_gl.columns:
+                    c_curr = df_y_gl[anno_curr].dropna()
+                    if not c_curr.empty:
+                        g_idx = int(c_curr.index[-1])
+                        ytd_now = float(c_curr.iloc[-1])
+                        hist_cols = [y for y in df_y_gl.columns if y < anno_curr]
+                        if hist_cols and g_idx in df_y_gl.index:
+                            valori_storici_giorno = df_y_gl.loc[g_idx, hist_cols].dropna()
+                            if len(valori_storici_giorno) >= 5:
+                                pct_ytd_rank = float((valori_storici_giorno <= ytd_now).mean() * 100.0)
+
+                if pct_ytd_rank >= 90.0:
+                    stato_nuvola = f"🚨 Eccesso Alto ({pct_ytd_rank:.0f}° pct)"
+                elif pct_ytd_rank <= 10.0:
+                    stato_nuvola = f"⚠️ Eccesso Basso ({pct_ytd_rank:.0f}° pct)"
+                elif pct_ytd_rank >= 75.0:
+                    stato_nuvola = f"🟢 Fascia Alta ({pct_ytd_rank:.0f}° pct)"
+                else:
+                    stato_nuvola = f"⚪ Nella Media ({pct_ytd_rank:.0f}° pct)"
+
+                # 2. Stagionalità del Mese Corrente
+                m_rets = s_c.resample("ME").last().pct_change().dropna() * 100.0
+                m_curr_hist = m_rets[m_rets.index.month == mese_corrente_num]
+                stag_mese_avg = float(m_curr_hist.mean()) if not m_curr_hist.empty else 0.0
+                stag_mese_wr = float((m_curr_hist > 0).mean() * 100.0) if not m_curr_hist.empty else 0.0
+
+                # 3. Orizzonte Rolling per 100% Positivo
+                orizzonte_100_str = "> 20 Anni"
+                for yrs_test in [3, 5, 10, 15, 20]:
+                    w_days = yrs_test * 252
+                    if len(s_c) > w_days + 50:
+                        r_w = (s_c / s_c.shift(w_days) - 1.0).dropna()
+                        if (r_w > 0).mean() >= 0.995:
+                            orizzonte_100_str = f"{yrs_test} Anni (100%)"
+                            break
+
+                # 4. Punteggio Buy-the-Dip nell'Anno Corrente (compra giorno dopo chiusura rossa)
+                sub_curr_yr = s_c[s_c.index.year == anno_curr]
+                btd_ret_yr = 0.0
+                if len(sub_curr_yr) >= 10:
+                    r_1d_yr = sub_curr_yr.pct_change().fillna(0.0)
+                    # Entra quando il giorno prima (shift(1)) ha chiuso negativo
+                    segnale_btd = (r_1d_yr.shift(1) < 0).astype(float)
+                    eq_btd = (1.0 + (r_1d_yr * segnale_btd)).cumprod()
+                    btd_ret_yr = (float(eq_btd.iloc[-1]) - 1.0) * 100.0
+
+                righe_glob.append({
+                    "Indice / Asset": nome_idx,
+                    "Ticker": tk_idx,
+                    "YTD %": round(ytd_now, 2),
+                    "Posizione Nuvola Storica": stato_nuvola,
+                    f"Media {mese_corrente_lbl}": f"{stag_mese_avg:+.2f}% (WR {stag_mese_wr:.0f}%)",
+                    "Orizzonte 100% Positivo": orizzonte_100_str,
+                    f"Buy-the-Dip {anno_curr} %": round(btd_ret_yr, 2)
+                })
+
+            st.session_state["global_scanner_df"] = pd.DataFrame(righe_glob)
+            st.session_state["global_closes_cache"] = closes_gl
+    if "global_scanner_df" in st.session_state and not st.session_state["global_scanner_df"].empty:
+        df_gl_view = st.session_state["global_scanner_df"].copy()
+        closes_gl = st.session_state["global_closes_cache"]
+
+        st.markdown("##### 📊 1. Tabella Comparativa Indici Mondiali")
+        st.caption("💡 Clicca su una riga della tabella per aprire il grafico completo dell'indice su **TradingView Pro**.")
+        ev_gl = st.dataframe(
+            df_gl_view,
+            use_container_width=True,
+            hide_index=True,
+            on_select="rerun",
+            selection_mode="single-row",
+            key="global_scanner_table"
+        )
+
+        sel_gl = ev_gl.get("selection", {}).get("rows", []) if isinstance(ev_gl, dict) else getattr(ev_gl.selection, "rows", [])
+        if len(sel_gl) > 0 and sel_gl[0] < len(df_gl_view):
+            tk_jump_gl = str(df_gl_view.iloc[sel_gl[0]]["Ticker"])
+            st.session_state["tv_test_tk"] = tk_jump_gl
+            naviga_a("🧪 TradingView Pro")
+            st.rerun()
+
+        st.markdown("---")
+        st.markdown("##### 🔄 2. Indicatore di Ampiezza & Rotazione Liquidità: `RSP / SPY` (Equal-Weight vs Market-Cap)")
+
+        if "RSP" in closes_gl.columns and "SPY" in closes_gl.columns:
+            df_rot = closes_gl[["RSP", "SPY", "^DJI", "^RUT"]].dropna().tail(504).copy()
+            if len(df_rot) > 30:
+                ratio_rsp_spy = df_rot["RSP"] / df_rot["SPY"]
+                ratio_ema20 = ratio_rsp_spy.ewm(span=20, adjust=False).mean()
+                ratio_ema50 = ratio_rsp_spy.ewm(span=50, adjust=False).mean()
+
+                rot_attiva = bool(ratio_rsp_spy.iloc[-1] > ratio_ema20.iloc[-1])
+                chg_ratio_1m = ((float(ratio_rsp_spy.iloc[-1]) / float(ratio_rsp_spy.iloc[-22])) - 1.0) * 100.0 if len(ratio_rsp_spy) >= 22 else 0.0
+
+                if rot_attiva and chg_ratio_1m > 0:
+                    st.success(
+                        f"🟢 **ROTAZIONE SUL RESTO DEL MERCATO ATTIVA (`RSP / SPY` sopra EMA 20 | {chg_ratio_1m:+.2f}% a 1M):** "
+                        f"L'S&P 500 Equal Weighted sta sovraperformando le Mega-Cap: il rally ha ampiezza sana."
+                    )
+                else:
+                    st.warning(
+                        f"🟡 **CONCENTRAZIONE SULLE MEGA-CAP (`RSP / SPY` sotto EMA 20 | {chg_ratio_1m:+.2f}% a 1M):** "
+                        f"Pochi titoli a grande capitalizzazione stanno trainando l'indice rispetto alla media delle 500 aziende."
+                    )
+
+                fig_rot = make_subplots(
+                    rows=2, cols=1, shared_xaxes=True, vertical_spacing=0.07, row_heights=[0.52, 0.48],
+                    subplot_titles=(
+                        "1. Rapporto RSP / SPY (Equal-Weight vs Cap-Weighted) + EMA 20 & EMA 50",
+                        "2. Confronto Diretto Base 100 (Ultimi 2 Anni): RSP, SPY, Dow Jones e Russell 2000"
+                    )
+                )
+
+                fig_rot.add_trace(grp.Scatter(x=df_rot.index, y=ratio_rsp_spy, mode="lines", name="Rapporto RSP / SPY", line=dict(color="#38bdf8", width=2.2)), row=1, col=1)
+                fig_rot.add_trace(grp.Scatter(x=df_rot.index, y=ratio_ema20, mode="lines", name="EMA 20", line=dict(color="#22c55e", width=1.5, dash="dash")), row=1, col=1)
+                fig_rot.add_trace(grp.Scatter(x=df_rot.index, y=ratio_ema50, mode="lines", name="EMA 50", line=dict(color="#f59e0b", width=1.5, dash="dot")), row=1, col=1)
+
+                for col_r, lbl_r, c_hex in [
+                    ("RSP", "S&P 500 Equal Weight (RSP)", "#22c55e"),
+                    ("SPY", "S&P 500 Cap Weight (SPY)", "#38bdf8"),
+                    ("^DJI", "Dow Jones (^DJI)", "#f59e0b"),
+                    ("^RUT", "Russell 2000 (^RUT)", "#c084fc"),
+                ]:
+                    s_norm = (df_rot[col_r] / float(df_rot[col_r].iloc[0])) * 100.0
+                    fig_rot.add_trace(grp.Scatter(x=df_rot.index, y=s_norm, mode="lines", name=lbl_r, line=dict(color=c_hex, width=1.8)), row=2, col=1)
+
+                fig_rot.update_layout(
+                    template="plotly_dark", height=580, margin=dict(l=20, r=20, t=35, b=20), dragmode="pan",
+                    legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1)
+                )
+                applica_crosshair_tv(fig_rot, hovermode="x", sync_all_x=True)
+                st.plotly_chart(fig_rot, use_container_width=True, key="chart_rsp_spy_rotation", config={"scrollZoom": True})
