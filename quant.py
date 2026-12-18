@@ -4497,6 +4497,9 @@ if scelta_modulo == "🧪 TradingView Pro":
         "ghRepo": str(os.getenv("GITHUB_REPO") or ""),
         "ghPath": "alerts_geometrici_v2.json",
         "ghBranch": "main",
+        "showVol": True, "showBB": False, "showPoc": True, "showSwingVp": False,
+        "swingOrder": int(tv_swing_order), "showHtf": False,
+
     })
 
 
@@ -4579,6 +4582,7 @@ if scelta_modulo == "🧪 TradingView Pro":
     <label class="chk"><input type="checkbox" id="chk-bb"> Bande Bollinger</label>
     <label class="chk"><input type="checkbox" id="chk-vwap"> VWAP</label>
     <label class="chk"><input type="checkbox" id="chk-poc"> 🏛️ 3 Volume Profile & POC</label>
+    <label class="chk"><input type="checkbox" id="chk-swvp"> 🌊 VP Salite & Discese</label>
     <label class="chk"><input type="checkbox" id="chk-htf"> 🏛️ Livelli HTF (PWH/PMH)</label>
     <label class="chk"><input type="checkbox" id="chk-swings"> 🔺🔻 Swing High/Low</label>
     <label class="chk"><input type="checkbox" id="chk-smc"> 📐 SMC (CHoCH+Fib)</label>
@@ -4607,7 +4611,7 @@ const P = __TV_PAYLOAD__;
     # MODULO: TRADINGVIEW PRO — MOTORE JS CANDELE & LIVELLI (BLOCCO 4/6)
     # ==========================================================================
     html_tv_2 = """
-const ST = { mode: "cursor", p1: null, drawn: new Array(), panes: new Array(), vpSegs: new Array(), vpRaf: 0 };
+const ST = { mode: "cursor", p1: null, drawn: new Array(), panes: new Array(), vpSegs: new Array(), swVpSegs: new Array(), vpRaf: 0 };
 const $ = (id) => document.getElementById(id);
 const lastBar = P.bars.length ? P.bars[P.bars.length - 1] : new Array(0, 0, 0, 0, 0, 0);
 const dp = lastBar[4] < 10 ? 4 : 2;
@@ -4657,35 +4661,97 @@ function zscore(close, n) {
   return z;
 }
 
-function buildTripleVP(bars) {
-  const N = bars.length; if (N < 10) return new Array();
-  let ath = 0; for (let i = 1; i < N; i++) if (bars[i][2] > bars[ath][2]) ath = i;
-  let gMin = Infinity, gMax = -Infinity;
-  bars.forEach((b) => { if (b[3] < gMin) gMin = b[3]; if (b[2] > gMax) gMax = b[2]; });
-  const rowH = Math.max((gMax - gMin) / 90, 1e-9);
-  const segs = new Array(
-    { i0: 0, i1: N - 1, fill: "rgba(239, 68, 68, 0.24)", line: "#ef4444", dash: new Array(), lbl: "POC Storico" },
-    { i0: ath, i1: N - 1, fill: "rgba(59, 130, 246, 0.26)", line: "#3b82f6", dash: new Array(6, 4), lbl: "POC ATH" },
-    { i0: Math.max(0, N - 120), i1: N - 1, fill: "rgba(16, 185, 129, 0.28)", line: "#10b981", dash: new Array(2, 4), lbl: "POC Recente" }
-  );
-  return segs.map((s) => {
-    const map = new Map();
-    for (let i = s.i0; i <= s.i1; i++) {
-      const b = bars[i], lo = b[3], hi = b[2], vol = b[5] || 0;
-      if (!(vol > 0)) continue;
-      const a = Math.floor((lo - gMin) / rowH), z = Math.floor((hi - gMin) / rowH);
-      if (hi <= lo || a === z) { map.set(a, (map.get(a) || 0) + vol); continue; }
-      const span = hi - lo;
-      for (let k = a; k <= z; k++) {
-        const ov = Math.min(hi, gMin + (k + 1) * rowH) - Math.max(lo, gMin + k * rowH);
-        if (ov > 0) map.set(k, (map.get(k) || 0) + (vol * ov) / span);
+function buildSwingVP(bars, order = 6) {
+  const N = bars.length;
+  if (N < order * 3) return new Array();
+
+  const rawPivots = new Array();
+  for (let i = order; i < N - order; i++) {
+    let isH = true, isL = true;
+    const h = bars[i][2], l = bars[i][3];
+    for (let k = i - order; k <= i + order; k++) {
+      if (k === i) continue;
+      if (bars[k][2] > h) isH = false;
+      if (bars[k][3] < l) isL = false;
+    }
+    if (isH) rawPivots.push({ i, t: "H", p: h });
+    if (isL) rawPivots.push({ i, t: "L", p: l });
+  }
+
+  const alt = new Array();
+  rawPivots.forEach((pt) => {
+    if (!alt.length) {
+      alt.push(Object.assign({}, pt));
+    } else {
+      const last = alt[alt.length - 1];
+      if (last.t === pt.t) {
+        if ((pt.t === "H" && pt.p > last.p) || (pt.t === "L" && pt.p < last.p)) {
+          alt[alt.length - 1] = Object.assign({}, pt);
+        }
+      } else {
+        const chgPct = Math.abs(pt.p - last.p) / Math.max(1e-6, last.p) * 100;
+        if (chgPct >= 3.0) alt.push(Object.assign({}, pt));
       }
     }
-    const rows = new Array(); let pocK = null, pocV = -1;
-    map.forEach((v, k) => { rows.push({ p0: gMin + k * rowH, p1: gMin + (k + 1) * rowH, v }); if (v > pocV) { pocV = v; pocK = k; } });
-    return Object.assign({}, s, { rows, poc: pocK === null ? null : gMin + (pocK + 0.5) * rowH, maxVol: pocV });
   });
+
+  if (alt.length && alt[alt.length - 1].i < N - 2) {
+    const last = alt[alt.length - 1];
+    const nextT = last.t === "H" ? "L" : "H";
+    const nextP = nextT === "L" ? bars[N - 1][3] : bars[N - 1][2];
+    alt.push({ i: N - 1, t: nextT, p: nextP });
+  }
+
+  const segs = new Array();
+  for (let k = 0; k < alt.length - 1; k++) {
+    const a = alt[k], b = alt[k + 1];
+    if (b.i - a.i < 3) continue;
+
+    let loG = Infinity, hiG = -Infinity;
+    for (let i = a.i; i <= b.i; i++) {
+      if (bars[i][3] < loG) loG = bars[i][3];
+      if (bars[i][2] > hiG) hiG = bars[i][2];
+    }
+    const rowH = Math.max((hiG - loG) / 40, 1e-9);
+    const map = new Map();
+
+    for (let i = a.i; i <= b.i; i++) {
+      const lo = bars[i][3], hi = bars[i][2], vol = bars[i][5] || 0;
+      if (!(vol > 0)) continue;
+      const r0 = Math.floor((lo - loG) / rowH), r1 = Math.floor((hi - loG) / rowH);
+      if (hi <= lo || r0 === r1) {
+        map.set(r0, (map.get(r0) || 0) + vol);
+        continue;
+      }
+      const span = hi - lo;
+      for (let r = r0; r <= r1; r++) {
+        const ov = Math.min(hi, loG + (r + 1) * rowH) - Math.max(lo, loG + r * rowH);
+        if (ov > 0) map.set(r, (map.get(r) || 0) + (vol * ov) / span);
+      }
+    }
+
+    const rows = new Array();
+    let pocK = null, pocV = -1;
+    map.forEach((v, r) => {
+      rows.push({ p0: loG + r * rowH, p1: loG + (r + 1) * rowH, v });
+      if (v > pocV) { pocV = v; pocK = r; }
+    });
+
+    if (pocK !== null && pocV > 0) {
+      const isRally = b.t === "H";
+      const pocPrice = loG + (pocK + 0.5) * rowH;
+      const posPct = Math.round(((pocPrice - loG) / Math.max(1e-9, hiG - loG)) * 100);
+      segs.push({
+        i0: a.i, i1: b.i, isRally,
+        fill: isRally ? "rgba(34, 197, 94, 0.22)" : "rgba(239, 68, 68, 0.22)",
+        line: isRally ? "#22c55e" : "#ef4444",
+        poc: pocPrice, posPct, rows, maxVol: pocV
+      });
+    }
+  }
+  return segs;
 }
+
 
 function mkOpts(el, h, logMode = false) {
   return {
@@ -4761,6 +4827,7 @@ function renderTV(keepRange) {
   });
 
   ST.vpSegs = $("chk-poc").checked ? buildTripleVP(bars) : new Array();
+  ST.swVpSegs = $("chk-swvp").checked ? buildSwingVP(bars, P.swingOrder || 6) : new Array();
 
   const mks = new Array(...(P.markers || new Array()), ...($("chk-swings").checked ? (P.swingMarkers || new Array()) : new Array()));
  
@@ -4937,23 +5004,65 @@ function renderTV(keepRange) {
       cv.style.width = w + "px"; cv.style.height = h + "px";
     }
     const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
-    if (!ST.vpSegs || !ST.vpSegs.length) return;
+    const hasTriple = ST.vpSegs && ST.vpSegs.length;
+    const hasSwing = ST.swVpSegs && ST.swVpSegs.length;
+    if (!hasTriple && !hasSwing) return;
+
     const main = ST.panes[0].chart, candle = ST.panes[0].series, ts = main.timeScale();
     const plotR = w - 74, plotB = h - 26;
     g.save(); g.beginPath(); g.rect(0, 0, plotR, plotB); g.clip();
-    ST.vpSegs.forEach((seg) => {
-      const x0 = ts.logicalToCoordinate(seg.i0), x1 = ts.logicalToCoordinate(seg.i1);
-      if (x0 === null || x1 === null || x1 < 0) return;
-      const xs = Math.max(x0, 0), maxW = Math.max(36, Math.min(plotR * 0.24, (Math.max(x1, plotR) - xs) * 0.85));
-      g.fillStyle = seg.fill;
-      seg.rows.forEach((r) => {
-        const ya = candle.priceToCoordinate(r.p1), yb = candle.priceToCoordinate(r.p0);
-        if (ya === null || yb === null) return;
-        g.fillRect(xs, ya, (r.v / seg.maxVol) * maxW, Math.max(1, yb - ya - 0.5));
+
+    if (hasTriple) {
+      ST.vpSegs.forEach((seg) => {
+        const x0 = ts.logicalToCoordinate(seg.i0), x1 = ts.logicalToCoordinate(seg.i1);
+        if (x0 === null || x1 === null || x1 < 0) return;
+        const xs = Math.max(x0, 0), maxW = Math.max(36, Math.min(plotR * 0.24, (Math.max(x1, plotR) - xs) * 0.85));
+        g.fillStyle = seg.fill;
+        seg.rows.forEach((r) => {
+          const ya = candle.priceToCoordinate(r.p1), yb = candle.priceToCoordinate(r.p0);
+          if (ya === null || yb === null) return;
+          g.fillRect(xs, ya, (r.v / seg.maxVol) * maxW, Math.max(1, yb - ya - 0.5));
+        });
       });
-    });
+    }
+
+    if (hasSwing) {
+      ST.swVpSegs.forEach((seg) => {
+        const x0 = ts.logicalToCoordinate(seg.i0), x1 = ts.logicalToCoordinate(seg.i1);
+        if (x0 === null || x1 === null || x1 < 0 || x0 > plotR) return;
+        const legW = Math.max(14, (x1 - x0) * 0.55);
+
+        // 1. Istogramma volumetrico della gamba
+        g.fillStyle = seg.fill;
+        seg.rows.forEach((r) => {
+          const ya = candle.priceToCoordinate(r.p1), yb = candle.priceToCoordinate(r.p0);
+          if (ya === null || yb === null) return;
+          g.fillRect(x0, ya, (r.v / seg.maxVol) * legW, Math.max(1, yb - ya - 0.5));
+        });
+
+        // 2. Linea orizzontale POC della gamba + etichetta prezzo e posizione %
+        const yPoc = candle.priceToCoordinate(seg.poc);
+        if (yPoc !== null) {
+          g.strokeStyle = seg.line;
+          g.lineWidth = 2;
+          g.beginPath();
+          g.moveTo(x0, yPoc);
+          g.lineTo(x1, yPoc);
+          g.stroke();
+
+          if (x1 - x0 >= 32) {
+            g.font = "bold 10px sans-serif";
+            g.fillStyle = seg.line;
+            const tag = `${seg.isRally ? "▲" : "▼"} ${fmt(seg.poc)} (${seg.posPct}%)`;
+            g.fillText(tag, Math.max(4, x0 + 3), seg.isRally ? yPoc - 4 : yPoc + 11);
+          }
+        }
+      });
+    }
+
     g.restore();
   }
+
 
   let vpSig = "";
   function loopVP() {
@@ -5219,7 +5328,9 @@ function bootTVPro() {
   $("chk-rsi").checked = (P.oscs || new Array()).includes("RSI (14)");
   $("chk-macd").checked = (P.oscs || new Array()).includes("MACD (12, 26, 9)");
   $("chk-z").checked = (P.oscs || new Array()).includes("Z-Score (±2)");
-  ["chk-vol", "chk-e20", "chk-e50", "chk-e100", "chk-e200", "chk-bb", "chk-vwap", "chk-poc", "chk-htf", "chk-swings", "chk-smc", "chk-rs", "chk-rsi", "chk-macd", "chk-z"].forEach((id) => $(id).addEventListener("change", () => renderTV(true)));
+  $("chk-swvp").checked = Boolean(P.showSwingVp);
+
+  ["chk-vol", "chk-e20", "chk-e50", "chk-e100", "chk-e200", "chk-bb", "chk-vwap", "chk-poc", "chk-swvp", "chk-htf", "chk-swings", "chk-smc", "chk-rs", "chk-rsi", "chk-macd", "chk-z"].forEach((id) => $(id).addEventListener("change", () => renderTV(true)));
   renderTV(false);
   updOut();
 }
