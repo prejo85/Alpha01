@@ -4851,7 +4851,7 @@ function renderTV(keepRange) {
       cv.style.width = w + "px"; cv.style.height = h + "px";
     }
     const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
-    if (!ST.vpSegs || !ST.vpSegs.length) return;
+    if ((!ST.vpSegs || !ST.vpSegs.length) && (!ST.svLegs || !ST.svLegs.length)) return;
     const main = ST.panes[0].chart, candle = ST.panes[0].series, ts = main.timeScale();
     const plotR = w - 74, plotB = h - 26;
     g.save(); g.beginPath(); g.rect(0, 0, plotR, plotB); g.clip();
