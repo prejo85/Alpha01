@@ -650,5 +650,18 @@
     "Regola": "Rottura Livello Orizzontale (37.5)",
     "Soglia_Corpo_Pct": 80,
     "Stato": "ATTIVO"
+  },
+  "HELE_1wk_horizontal_50": {
+    "Ticker": "HELE",
+    "Timeframe_Label": "Settimanale (1W)",
+    "Timeframe": "1wk",
+    "Tipo_Geometria": "horizontal",
+    "x0": "2026-12-14",
+    "x1": "2026-12-14",
+    "y0": 28.97,
+    "y1": 28.97,
+    "Regola": "Rottura Livello Orizzontale (28.97)",
+    "Soglia_Corpo_Pct": 80,
+    "Stato": "ATTIVO"
   }
 }
