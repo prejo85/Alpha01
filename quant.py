@@ -1380,6 +1380,32 @@ def carica_dati_home_live(lista_tickers_alert):
             dd_6m = ((p_now - float(c_m.max())) / float(c_m.max())) * 100.0 if float(c_m.max()) > 0 else 0.0
             macro_out[m_tk] = {"prezzo": p_now, "chg_1d": chg_1d, "dd_6m": dd_6m}
 
+    # --- CALCOLO TERMOMETRO SINTETICO HIGN-LOWN (52W) PER S&P 500 & FTSE MIB ---
+    def _calc_hl_home(tickers_pan):
+        try:
+            raw_h = yf.download(tickers=tickers_pan, period="15mo", interval="1d", auto_adjust=False, progress=False)
+            if raw_h is None or raw_h.empty or not isinstance(raw_h.columns, pd.MultiIndex):
+                return None
+            H = raw_h["High"].ffill()
+            L = raw_h["Low"].ffill()
+            valid = [c for c in tickers_pan if c in H.columns and H[c].dropna().shape[0] > 255]
+            if len(valid) < 10:
+                return None
+            H_v, L_v = H[valid], L[valid]
+            nh = int((H_v.iloc[-1] >= H_v.iloc[-253:-1].max()).sum())
+            nl = int((L_v.iloc[-1] <= L_v.iloc[-253:-1].min()).sum())
+            return {"net": nh - nl, "nh": nh, "nl": nl, "tot": len(valid)}
+        except Exception:
+            return None
+
+    sp_str, _ = scarica_paniere_universale("🇺🇸 USA", "S&P 500", "Large Cap (>10B)")
+    it_str, _ = scarica_paniere_universale("🇮🇹 Italia (Borsa Italiana)", "FTSE MIB", "Large Cap (>10B)")
+    sp_list = [t.strip() for t in sp_str.split(",") if t.strip()][:100]
+    it_list = [t.strip() for t in it_str.split(",") if t.strip()][:40]
+
+    macro_out["HL_SP500"] = _calc_hl_home(sp_list)
+    macro_out["HL_FTSEMIB"] = _calc_hl_home(it_list)
+
     prezzi_alert = {}
     for a_tk in lista_tickers_alert:
         df_a = _get_s(a_tk)
@@ -1432,6 +1458,7 @@ def carica_dati_home_live(lista_tickers_alert):
 
     df_settori_home = pd.DataFrame(settori_rows).sort_values(by="Score", ascending=False).reset_index(drop=True) if settori_rows else pd.DataFrame()
     return macro_out, prezzi_alert, df_settori_home
+
 
 @st.cache_data(ttl=900, show_spinner=False)
 def carica_calendario_macro_3stelle(v_cache=5):
@@ -1656,7 +1683,7 @@ opzioni_menu = [
     "💤 Aziende da Coma",
     "🎯 Checklist Swing Trading Pro",
     "📊 Swing-to-Swing Volume Profile",
-
+    "📶 Ampiezza 52W High-Low (HIGN-LOWN)",
 ]
 
 if "modulo_attivo" not in st.session_state:
@@ -1982,6 +2009,11 @@ descrizioni_moduli = {
         "degli **Alert di Prezzo e Scadenze Temporali** attivi su GitHub, radar dei flussi istituzionali sui settori USA "
         "e accesso rapido a tutti gli studi quantitativi della piattaforma."
     ),
+    "📶 Ampiezza 52W High-Low (HIGN-LOWN)": (
+        "**Indicatore di Ampiezza di Mercato (52-Week High-Low Index):** Calcola la differenza netta tra i titoli "
+        "che toccano un **nuovo massimo a 52 settimane (252 sedute)** e quelli che segnano un **nuovo minimo a 52 settimane**, "
+        "rilevando divergenze rispetto all'indice di riferimento e aree storiche di capitolazione o euforia."
+    ),
     "📊 Swing-to-Swing Volume Profile": (
         "**Microstruttura Volumetrica per Gambe Direzionali:** Suddivide automaticamente lo storico in rally e discese "
         "alternando Swing High e Swing Low, calcola il **POC** e l'istogramma volumetrico dentro ogni singola gamba "
@@ -2304,26 +2336,61 @@ if scelta_modulo == "🏠 Home Page":
         else:
             st.metric(label=lbl_titolo, label_visibility="collapsed", value="N/D", delta="Dati non disp.", delta_color="off")
 
-    # 1A. FASCIA MACRO: 4 INDICI CHIAVE
-    st.markdown("##### 🌍 1. Termometro Macro & Volatilità Globale")
+    # 1A. FASCIA MACRO: 4 INDICI CHIAVE + 2 TERMOMETRI HIGN-LOWN (52W BREADTH)
+    st.markdown("##### 🌍 1. Termometro Macro, Volatilità & Ampiezza 52W (`HIGN-LOWN`)")
     m_specs = [
         ("^GSPC", "🇺🇸 S&P 500", False, " pt"),
         ("^VIX", "⚡ Indice VIX (Paura)", True, ""),
         ("FTSEMIB.MI", "🇮🇹 FTSE MIB", False, " pt"),
         ("BTC-USD", "🪙 Bitcoin (BTC)", False, " $"),
     ]
-    cols_macro = st.columns(4)
+    cols_macro = st.columns(6)
     for idx_mc, (tk_m, lbl_m, is_vix, unit_m) in enumerate(m_specs):
         with cols_macro[idx_mc]:
             info_m = macro_dati.get(tk_m)
             if info_m:
                 p_m, c_1d, dd_m = info_m["prezzo"], info_m["chg_1d"], info_m["dd_6m"]
                 val_str = f"{p_m:,.2f}{unit_m}" if p_m < 10000 else f"{p_m:,.0f}{unit_m}"
-                sub_str = f"{c_1d:+.2f}% oggi | DD 6M: {dd_m:.1f}%"
+                sub_str = f"{c_1d:+.2f}% oggi | DD: {dd_m:.1f}%"
                 _render_card_macro_lente(tk_m, lbl_m, val_str, sub_str, (c_1d >= 0), "mc", is_vix=is_vix)
-
             else:
                 _render_card_macro_lente(tk_m, lbl_m, "N/D", "", True, "mc", is_vix=is_vix)
+
+    # Card 5: HIGN-LOWN S&P 500
+    with cols_macro[4]:
+        if st.button("📶 HIGN-LOWN USA  ↗️", key="lente_hl_sp500", help="Apri studio completo Ampiezza 52W High-Low"):
+            naviga_a("📶 Ampiezza 52W High-Low (HIGN-LOWN)")
+            st.rerun()
+        hl_sp = macro_dati.get("HL_SP500")
+        if hl_sp:
+            net_sp = hl_sp["net"]
+            st.metric(
+                label="HIGN-LOWN USA",
+                label_visibility="collapsed",
+                value=f"{net_sp:+d}",
+                delta=f"Max 52W: {hl_sp['nh']} | Min: {hl_sp['nl']}",
+                delta_color="normal"
+            )
+        else:
+            st.metric(label="HIGN-LOWN USA", label_visibility="collapsed", value="N/D", delta="Dati non disp.", delta_color="off")
+
+    # Card 6: HIGN-LOWN FTSE MIB
+    with cols_macro[5]:
+        if st.button("📶 HIGN-LOWN ITA  ↗️", key="lente_hl_ftsemib", help="Apri studio completo Ampiezza 52W High-Low"):
+            naviga_a("📶 Ampiezza 52W High-Low (HIGN-LOWN)")
+            st.rerun()
+        hl_it = macro_dati.get("HL_FTSEMIB")
+        if hl_it:
+            net_it = hl_it["net"]
+            st.metric(
+                label="HIGN-LOWN ITA",
+                label_visibility="collapsed",
+                value=f"{net_it:+d}",
+                delta=f"Max 52W: {hl_it['nh']} | Min: {hl_it['nl']}",
+                delta_color="normal"
+            )
+        else:
+            st.metric(label="HIGN-LOWN ITA", label_visibility="collapsed", value="N/D", delta="Dati non disp.", delta_color="off")
 
     # 1B. MATRICE VALUTE SPECULARI
     st.markdown("##### 💱 Matrice Valute & Correlazioni Speculari (Sopra: USD Denominatore / DXY — Sotto: USD Numeratore / Euro)")
@@ -2746,6 +2813,12 @@ if scelta_modulo == "🏠 Home Page":
                     "desc": "Genera ticket operativi FinecoX (Entry + Stop Loss + Take Profit), calcola commissioni e esporta Basket CSV.",
                     "key_btn": "go_oms_cat"
                 },
+                {
+                    "titolo": "📶 Ampiezza 52W High-Low (HIGN-LOWN)",
+                    "desc": "Differenza netta Nuovi Massimi vs Nuovi Minimi a 52 settimane, zone di capitolazione e divergenze indice.",
+                    "key_btn": "go_hign_lown_cat"
+                },
+
             ]
         },
 
@@ -2980,6 +3053,12 @@ CATEGORIE_PAGINE = {
                 "desc": "Genera ticket operativi FinecoX (Entry + Stop Loss + Take Profit), calcola commissioni e esporta Basket CSV.",
                 "key_btn": "go_oms_sub"
             },
+            {
+                "titolo": "📶 Ampiezza 52W High-Low (HIGN-LOWN)",
+                "desc": "Differenza netta Nuovi Massimi vs Nuovi Minimi a 52 settimane, zone di capitolazione e divergenze indice.",
+                "key_btn": "go_hign_lown_sub"
+            },
+
         ]
     },
 
@@ -13767,3 +13846,242 @@ window.addEventListener("DOMContentLoaded", () => renderChart());
                         st.button(f"🧪 Apri {tk_jump_sv} su TradingView Pro", use_container_width=True, on_click=_load_in_tvpro, key="btn_sv_load_tv")
             else:
                 st.info(f"Nessun POC Vergine trovato entro ±{sv_sc_tol}% in questo paniere. Prova ad allargare la tolleranza (es. 4.0%–5.0%).")
+
+# ==============================================================================
+# MODULO: AMPIEZZA DI MERCATO 52-WEEK HIGH-LOW (HIGN - LOWN)
+# ==============================================================================
+if scelta_modulo == "📶 Ampiezza 52W High-Low (HIGN-LOWN)":
+
+    st.subheader("📶 Ampiezza di Mercato 52-Week High-Low (`HIGN - LOWN` & Divergenze)")
+
+    with st.expander("📖 Guida Operativa: Come Leggere HIGN-LOWN, Zone Estreme e Divergenze", expanded=False):
+        st.markdown("""
+        ### 🎯 Cosa calcola questo studio?
+        Replica e potenzia l'indicatore istituzionale **New Highs − New Lows (`HIGN - LOWN`)** calcolando su ciascun componente del paniere i massimi e i minimi a **52 settimane (252 sedute di borsa)**:
+        * **Formula Netta:** $\\text{HIGN-LOWN} = \\text{Titoli a Nuovo Massimo 52W} - \\text{Titoli a Nuovo Minimo 52W}$.
+        * **Sopra lo Zero (`> 0`):** Partecipazione rialzista diffusa; il trend dell'indice è sostenuto dalla maggioranza delle azioni.
+        * **Sotto lo Zero (`< 0`):** Prevalgono i titoli che aggiornano i minimi annuali. Picchi molto negativi (sotto il **5° percentile storico**) identificano spesso aree di **capitolazione e ipervenduto estremo**.
+        * **Divergenza Ribassista:** L'indice benchmark segna nuovi massimi a 3 mesi mentre la media mobile a 10 giorni di `HIGN-LOWN` scende o resta negativa (solo poche mega-cap sostengono il listino).
+        """)
+
+    hl_c1, hl_c2, hl_c3, hl_c4 = st.columns([1.2, 1.3, 1.0, 1.0])
+    with hl_c1:
+        hl_macro = st.selectbox("1️⃣ Macro Mercato:", list(GERARCHIA_MERCATI.keys()), index=0, key="hl_macro_sel")
+    with hl_c2:
+        hl_borse = list(GERARCHIA_MERCATI[hl_macro].keys())
+        hl_borsa = st.selectbox("2️⃣ Borsa / Indice:", hl_borse, index=0, key=f"hl_borsa_{hl_macro}")
+    with hl_c3:
+        hl_caps = GERARCHIA_MERCATI[hl_macro][hl_borsa]
+        hl_cap = st.selectbox("3️⃣ Capitalizzazione:", hl_caps, index=0, key=f"hl_cap_{hl_macro}_{hl_borsa}")
+    with hl_c4:
+        hl_per_map = {"1 Anno": "2y", "3 Anni": "4y", "5 Anni": "6y", "10 Anni": "11y"}
+        hl_per_lbl = st.selectbox("4️⃣ Orizzonte Grafico:", list(hl_per_map.keys()), index=1, key="hl_per_sel")
+
+    p_hl1, p_hl2, p_hl3 = st.columns([1.1, 1.1, 1.2])
+    with p_hl1:
+        hl_win_52w = st.number_input("Finestra Massimi/Minimi (Sedute):", min_value=50, max_value=300, value=252, step=10, key="hl_win_in")
+    with p_hl2:
+        hl_smooth = st.slider("Media Mobile Segnale (Giorni):", min_value=1, max_value=30, value=10, step=1, key="hl_ema_sl")
+    with p_hl3:
+        hl_max_tk = st.slider("Max Titoli Paniere:", min_value=30, max_value=500, value=150, step=20, key="hl_max_tk_sl")
+
+    hl_tickers_str, hl_fonte = scarica_paniere_universale(hl_macro, hl_borsa, hl_cap)
+    bench_hl = "BTC-USD" if "Crypto" in hl_macro else ("FTSEMIB.MI" if "Italia" in hl_macro else ("^STOXX50E" if "Europa" in hl_macro else "^GSPC"))
+    st.caption(f"📌 **{hl_macro} — {hl_borsa}** | Benchmark: `{bench_hl}` | {hl_fonte}")
+
+    @st.cache_data(ttl=1800, show_spinner=False)
+    def _calcola_breadth_52w(tickers_tuple, bench_sym, per_dl, win_52w):
+        lista_t = list(tickers_tuple)
+        all_syms = list(dict.fromkeys(lista_t + [bench_sym]))
+        raw_hl = yf.download(tickers=all_syms, period=per_dl, interval="1d", auto_adjust=False, progress=False)
+        if raw_hl is None or raw_hl.empty or not isinstance(raw_hl.columns, pd.MultiIndex):
+            return pd.DataFrame(), pd.DataFrame(), pd.DataFrame()
+
+        highs_df = raw_hl["High"].copy()
+        lows_df = raw_hl["Low"].copy()
+        closes_df = raw_hl["Close"].copy()
+
+        valid_cols = [c for c in lista_t if c in highs_df.columns and highs_df[c].dropna().shape[0] > win_52w + 20]
+        if len(valid_cols) < 10:
+            return pd.DataFrame(), pd.DataFrame(), pd.DataFrame()
+
+        H = highs_df[valid_cols].ffill()
+        L = lows_df[valid_cols].ffill()
+        C = closes_df[valid_cols].ffill()
+
+        # Nuovo massimo / minimo a 52 settimane (rispetto alle precedenti win_52w sedute)
+        prev_52w_high = H.shift(1).rolling(win_52w, min_periods=max(50, win_52w // 2)).max()
+        prev_52w_low = L.shift(1).rolling(win_52w, min_periods=max(50, win_52w // 2)).min()
+
+        is_nh = (H >= prev_52w_high) & prev_52w_high.notna()
+        is_nl = (L <= prev_52w_low) & prev_52w_low.notna()
+        attivi = prev_52w_high.notna().sum(axis=1).replace(0, np.nan)
+
+        nh_count = is_nh.sum(axis=1)
+        nl_count = is_nl.sum(axis=1)
+        net_hl = nh_count - nl_count
+        net_hl_pct = ((nh_count - nl_count) / attivi) * 100.0
+
+        bench_s = closes_df[bench_sym].reindex(net_hl.index).ffill() if bench_sym in closes_df.columns else pd.Series(np.nan, index=net_hl.index)
+
+        df_serie = pd.DataFrame({
+            "Bench": bench_s,
+            "New_Highs": nh_count,
+            "New_Lows": nl_count,
+            "HIGN_LOWN": net_hl,
+            "HIGN_LOWN_Pct": net_hl_pct,
+            "Titoli_Attivi": attivi
+        }).dropna(subset=["Titoli_Attivi"])
+
+        # Taglia il periodo di warm-up iniziale
+        df_serie = df_serie.iloc[win_52w:].copy()
+
+        # Lista titoli che oggi hanno toccato un nuovo massimo o minimo a 52 settimane
+        last_dt = df_serie.index[-1]
+        nh_oggi = [tk for tk in valid_cols if bool(is_nh.loc[last_dt, tk])]
+        nl_oggi = [tk for tk in valid_cols if bool(is_nl.loc[last_dt, tk])]
+
+        rows_nh = []
+        for tk in nh_oggi[:50]:
+            p_now = float(C.loc[last_dt, tk])
+            p_1m = float(C[tk].iloc[-22]) if len(C[tk].dropna()) >= 22 else p_now
+            rows_nh.append({
+                "Ticker": tk,
+                "Descrizione": _ottieni_descrizione_ticker(tk),
+                "Prezzo": round(p_now, 2),
+                "Var. 1M %": round(((p_now / p_1m) - 1.0) * 100.0, 2)
+            })
+
+        rows_nl = []
+        for tk in nl_oggi[:50]:
+            p_now = float(C.loc[last_dt, tk])
+            p_1m = float(C[tk].iloc[-22]) if len(C[tk].dropna()) >= 22 else p_now
+            rows_nl.append({
+                "Ticker": tk,
+                "Descrizione": _ottieni_descrizione_ticker(tk),
+                "Prezzo": round(p_now, 2),
+                "Var. 1M %": round(((p_now / p_1m) - 1.0) * 100.0, 2)
+            })
+
+        return df_serie, pd.DataFrame(rows_nh), pd.DataFrame(rows_nl)
+
+    if st.button("📶 Calcola Indicatore 52W High-Low (`HIGN - LOWN`)", type="primary", use_container_width=True, key="btn_run_hign_lown"):
+        lista_hl_target = [t.strip().upper() for t in hl_tickers_str.split(",") if t.strip()][:hl_max_tk]
+        with st.spinner(f"Elaborazione massimi/minimi a {hl_win_52w} sedute su {len(lista_hl_target)} titoli..."):
+            df_hl, df_nh_today, df_nl_today = _calcola_breadth_52w(tuple(lista_hl_target), bench_hl, hl_per_map[hl_per_lbl], int(hl_win_52w))
+
+        if df_hl.empty:
+            st.error("❌ Dati storici insufficienti per calcolare la finestra a 52 settimane su questo paniere.")
+            st.stop()
+
+        df_hl["EMA_Signal"] = df_hl["HIGN_LOWN"].ewm(span=int(hl_smooth), adjust=False).mean()
+        last_r = df_hl.iloc[-1]
+
+        net_now = int(last_r["HIGN_LOWN"])
+        nh_now = int(last_r["New_Highs"])
+        nl_now = int(last_r["New_Lows"])
+        net_pct_now = float(last_r["HIGN_LOWN_Pct"])
+        ema_now = float(last_r["EMA_Signal"])
+        p05_ext = float(np.percentile(df_hl["HIGN_LOWN"], 5))
+        p95_ext = float(np.percentile(df_hl["HIGN_LOWN"], 95))
+
+        # Controllo Divergenza rispetto all'Indice Benchmark (ultime 63 sedute)
+        div_msg = "✅ Ampiezza allineata al trend dell'indice."
+        if len(df_hl) >= 65 and df_hl["Bench"].notna().sum() >= 65:
+            bench_63 = df_hl["Bench"].tail(63)
+            hl_63 = df_hl["EMA_Signal"].tail(63)
+            idx_vicino_max = float(bench_63.iloc[-1]) >= float(bench_63.max()) * 0.985
+            breadth_in_calo = float(hl_63.iloc[-1]) < float(hl_63.max()) * 0.65 or float(hl_63.iloc[-1]) < 0
+            if idx_vicino_max and breadth_in_calo:
+                div_msg = "⚠️ **DIVERGENZA RIBASSISTA RILEVATA:** L'indice è vicino ai massimi a 3 mesi ma `HIGN-LOWN` si sta indebolendo (rialzo stretto)."
+            elif float(bench_63.iloc[-1]) <= float(bench_63.min()) * 1.02 and float(hl_63.iloc[-1]) > float(hl_63.min()) * 1.3:
+                div_msg = "🟢 **DIVERGENZA RIALZISTA RILEVATA:** L'indice testa i minimi ma diminuiscono i nuovi minimi a 52 settimane (assorbimento)."
+
+        # Banner Stato Regime
+        if net_now <= p05_ext:
+            st.error(f"🚨 **ZONA CAPITOLAZIONE / IPERVENDUTO ESTREMO (`HIGN-LOWN = {net_now:+d}` | ≤ 5° Percentile `{p05_ext:.0f}`):** Forte pressione ribassista diffusa; area storica di esaurimento vendite.")
+        elif net_now >= p95_ext:
+            st.success(f"🔥 **ESPANSIONE RIALZISTA ESTREMA (`HIGN-LOWN = {net_now:+d}` | ≥ 95° Percentile `{p95_ext:.0f}`):** Partecipazione ampia e forte momentum su tutto il listino.")
+        elif net_now > 0:
+            st.success(f"🟢 **AMPIEZZA POSITIVA (`HIGN-LOWN = {net_now:+d}` | `{net_pct_now:+.1f}%` del paniere):** I nuovi massimi (`{nh_now}`) superano i nuovi minimi (`{nl_now}`).")
+        else:
+            st.warning(f"🔴 **AMPIEZZA NEGATIVA (`HIGN-LOWN = {net_now:+d}` | `{net_pct_now:+.1f}%` del paniere):** I nuovi minimi (`{nl_now}`) superano i nuovi massimi (`{nh_now}`).")
+
+        st.info(div_msg)
+
+        k1, k2, k3, k4 = st.columns(4)
+        with k1:
+            st.metric("📶 HIGN − LOWN Netto", f"{net_now:+d}", f"EMA({hl_smooth}g): {ema_now:+.1f} | {net_pct_now:+.1f}% paniere")
+        with k2:
+            st.metric("🟢 Nuovi Massimi 52W (HIGN)", f"{nh_now} titoli", f"Su {int(last_r['Titoli_Attivi'])} attivi")
+        with k3:
+            st.metric("🔴 Nuovi Minimi 52W (LOWN)", f"{nl_now} titoli", f"Soglia Panico 5° pct: {p05_ext:.0f}")
+        with k4:
+            st.metric("📏 Range Storico Estremo", f"{int(df_hl['HIGN_LOWN'].min()):+d} / {int(df_hl['HIGN_LOWN'].max()):+d}", "Min / Max periodo selezionato")
+
+        # Grafico a 3 Pannelli Sincronizzati
+        fig_hl = make_subplots(
+            rows=3, cols=1, shared_xaxes=True, vertical_spacing=0.055,
+            row_heights=[0.36, 0.40, 0.24],
+            subplot_titles=(
+                f"1. Indice Benchmark ({bench_hl})",
+                f"2. Indicatore Net New Highs − New Lows (`HIGN - LOWN`) + EMA({hl_smooth}) & Zone Estreme",
+                "3. Scomposizione Componenti: Nuovi Massimi 52W (Verde) vs Nuovi Minimi 52W (Rosso)"
+            )
+        )
+
+        # Pannello 1: Benchmark
+        fig_hl.add_trace(grp.Scatter(
+            x=df_hl.index, y=df_hl["Bench"], mode="lines",
+            name=bench_hl, line=dict(color="#38bdf8", width=2.0)
+        ), row=1, col=1)
+
+        # Pannello 2: Istogramma HIGN-LOWN + Linea Segnale + Banda Capitolazione
+        bar_colors = ["#22c55e" if v >= 0 else "#ef4444" for v in df_hl["HIGN_LOWN"]]
+        fig_hl.add_trace(grp.Bar(
+            x=df_hl.index, y=df_hl["HIGN_LOWN"], name="HIGN - LOWN",
+            marker_color=bar_colors, opacity=0.75
+        ), row=2, col=1)
+        fig_hl.add_trace(grp.Scatter(
+            x=df_hl.index, y=df_hl["EMA_Signal"], mode="lines",
+            name=f"EMA({hl_smooth})", line=dict(color="#facc15", width=2.0)
+        ), row=2, col=1)
+        fig_hl.add_hrect(y0=float(df_hl["HIGN_LOWN"].min()), y1=p05_ext, fillcolor="rgba(34, 197, 94, 0.12)", line_width=0, row=2, col=1)
+        fig_hl.add_hline(y=0, line_color="rgba(255,255,255,0.4)", line_width=1.2, row=2, col=1)
+        fig_hl.add_hline(y=p05_ext, line_dash="dash", line_color="#22c55e", annotation_text=f"Zona Capitolazione ({p05_ext:.0f})", row=2, col=1)
+
+        # Pannello 3: Componenti separati
+        fig_hl.add_trace(grp.Scatter(
+            x=df_hl.index, y=df_hl["New_Highs"], mode="lines",
+            name="Nuovi Massimi 52W", line=dict(color="#22c55e", width=1.6),
+            fill="tozeroy", fillcolor="rgba(34,197,94,0.12)"
+        ), row=3, col=1)
+        fig_hl.add_trace(grp.Scatter(
+            x=df_hl.index, y=-df_hl["New_Lows"], mode="lines",
+            name="Nuovi Minimi 52W (-)", line=dict(color="#ef4444", width=1.6),
+            fill="tozeroy", fillcolor="rgba(239,68,68,0.12)"
+        ), row=3, col=1)
+
+        fig_hl.update_layout(
+            template="plotly_dark", height=740, margin=dict(l=20, r=20, t=35, b=20),
+            dragmode="pan", showlegend=True,
+            legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1)
+        )
+        applica_crosshair_tv(fig_hl, hovermode="x", sync_all_x=True)
+        st.plotly_chart(fig_hl, use_container_width=True, key="chart_hign_lown_breadth", config={"scrollZoom": True})
+
+        # Tabelle dei titoli protagonisti dell'ultima seduta
+        st.markdown("##### 📋 Titoli Protagonisti dell'Ultima Seduta (Nuovi Massimi vs Nuovi Minimi 52W)")
+        t_col1, t_col2 = st.columns(2)
+        with t_col1:
+            st.markdown(f"**🟢 Nuovi Massimi a 52 Settimane ({len(df_nh_today)} titoli)**")
+            if not df_nh_today.empty:
+                st.dataframe(df_nh_today.sort_values(by="Var. 1M %", ascending=False), use_container_width=True, hide_index=True, height=280)
+            else:
+                st.info("Nessun nuovo massimo a 52 settimane nell'ultima seduta.")
+        with t_col2:
+            st.markdown(f"**🔴 Nuovi Minimi a 52 Settimane ({len(df_nl_today)} titoli)**")
+            if not df_nl_today.empty:
+                st.dataframe(df_nl_today.sort_values(by="Var. 1M %", ascending=True), use_container_width=True, hide_index=True, height=280)
+            else:
+                st.info("Nessun nuovo minimo a 52 settimane nell'ultima seduta.")
