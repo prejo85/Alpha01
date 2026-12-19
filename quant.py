@@ -4844,40 +4844,59 @@ function renderTV(keepRange) {
   });
 
   function drawVPCanvas() {
-    const cv = $("tv-vp-cv"); if (!cv || !ST.panes.length) return;
+    const cv = $("tv-vp-cv");
+    if (!cv || !ST.panes.length) return;
     const el = $("tv-main"), w = el.clientWidth, h = el.clientHeight, dpr = window.devicePixelRatio || 1;
     if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
       cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
       cv.style.width = w + "px"; cv.style.height = h + "px";
     }
-    const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
-    if ((!ST.vpSegs || !ST.vpSegs.length) && (!ST.svLegs || !ST.svLegs.length)) return;
+    const g = cv.getContext("2d");
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, w, h);
+
+    const hasTriple = ST.vpSegs && ST.vpSegs.length > 0;
+    const hasSwVp = ST.svLegs && ST.svLegs.length > 0;
+    if (!hasTriple && !hasSwVp) return;
+
     const main = ST.panes[0].chart, candle = ST.panes[0].series, ts = main.timeScale();
     const plotR = w - 74, plotB = h - 26;
-    g.save(); g.beginPath(); g.rect(0, 0, plotR, plotB); g.clip();
-    ST.vpSegs.forEach((seg) => {
-      const x0 = ts.logicalToCoordinate(seg.i0), x1 = ts.logicalToCoordinate(seg.i1);
-      if (x0 === null || x1 === null || x1 < 0) return;
-      const xs = Math.max(x0, 0), maxW = Math.max(36, Math.min(plotR * 0.24, (Math.max(x1, plotR) - xs) * 0.85));
-      g.fillStyle = seg.fill;
-      seg.rows.forEach((r) => {
-        const ya = candle.priceToCoordinate(r.p1), yb = candle.priceToCoordinate(r.p0);
-        if (ya === null || yb === null) return;
-        g.fillRect(xs, ya, (r.v / seg.maxVol) * maxW, Math.max(1, yb - ya - 0.5));
-      });
-        (ST.svLegs || []).forEach((leg) => {
-      if (!leg.vpRows || !leg.vpRows.length || !(leg.maxVol > 0)) return;
-      const x0 = ts.logicalToCoordinate(leg.i0), x1 = ts.logicalToCoordinate(leg.i1);
-      if (x0 === null || x1 === null || x1 < 0 || x0 > plotR) return;
-      const legW = Math.max(16, (x1 - x0) * 0.78);
-      g.fillStyle = leg.isRally ? "rgba(34, 197, 94, 0.22)" : "rgba(239, 68, 68, 0.22)";
-      leg.vpRows.forEach((r) => {
-        const ya = candle.priceToCoordinate(r.p1), yb = candle.priceToCoordinate(r.p0);
-        if (ya !== null && yb !== null) g.fillRect(x0, ya, (r.v / leg.maxVol) * legW, Math.max(1, yb - ya - 0.5));
-      });
-    });
+    g.save();
+    g.beginPath();
+    g.rect(0, 0, plotR, plotB);
+    g.clip();
 
-    });
+    // 1. Triple Volume Profile (se attivo)
+    if (hasTriple) {
+      ST.vpSegs.forEach((seg) => {
+        const x0 = ts.logicalToCoordinate(seg.i0), x1 = ts.logicalToCoordinate(seg.i1);
+        if (x0 === null || x1 === null || x1 < 0) return;
+        const xs = Math.max(x0, 0), maxW = Math.max(36, Math.min(plotR * 0.24, (Math.max(x1, plotR) - xs) * 0.85));
+        g.fillStyle = seg.fill;
+        seg.rows.forEach((r) => {
+          const ya = candle.priceToCoordinate(r.p1), yb = candle.priceToCoordinate(r.p0);
+          if (ya === null || yb === null) return;
+          g.fillRect(xs, ya, (r.v / seg.maxVol) * maxW, Math.max(1, yb - ya - 0.5));
+        });
+      });
+    }
+
+    // 2. Swing-to-Swing Volume Profile Inside-Leg (indipendente dal Triple VP)
+    if (hasSwVp) {
+      ST.svLegs.forEach((leg) => {
+        if (!leg.vpRows || !leg.vpRows.length || !(leg.maxVol > 0)) return;
+        const x0 = ts.logicalToCoordinate(leg.i0), x1 = ts.logicalToCoordinate(leg.i1);
+        if (x0 === null || x1 === null || x1 < 0 || x0 > plotR) return;
+        const legW = Math.max(18, (x1 - x0) * 0.78);
+        g.fillStyle = leg.isRally ? "rgba(34, 197, 94, 0.26)" : "rgba(239, 68, 68, 0.26)";
+        leg.vpRows.forEach((r) => {
+          const ya = candle.priceToCoordinate(r.p1), yb = candle.priceToCoordinate(r.p0);
+          if (ya === null || yb === null) return;
+          g.fillRect(x0, ya, (r.v / leg.maxVol) * legW, Math.max(1.2, yb - ya - 0.5));
+        });
+      });
+    }
+
     g.restore();
   }
 
@@ -4886,12 +4905,24 @@ function renderTV(keepRange) {
     if (!ST.panes.length) return;
     try {
       const ts = ST.panes[0].chart.timeScale(), c = ST.panes[0].series;
-      const s2 = [ts.logicalToCoordinate(0), ts.logicalToCoordinate(N - 1), c.priceToCoordinate(1), c.priceToCoordinate(1000)].join("|");
-      if (s2 !== vpSig) { vpSig = s2; drawVPCanvas(); }
+      const s2 = [
+        ts.logicalToCoordinate(0),
+        ts.logicalToCoordinate(N - 1),
+        c.priceToCoordinate(1),
+        c.priceToCoordinate(1000),
+        $("chk-poc").checked,
+        $("chk-swvp").checked
+      ].join("|");
+      if (s2 !== vpSig) {
+        vpSig = s2;
+        drawVPCanvas();
+      }
     } catch (e) {}
     ST.vpRaf = requestAnimationFrame(loopVP);
   }
+  drawVPCanvas();
   loopVP();
+
   const updMainLeg = (i) => {
     const b = bars[i], pr = i > 0 ? bars[i - 1][4] : b[1], chg = pr ? ((b[4] - pr) / pr) * 100 : 0;
     let extra = "";
