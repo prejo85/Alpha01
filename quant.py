@@ -13854,14 +13854,29 @@ if scelta_modulo == "📶 Ampiezza 52W High-Low (HIGN-LOWN)":
 
     st.subheader("📶 Ampiezza di Mercato 52-Week High-Low (`HIGN - LOWN` & Divergenze)")
 
-    with st.expander("📖 Guida Operativa: Come Leggere HIGN-LOWN, Zone Estreme e Divergenze", expanded=False):
+    with st.expander("📖 Guida Operativa Completa: A Cosa Serve HIGN-LOWN, Come Leggerlo e Come Usarlo nel Trading", expanded=True):
         st.markdown("""
-        ### 🎯 Cosa calcola questo studio?
-        Replica e potenzia l'indicatore istituzionale **New Highs − New Lows (`HIGN - LOWN`)** calcolando su ciascun componente del paniere i massimi e i minimi a **52 settimane (252 sedute di borsa)**:
-        * **Formula Netta:** $\\text{HIGN-LOWN} = \\text{Titoli a Nuovo Massimo 52W} - \\text{Titoli a Nuovo Minimo 52W}$.
-        * **Sopra lo Zero (`> 0`):** Partecipazione rialzista diffusa; il trend dell'indice è sostenuto dalla maggioranza delle azioni.
-        * **Sotto lo Zero (`< 0`):** Prevalgono i titoli che aggiornano i minimi annuali. Picchi molto negativi (sotto il **5° percentile storico**) identificano spesso aree di **capitolazione e ipervenduto estremo**.
-        * **Divergenza Ribassista:** L'indice benchmark segna nuovi massimi a 3 mesi mentre la media mobile a 10 giorni di `HIGN-LOWN` scende o resta negativa (solo poche mega-cap sostengono il listino).
+        ### 🎯 A cosa serve questo studio nel tuo Arsenale Quantitativo?
+        Gli indici principali (come **S&P 500**, **NASDAQ 100** o **FTSE MIB**) sono ponderati per capitalizzazione: spesso bastano 5 o 10 titoli giganteschi a far salire l'indice mentre centinaia di altre aziende stanno già scendendo.
+
+        L'indicatore **52-Week High-Low (`HIGN - LOWN`)** funziona come una **radiografia interna del listino**: misura la **reale partecipazione** del mercato calcolando ogni giorno la differenza netta tra quante azioni hanno toccato un **nuovo massimo a 52 settimane (252 sedute)** e quante hanno segnato un **nuovo minimo a 52 settimane**:
+
+        $$\\text{HIGN - LOWN} = \\text{Titoli a Nuovo Massimo (52W)} - \\text{Titoli a Nuovo Minimo (52W)}$$
+
+        ---
+
+        ### 📊 Come leggere il Grafico e i Valori
+        * **🟢 Sopra la Linea dello Zero (`> 0`):** I titoli che segnano nuovi massimi superano quelli sui nuovi minimi. Il rialzo dell'indice è sano, diffuso e sostenuto dalla maggioranza delle azioni.
+        * **🔴 Sotto la Linea dello Zero (`< 0`):** Prevalgono i titoli che aggiornano i minimi annuali. Indica debolezza strutturale interna, anche se l'indice generale sembra ancora reggere.
+        * **🚨 Zone Estreme di Capitolazione (`≤ 5° Percentile Storico`):** Quando l'indicatore sprofonda su valori estremamente negativi (es. `-150` / `-300` sul NYSE o sotto la linea tratteggiata verde nel grafico), quasi tutto il listino è in ipervenduto. Storicamente queste aree coincidono con **fasi di capitolazione** ed esaurimento della spinta ribassista, utilizzate per cercare rimbalzi o accumuli.
+        * **🔥 Espansione Estrema (`≥ 95° Percentile Storico`):** Partecipazione euforica su tutto il listino; conferma la forza del trend primario ma avvisa che il mercato è molto esteso nel breve periodo.
+
+        ---
+
+        ### 🧠 Come usarlo operativamente (3 Regole Pratiche)
+        1. **Conferma del Trend (Filtro Long):** Se l'indice sale e la media mobile di `HIGN - LOWN` resta stabilmente sopra lo zero, hai il via libera per strategie **Trend-Following / Breakout** (es. *Breakout Swing & Higher Low* o *Scanner 8-Pilastri*).
+        2. **Allarme Divergenza Ribassista (Difesa):** Se l'indice principale segna nuovi massimi ma `HIGN - LOWN` scende o diventa negativo, il rialzo è trainato solo da pochi titoli. In questa fase **riduci la leva**, stringi gli stop o cerca coperture.
+        3. **Caccia ai Rimbalzi da Panico (Mean-Reversion):** Quando `HIGN - LOWN` entra nella **fascia verde di capitolazione (≤ 5° percentile)** e inizia a risalire (incrociando al rialzo la sua media mobile gialla), attiva gli scanner *Mean-Reversion* (es. *Radar POC & Audit AI*) per selezionare i titoli più forti dalla lista **Nuovi Minimi 52W**.
         """)
 
     hl_c1, hl_c2, hl_c3, hl_c4 = st.columns([1.2, 1.3, 1.0, 1.0])
@@ -14070,18 +14085,135 @@ if scelta_modulo == "📶 Ampiezza 52W High-Low (HIGN-LOWN)":
         applica_crosshair_tv(fig_hl, hovermode="x", sync_all_x=True)
         st.plotly_chart(fig_hl, use_container_width=True, key="chart_hign_lown_breadth", config={"scrollZoom": True})
 
-        # Tabelle dei titoli protagonisti dell'ultima seduta
-        st.markdown("##### 📋 Titoli Protagonisti dell'Ultima Seduta (Nuovi Massimi vs Nuovi Minimi 52W)")
+        # ======================================================================
+        # RIQUADRO DI DIAGNOSI DINAMICA & PIANO OPERATIVO IN LINGUAGGIO NATURALE
+        # ======================================================================
+        st.markdown("---")
+        tot_att = int(last_r["Titoli_Attivi"])
+        sopra_ema_hl = net_now > ema_now
+        is_div_bear = "DIVERGENZA RIBASSISTA" in div_msg
+        is_div_bull = "DIVERGENZA RIALZISTA" in div_msg
+
+        if net_now <= p05_ext:
+            regime_html = (
+                f"🚨 <b>1. Stato del Mercato (Capitolazione Estrema):</b> Su <b>{tot_att} titoli</b> analizzati in <b>{hl_borsa}</b>, "
+                f"ben <b>{nl_now}</b> hanno toccato un nuovo minimo annuale contro soli <b>{nh_now}</b> sui massimi "
+                f"(saldo netto <b>{net_now:+d}</b>, sotto la soglia critica del 5° percentile a <code>{p05_ext:.0f}</code>)."
+            )
+            if sopra_ema_hl:
+                azione_hl_html = (
+                    f"🟢 <b>2. Cosa Fare Ora (Finestra di Rimbalzo / Mean-Reversion):</b> Il saldo netto (<code>{net_now:+d}</code>) ha già "
+                    f"iniziato a risalire sopra la sua media mobile a {hl_smooth} giorni (<code>{ema_now:+.1f}</code>). "
+                    f"È il momento statistico migliore per cercare rimbalzi: clicca sui titoli nella tabella <b>Nuovi Minimi 52W</b> "
+                    f"qui sotto o passa al modulo <b>🎯 Radar POC &amp; Audit AI</b> per filtrare chi appoggia su un supporto volumetrico."
+                )
+            else:
+                azione_hl_html = (
+                    f"⏳ <b>2. Cosa Fare Ora (Attendi la Svolta della Media Mobile):</b> La pressione in vendita è ancora attiva "
+                    f"(saldo <code>{net_now:+d}</code> sotto la EMA({hl_smooth}) a <code>{ema_now:+.1f}</code>). "
+                    f"Non anticipare il coltello che cade: prepara la watchlist dalla tabella <b>Nuovi Minimi 52W</b> "
+                    f"e attendi che l'istogramma risalga sopra la linea gialla prima di entrare Long."
+                )
+        elif is_div_bear:
+            regime_html = (
+                f"⚠️ <b>1. Stato del Mercato (Divergenza Ribassista Nascosta):</b> L'indice <b>{bench_hl}</b> quota vicino ai massimi "
+                f"a 3 mesi, ma l'ampiezza interna si sta restringendo (<code>HIGN-LOWN = {net_now:+d}</code>, EMA({hl_smooth}) = <code>{ema_now:+.1f}</code>, "
+                f"con <b>{nl_now}</b> titoli già sui nuovi minimi annuali)."
+            )
+            azione_hl_html = (
+                f"🛡️ <b>2. Cosa Fare Ora (Difesa &amp; Selettività Estrema):</b> Il rialzo è sostenuto da pochi titoli guida mentre il resto "
+                f"del listino perde terreno. Evita di inseguire breakout generici, stringi gli Stop Loss sulle posizioni aperte "
+                f"e limita gli eventuali nuovi acquisti esclusivamente ai leader presenti nella tabella <b>Nuovi Massimi 52W</b>."
+            )
+        elif net_now >= p95_ext:
+            regime_html = (
+                f"🔥 <b>1. Stato del Mercato (Euforia / Espansione Massima):</b> Partecipazione eccezionale su <b>{hl_borsa}</b>: "
+                f"<b>{nh_now} titoli</b> su {tot_att} hanno segnato un nuovo massimo a 52 settimane contro soli <b>{nl_now}</b> sui minimi "
+                f"(saldo <b>{net_now:+d}</b>, oltre il 95° percentile storico a <code>{p95_ext:.0f}</code>)."
+            )
+            azione_hl_html = (
+                f"⚖️ <b>2. Cosa Fare Ora (Trend Forte ma Esteso):</b> Il trend rialzista è potentissimo e confermato da tutto il mercato. "
+                f"Mantieni le posizioni in essere lasciando correre i profitti, ma per i nuovi ingressi evita di comprare sugli strappi: "
+                f"attendi brevi ritracciamenti sui titoli della lista <b>Nuovi Massimi 52W</b>."
+            )
+        elif net_now > 0 and sopra_ema_hl:
+            regime_html = (
+                f"🟢 <b>1. Stato del Mercato (Trend Rialzista Sano e Diffuso):</b> I titoli sui nuovi massimi (<b>{nh_now}</b>) "
+                f"superano quelli sui nuovi minimi (<b>{nl_now}</b>) con saldo netto <b>{net_now:+d}</b> in crescita sopra "
+                f"la EMA({hl_smooth}) (<code>{ema_now:+.1f}</code>)."
+            )
+            azione_hl_html = (
+                f"🚀 <b>2. Cosa Fare Ora (Via Libera a Breakout &amp; Trend-Following):</b> L'ampiezza conferma la solidità del mercato. "
+                f"Puoi operare con piena fiducia sulle strategie di continuazione (<b>🚀 Breakout Swing &amp; Higher Low</b> e "
+                f"<b>🧭 Scanner Quantitativo 8-Pilastri</b>), selezionando i titoli più reattivi dalla tabella <b>Nuovi Massimi 52W</b>."
+            )
+        else:
+            regime_html = (
+                f"🟡 <b>1. Stato del Mercato (Fase di Transizione / Debolezza Interna):</b> Saldo netto pari a <b>{net_now:+d}</b> "
+                f"({nh_now} nuovi massimi vs {nl_now} nuovi minimi a 52 settimane; EMA({hl_smooth}) a <code>{ema_now:+.1f}</code>)."
+            )
+            azione_hl_html = (
+                f"🧭 <b>2. Cosa Fare Ora (Operatività Selettiva):</b> Il mercato non mostra ancora una spinta unidirezionale forte. "
+                f"Riduci la taglia delle posizioni (es. 0.5%–0.75% di rischio per trade) e lavora solo sui singoli titoli "
+                f"con confluenza volumetrica chiara su <b>TradingView Pro</b>."
+            )
+
+        st.markdown(f"""
+        <div style='background: rgba(15, 23, 42, 0.88); border: 1px solid rgba(56, 189, 248, 0.40); border-radius: 14px; padding: 18px; line-height: 1.68; color: #e2e8f0; font-size: 14.5px; margin-bottom: 18px;'>
+            <div style='font-size: 16px; font-weight: 700; color: #38bdf8; margin-bottom: 10px;'>
+                🧭 Diagnosi Dinamica &amp; Piano Operativo — {hl_borsa} (Saldo HIGN-LOWN: {net_now:+d})
+            </div>
+            <p style='margin-bottom: 10px;'>• {regime_html}</p>
+            <p style='margin-bottom: 0;'>• {azione_hl_html}</p>
+        </div>
+        """, unsafe_allow_html=True)
+
+        # ======================================================================
+        # TABELLE INTERATTIVE CON SALTO DIRETTO A TRADINGVIEW PRO
+        # ======================================================================
+        st.markdown("##### 📋 Titoli Protagonisti dell'Ultima Seduta *(Clicca su una riga per aprire il grafico su TradingView Pro)*")
         t_col1, t_col2 = st.columns(2)
+
         with t_col1:
             st.markdown(f"**🟢 Nuovi Massimi a 52 Settimane ({len(df_nh_today)} titoli)**")
             if not df_nh_today.empty:
-                st.dataframe(df_nh_today.sort_values(by="Var. 1M %", ascending=False), use_container_width=True, hide_index=True, height=280)
+                df_nh_sorted = df_nh_today.sort_values(by="Var. 1M %", ascending=False).reset_index(drop=True)
+                ev_nh = st.dataframe(
+                    df_nh_sorted,
+                    use_container_width=True,
+                    hide_index=True,
+                    height=300,
+                    on_select="rerun",
+                    selection_mode="single-row",
+                    key="hl_table_nh_click"
+                )
+                sel_nh = ev_nh.get("selection", {}).get("rows", []) if isinstance(ev_nh, dict) else getattr(ev_nh.selection, "rows", [])
+                if len(sel_nh) > 0 and sel_nh[0] < len(df_nh_sorted):
+                    tk_jump_nh = str(df_nh_sorted.iloc[sel_nh[0]]["Ticker"])
+                    st.session_state["tv_test_tk"] = tk_jump_nh
+                    naviga_a("🧪 TradingView Pro")
+                    st.rerun()
             else:
                 st.info("Nessun nuovo massimo a 52 settimane nell'ultima seduta.")
+
         with t_col2:
             st.markdown(f"**🔴 Nuovi Minimi a 52 Settimane ({len(df_nl_today)} titoli)**")
             if not df_nl_today.empty:
-                st.dataframe(df_nl_today.sort_values(by="Var. 1M %", ascending=True), use_container_width=True, hide_index=True, height=280)
+                df_nl_sorted = df_nl_today.sort_values(by="Var. 1M %", ascending=True).reset_index(drop=True)
+                ev_nl = st.dataframe(
+                    df_nl_sorted,
+                    use_container_width=True,
+                    hide_index=True,
+                    height=300,
+                    on_select="rerun",
+                    selection_mode="single-row",
+                    key="hl_table_nl_click"
+                )
+                sel_nl = ev_nl.get("selection", {}).get("rows", []) if isinstance(ev_nl, dict) else getattr(ev_nl.selection, "rows", [])
+                if len(sel_nl) > 0 and sel_nl[0] < len(df_nl_sorted):
+                    tk_jump_nl = str(df_nl_sorted.iloc[sel_nl[0]]["Ticker"])
+                    st.session_state["tv_test_tk"] = tk_jump_nl
+                    naviga_a("🧪 TradingView Pro")
+                    st.rerun()
             else:
                 st.info("Nessun nuovo minimo a 52 settimane nell'ultima seduta.")
