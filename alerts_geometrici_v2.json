@@ -663,5 +663,18 @@
     "Regola": "Rottura Livello Orizzontale (28.97)",
     "Soglia_Corpo_Pct": 80,
     "Stato": "ATTIVO"
+  },
+  "UNI.MI_1d_horizontal_51": {
+    "Ticker": "UNI.MI",
+    "Timeframe_Label": "Giornaliero (1D)",
+    "Timeframe": "1d",
+    "Tipo_Geometria": "horizontal",
+    "x0": "2026-11-24",
+    "x1": "2026-12-18",
+    "y0": 27.73,
+    "y1": 27.73,
+    "Regola": "Rottura Livello Orizzontale (27.73)",
+    "Soglia_Corpo_Pct": 80,
+    "Stato": "ATTIVO"
   }
 }
