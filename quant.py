@@ -1335,6 +1335,73 @@ def rileva_choch_bos_fib(df_in, swing_order=5, lookback=180):
         "rr_tp2": rr_tp2
     }
 
+def rileva_inversione_doppio_minimo(df_in, lookback=90, soglia_corpo_pct=65.0):
+    """
+    Rileva il pattern di inversione dal fondo (stile QFIN):
+    1. Discesa con minimo recente (W-Bottom / Doppio Minimo o False Breakdown)
+    2. Massimo intermedio (Neckline / Swing High)
+    3. Rottura decisa della Neckline con candela impulsiva (Marubozu) e volumi in aumento
+    """
+    if df_in is None or len(df_in) < lookback:
+        return {"valido": False}
+
+    sub = df_in.tail(lookback).copy()
+    highs = sub["High"].astype(float).values
+    lows = sub["Low"].astype(float).values
+    opens = sub["Open"].astype(float).values
+    closes = sub["Close"].astype(float).values
+    vols = sub["Volume"].astype(float).values if "Volume" in sub.columns else np.ones(len(sub))
+
+    o_last, h_last, l_last, c_last = float(opens[-1]), float(highs[-1]), float(lows[-1]), float(closes[-1])
+    rng_last = max(1e-6, h_last - l_last)
+    body_pct = ((c_last - o_last) / rng_last) * 100.0
+
+    # 1. Verifica candela impulsiva rialzista nell'ultima seduta
+    if not (c_last > o_last and body_pct >= soglia_corpo_pct):
+        return {"valido": False}
+
+    # 2. Cerca il minimo assoluto negli ultimi 45 giorni (esclusi gli ultimi 3 giorni)
+    finestra_bot = lows[-45:-3]
+    if len(finestra_bot) < 10:
+        return {"valido": False}
+
+    idx_min2_rel = int(np.argmin(finestra_bot))
+    idx_min2 = len(sub) - 45 + idx_min2_rel
+    val_min2 = float(lows[idx_min2])
+
+    # 3. Cerca il massimo intermedio (Neckline) tra il minimo e oggi
+    if idx_min2 >= len(sub) - 3:
+        return {"valido": False}
+
+    zona_neck = highs[idx_min2 + 1 : -1]
+    if len(zona_neck) == 0:
+        return {"valido": False}
+
+    neckline = float(np.max(zona_neck))
+    c_prev = float(closes[-2])
+
+    # 4. La rottura della Neckline deve avvenire oggi (ieri sotto/vicino neckline, oggi chiusura sopra)
+    if not (c_prev <= neckline * 1.005 and c_last > neckline):
+        return {"valido": False}
+
+    # 5. Calcolo RVOL, Stop Loss, Target (Resistenza/POC) e Rapporto R:R
+    vol_med = float(np.mean(vols[-21:-1])) if len(vols) >= 21 else float(np.mean(vols))
+    rvol = round(float(vols[-1]) / max(1.0, vol_med), 2)
+    target_resistenza = float(np.max(highs[:-1]))
+    stop_loss = round(val_min2 * 0.99, 4 if c_last < 10 else 2)
+    rr_ratio = round((target_resistenza - c_last) / max(1e-4, c_last - stop_loss), 2)
+
+    return {
+        "valido": True,
+        "prezzo_attuale": round(c_last, 4 if c_last < 10 else 2),
+        "neckline": round(neckline, 4 if neckline < 10 else 2),
+        "minimo_bottom": round(val_min2, 4 if val_min2 < 10 else 2),
+        "stop_loss": stop_loss,
+        "target_resistenza": round(target_resistenza, 4 if target_resistenza < 10 else 2),
+        "corpo_candela_pct": round(body_pct, 1),
+        "rvol": rvol,
+        "rr": rr_ratio
+    }
     
 @st.cache_data(ttl=900, show_spinner=False)
 def carica_dati_home_live(lista_tickers_alert):
@@ -5661,535 +5728,678 @@ if scelta_modulo == "🚀 Breakout Swing & Higher Low":
         * **Frazione A (Target Rapido 1:4 o GEO-POC):** Viene liquidata al raggiungimento del rapporto **1:4** oppure al primo **GEO-POC** superiore.
         * **Frazione B (Runner ad Oltranza a Rischio Zero):** Appena la Frazione A va a target, lo Stop Loss della Frazione B viene **spostato automaticamente a Break-Even (al prezzo di ingresso)**, lasciando correre il profitto senza rischio fino all'**All-Time High (ATH)**.
         """)
+    tab_brk_singolo, tab_brk_scanner = st.tabs([
+        "🔍 1. Analisi Singolo Ticker & Backtest Continuazione",
+        "🌐 2. Scanner Multi-Paniere Inversioni Bottom + Marubozu (Stile QFIN)"
+    ])
 
-    b_col1, b_col2, b_col3 = st.columns(3)
+    with tab_brk_singolo:
 
-    with b_col1:
-        st.markdown("#### 🗂️ 1. Asset & Finestra Grafico")
-        bt_ticker = st.text_input("Ticker da analizzare:", value="NVDA", key="bt_tk_in").strip().upper()
-        bt_periodo = st.selectbox("Finestra Grafico & Backtest (POC sempre su MAX):", ["1 Anno", "3 Anni", "5 Anni", "Storico Massimo"], index=2, key="bt_per_in")
-        mappa_barre_vis = {"1 Anno": 252, "3 Anni": 756, "5 Anni": 1260, "Storico Massimo": 999999}
-        bt_tf_label = st.selectbox("Timeframe operativo:", ["Giornaliero (Daily)", "Settimanale (Weekly)", "Mensile (Monthly)"], key="bt_tf_sel")
-        bt_tf_attivo = {"Giornaliero (Daily)": "1d", "Settimanale (Weekly)": "1wk", "Mensile (Monthly)": "1mo"}[bt_tf_label]
-
-    with b_col2:
-        st.markdown("#### 💰 2. Filtri Flussi Volumetrici (Smart Money)")
-        bt_min_rvol = st.slider(
-            "🔥 RVOL Minimo Candela Marubozu (x Media 20g):",
-            min_value=0.8, max_value=3.0, value=1.4, step=0.1,
-            help="1.4x significa che la candela di breakout deve avere almeno il +40% di volumi rispetto alla media a 20 giorni.",
-            key="bt_rvol_sl"
-        )
-        bt_min_cmf = st.slider(
-            "💵 Chaikin Money Flow Minimo (CMF 20g):",
-            min_value=-0.10, max_value=0.25, value=0.02, step=0.01,
-            help="Valori > 0 indicano accumulazione istituzionale attiva.",
-            key="bt_cmf_sl"
-        )
-        bt_marubozu_pct = st.slider(
-            "🕯️ Corpo Minimo Candela Marubozu (%):",
-            min_value=60, max_value=95, value=75, step=5,
-            key="bt_maru_pct_sl"
-        )
-
-    with b_col3:
-        st.markdown("#### 🎯 3. Swing, Momentum & Size")
-        bt_swing_order = st.slider("Sensibilità Swing High (Candele dx/sx):", min_value=2, max_value=15, value=5, step=1, key="bt_swing_ord_sl")
-        finestra_regressione = st.slider("Finestra Z-Score:", min_value=20, max_value=100, value=50, step=5, key="bt_win_sl")
-        soglia_zscore = st.slider("Soglia Z-Score Impulso:", min_value=1.0, max_value=3.5, value=1.5, step=0.1, key="bt_z_sl")
-        capitale_iniziale = st.number_input("Capitale ($):", min_value=100, value=10000, step=500, key="bt_cap_in")
-        geo_rischio_pct = st.slider("Rischio per Trade (%):", min_value=0.2, max_value=5.0, value=1.0, step=0.1, key="bt_risk_pct_sel")
-
-    chk_v1, chk_v2, chk_v3 = st.columns(3)
-    with chk_v1:
-        richiedi_sopra_poc = st.checkbox("📊 Richiedi Prezzo SOPRA POC Storico & POC ATH", value=True, key="bt_chk_poc")
-    with chk_v2:
-        richiedi_mom_cross = st.checkbox("🔄 Richiedi Z-Score sopra SMA 9 (Momentum attivo)", value=True, key="bt_chk_mom_cross")
-    with chk_v3:
-        mostra_vp_istogramma = st.checkbox("🏛️ Mostra Istogramma Volume Profile (Dall'ATH)", value=True, key="bt_chk_vp_hist")
-
-    comun_fee = 1.99
-    st.markdown("---")
-    # ==========================================================================
-    # TAB 04: BREAKOUT SWING HIGH (PARTE 2/7 - DOWNLOAD MAX, POC & INDICATORI)
-    # ==========================================================================
-    if st.button("🚀 Avvia Analisi Storica (MAX), POC ATH & Breakout Swing High", type="primary", use_container_width=True, key="bt_btn_start"):
-        with st.spinner(f"Download storico completo (MAX), calcolo POC Storico/ATH e Swing High per {bt_ticker}..."):
-            df_full = yf.download(tickers=bt_ticker, period="max", interval=bt_tf_attivo, auto_adjust=False, multi_level_index=False, progress=False)
-
-        if df_full is not None and len(df_full) > max(finestra_regressione, bt_swing_order * 3):
-            df_full.columns = [str(c).strip() for c in df_full.columns]
-            df_full = df_full.dropna(subset=["Open", "High", "Low", "Close"]).copy()
-
-            # 1. Calcolo POC Storico Assoluto & POC dall'ATH Assoluto sull'intero storico MAX
-            high_full = df_full["High"].astype(float)
-            d_ath_assoluto = high_full.idxmax()
-            val_ath_assoluto = float(high_full.max())
-
-            poc_storico_max, vah_storico_max, val_storico_max, _, _ = calc_vp(df_full, div=150)
-
-            df_da_ath = df_full.loc[d_ath_assoluto:].copy()
-            if len(df_da_ath) < 10:
-                df_da_ath = df_full.tail(15).copy()
-            poc_ath_max, vah_ath_max, val_ath_max, vp_prices_ath, vp_vols_ath = calc_vp(df_da_ath, div=120)
-
-            # Taglio alla finestra selezionata per la visualizzazione grafica e il backtest
-            barre_vis = mappa_barre_vis[bt_periodo]
-            if bt_tf_attivo == "1wk":
-                barre_vis = max(60, barre_vis // 5)
-            elif bt_tf_attivo == "1mo":
-                barre_vis = max(24, barre_vis // 21)
-
-            df_bt = df_full.tail(barre_vis).copy() if len(df_full) > barre_vis else df_full.copy()
-
-            close_series = pd.Series(df_bt["Close"].values.flatten(), index=df_bt.index).astype(float)
-            high_series = pd.Series(df_bt["High"].values.flatten(), index=df_bt.index).astype(float)
-            low_series = pd.Series(df_bt["Low"].values.flatten(), index=df_bt.index).astype(float)
-            open_series = pd.Series(df_bt["Open"].values.flatten(), index=df_bt.index).astype(float)
-            vol_series = pd.Series(df_bt["Volume"].values.flatten(), index=df_bt.index).astype(float) if "Volume" in df_bt.columns else pd.Series(0.0, index=df_bt.index)
-            n_punti = len(df_bt)
-
-            df_bt["Rolling_ATH"] = high_series.cummax()
-
-            # 2. Indicatori Volumetrici Istituzionali (RVOL, CMF 20, OBV)
-            vol_sma20 = vol_series.rolling(20).mean().replace(0, np.nan)
-            df_bt["RVOL"] = (vol_series / vol_sma20).fillna(1.0)
-
-            hl_range = (high_series - low_series).replace(0, np.nan)
-            mf_mult = ((close_series - low_series) - (high_series - close_series)) / hl_range
-            mf_vol = mf_mult.fillna(0.0) * vol_series
-            df_bt["CMF_20"] = (mf_vol.rolling(20).sum() / vol_series.rolling(20).sum().replace(0, np.nan)).fillna(0.0)
-
-            obv_dir = np.sign(close_series.diff().fillna(0.0))
-            df_bt["OBV"] = (obv_dir * vol_series).cumsum()
-            df_bt["OBV_EMA20"] = df_bt["OBV"].ewm(span=20, adjust=False).mean()
-
-            # 3. Calcolo Z-Score & SMA 9 (Cambio Momentum)
-            n = finestra_regressione
-            x = np.arange(n)
-            sum_x, sum_x2 = x.sum(), (x**2).sum()
-            denominatore = n * sum_x2 - (sum_x**2)
-
-            sum_y = close_series.rolling(window=n).sum()
-            sum_y2 = (close_series**2).rolling(window=n).sum()
-            xy_conv = np.convolve(close_series.values, x[::-1], mode="valid")
-            sum_xy = pd.Series(np.nan, index=close_series.index)
-            sum_xy.iloc[n - 1:] = xy_conv
-
-            m_series = (n * sum_xy - sum_x * sum_y) / denominatore
-            q_series = (sum_x2 * sum_y - sum_x * sum_xy) / denominatore
-            prezzi_teorici_series = m_series * n + q_series
-
-            mean_x, var_x = sum_x / n, sum_x2 / n - ((sum_x / n)**2)
-            mean_y, var_y = sum_y / n, sum_y2 / n - ((sum_y / n)**2)
-            cov_xy = sum_xy / n - (mean_x * mean_y)
-
-            var_residui = var_y - (2 * m_series * cov_xy) + (m_series**2 * var_x)
-            std_residui_series = np.sqrt(np.clip(var_residui, 0.00001, None))
-            df_bt["Z_Score"] = ((close_series - prezzi_teorici_series) / std_residui_series).fillna(0.0)
-            df_bt["Z_Score_MA9"] = df_bt["Z_Score"].rolling(9).mean().fillna(0.0)
-            df_bt["Momentum_Cross_Up"] = (df_bt["Z_Score"] > df_bt["Z_Score_MA9"]) & (df_bt["Z_Score"].shift(1) <= df_bt["Z_Score_MA9"].shift(1))
-            # ==================================================================
-            # TAB 04: BREAKOUT SWING HIGH (PARTE 3/7 - SWING HIGH & MARUBOZU)
-            # ==================================================================
-            ord_sw = int(bt_swing_order)
-            sh_tuple = argrelextrema(high_series.values, np.greater_equal, order=ord_sw)
-            sh_indices = np.asarray(sh_tuple).flatten()
-            sh_clean = [int(idx) for k, idx in enumerate(sh_indices) if k == 0 or (int(idx) - int(sh_indices[k - 1])) >= ord_sw]
-
-            segmenti_swing_high = []
-            segnali_breakout_long = {}
-            range_totale = high_series - low_series
-            soglia_maru_dec = float(bt_marubozu_pct) / 100.0
-
-            for idx_sh in sh_clean:
-                val_sh = float(high_series.iloc[idx_sh])
-                dt_start_sh = df_bt.index[idx_sh]
-                dt_end_sh = df_bt.index[-1]
-                rotto_istituzionale = False
-                dt_brk_up = None
-                info_brk_lbl = ""
-
-                for j in range(idx_sh + 1, n_punti):
-                    if float(high_series.iloc[j]) > val_sh:
-                        dt_end_sh = df_bt.index[j]
-                        c_open = float(open_series.iloc[j])
-                        c_close = float(close_series.iloc[j])
-                        rng_c = float(range_totale.iloc[j])
-                        body_c = c_close - c_open
-                        pct_c = (body_c / rng_c) if rng_c > 0 else 0.0
-
-                        rvol_j = float(df_bt["RVOL"].iloc[j])
-                        cmf_j = float(df_bt["CMF_20"].iloc[j])
-
-                        is_maru_bull = (c_close > val_sh) and (body_c > 0) and (pct_c >= soglia_maru_dec)
-                        vol_ok = (rvol_j >= float(bt_min_rvol)) and (cmf_j >= float(bt_min_cmf))
-                        poc_st_ok = (c_close >= poc_storico_max) if (richiedi_sopra_poc and poc_storico_max is not None) else True
-                        poc_ath_ok = (c_close >= poc_ath_max) if (richiedi_sopra_poc and poc_ath_max is not None) else True
-                        mom_ok = bool(df_bt["Z_Score"].iloc[j] > df_bt["Z_Score_MA9"].iloc[j]) if richiedi_mom_cross else True
-
-                        if is_maru_bull and vol_ok and poc_st_ok and poc_ath_ok and mom_ok:
-                            rotto_istituzionale = True
-                            dt_brk_up = df_bt.index[j]
-                            pct_corpo_brk = round(pct_c * 100.0, 1)
-                            info_brk_lbl = f"🔥M {pct_corpo_brk}% | {rvol_j:.1f}x Vol"
-                            finestra_sl = low_series.iloc[max(0, idx_sh):j + 1]
-                            segnali_breakout_long[j] = {
-                                "tipo": "LONG",
-                                "livello": val_sh,
-                                "pct_maru": pct_corpo_brk,
-                                "rvol": round(rvol_j, 2),
-                                "cmf": round(cmf_j, 2),
-                                "stop_loss_base": float(finestra_sl.min())
-                            }
-                        break
-
-                segmenti_swing_high.append({
-                    "x0": dt_start_sh,
-                    "x1": dt_end_sh,
-                    "y": val_sh,
-                    "rotto": rotto_istituzionale,
-                    "dt_brk": dt_brk_up,
-                    "lbl": info_brk_lbl
-                })
-
-            # Calcolo GEO-POC sui picchi di accelerazione Z-Score
-            df_bt["Accelerazione_Geometrica"] = np.where(df_bt["Z_Score"] >= soglia_zscore, 1, 0)
-            linee_poc_momentum = []
-            stato_prec = 0
-            ultimo_idx_inn = -999
-            for i in range(finestra_regressione, n_punti):
-                st_att = df_bt["Accelerazione_Geometrica"].iloc[i]
-                if st_att == 1 and stato_prec == 0 and (i - ultimo_idx_inn) >= 15:
-                    p_poc, _, _, _, _ = calc_vp(df_bt.iloc[i:min(n_punti, i + 35)], div=80)
-                    if p_poc is not None:
-                        linee_poc_momentum.append((df_bt.index[i], float(p_poc)))
-                        ultimo_idx_inn = i
-                stato_prec = st_att
-            # ==================================================================
-            # TAB 04: BREAKOUT SWING HIGH (PARTE 4/7 - MOTORE BACKTEST)
-            # ==================================================================
-            capitale = float(capitale_iniziale)
-            in_posizione = False
-            trade_history = []
-
-            for idx_c in range(finestra_regressione, n_punti):
-                data_corrente = df_bt.index[idx_c]
-                prezzo_apertura = float(df_bt["Open"].iloc[idx_c])
-                prezzo_high = float(df_bt["High"].iloc[idx_c])
-                prezzo_low = float(df_bt["Low"].iloc[idx_c])
-                ath_corrente = float(df_bt["Rolling_ATH"].iloc[idx_c])
-
-                if in_posizione:
-                    if not trade_corrente["frazione_a_chiusa"]:
-                        ha_toccato_poc_sup = False
-                        target_parziale_effettivo = trade_corrente["tp_parziale"]
-                        for _, val_poc in linee_poc_momentum:
-                            if val_poc > trade_corrente["prezzo_ingresso"] and prezzo_high >= val_poc:
-                                target_parziale_effettivo = val_poc
-                                ha_toccato_poc_sup = True
-                                break
-
-                        if prezzo_high >= trade_corrente["tp_parziale"] or ha_toccato_poc_sup:
-                            pnl_a = (target_parziale_effettivo - trade_corrente["prezzo_ingresso"]) * trade_corrente["taglia_frazione"] - (comun_fee * 2)
-                            capitale += pnl_a
-                            trade_corrente["frazione_a_chiusa"] = True
-                            trade_corrente["sl_b"] = trade_corrente["prezzo_ingresso"]
-
-                            trade_history.append({
-                                "Data Ingresso": trade_corrente["data"], "Data Uscita": data_corrente.strftime("%d/%m/%Y"),
-                                "Tipo": "PARZIALE LONG (A)", "Marubozu": f"{trade_corrente['pct_maru']}%",
-                                "RVOL / CMF": f"{trade_corrente['rvol']}x / {trade_corrente['cmf']:+.2f}",
-                                "Prezzo Ingresso": round(trade_corrente["prezzo_ingresso"], 2),
-                                "Stop Loss": round(trade_corrente["sl_a"], 2), "Esito": "TP PARZIALE 1:4 / POC",
-                                "PnL ($)": round(pnl_a, 2), "Capitale ($)": round(capitale, 2)
-                            })
-
-                        elif prezzo_low <= trade_corrente["sl_a"]:
-                            pnl_totale = (trade_corrente["sl_a"] - trade_corrente["prezzo_ingresso"]) * (trade_corrente["taglia_frazione"] * 2) - (comun_fee * 4)
-                            capitale += pnl_totale
-                            trade_history.append({
-                                "Data Ingresso": trade_corrente["data"], "Data Uscita": data_corrente.strftime("%d/%m/%Y"),
-                                "Tipo": "LONG COMPLETO", "Marubozu": f"{trade_corrente['pct_maru']}%",
-                                "RVOL / CMF": f"{trade_corrente['rvol']}x / {trade_corrente['cmf']:+.2f}",
-                                "Prezzo Ingresso": round(trade_corrente["prezzo_ingresso"], 2),
-                                "Stop Loss": round(trade_corrente["sl_a"], 2), "Esito": "STOP LOSS SWING LOW",
-                                "PnL ($)": round(pnl_totale, 2), "Capitale ($)": round(capitale, 2)
-                            })
-                            in_posizione = False
-
+        b_col1, b_col2, b_col3 = st.columns(3)
+    
+        with b_col1:
+            st.markdown("#### 🗂️ 1. Asset & Finestra Grafico")
+            bt_ticker = st.text_input("Ticker da analizzare:", value="NVDA", key="bt_tk_in").strip().upper()
+            bt_periodo = st.selectbox("Finestra Grafico & Backtest (POC sempre su MAX):", ["1 Anno", "3 Anni", "5 Anni", "Storico Massimo"], index=2, key="bt_per_in")
+            mappa_barre_vis = {"1 Anno": 252, "3 Anni": 756, "5 Anni": 1260, "Storico Massimo": 999999}
+            bt_tf_label = st.selectbox("Timeframe operativo:", ["Giornaliero (Daily)", "Settimanale (Weekly)", "Mensile (Monthly)"], key="bt_tf_sel")
+            bt_tf_attivo = {"Giornaliero (Daily)": "1d", "Settimanale (Weekly)": "1wk", "Mensile (Monthly)": "1mo"}[bt_tf_label]
+    
+        with b_col2:
+            st.markdown("#### 💰 2. Filtri Flussi Volumetrici (Smart Money)")
+            bt_min_rvol = st.slider(
+                "🔥 RVOL Minimo Candela Marubozu (x Media 20g):",
+                min_value=0.8, max_value=3.0, value=1.4, step=0.1,
+                help="1.4x significa che la candela di breakout deve avere almeno il +40% di volumi rispetto alla media a 20 giorni.",
+                key="bt_rvol_sl"
+            )
+            bt_min_cmf = st.slider(
+                "💵 Chaikin Money Flow Minimo (CMF 20g):",
+                min_value=-0.10, max_value=0.25, value=0.02, step=0.01,
+                help="Valori > 0 indicano accumulazione istituzionale attiva.",
+                key="bt_cmf_sl"
+            )
+            bt_marubozu_pct = st.slider(
+                "🕯️ Corpo Minimo Candela Marubozu (%):",
+                min_value=60, max_value=95, value=75, step=5,
+                key="bt_maru_pct_sl"
+            )
+    
+        with b_col3:
+            st.markdown("#### 🎯 3. Swing, Momentum & Size")
+            bt_swing_order = st.slider("Sensibilità Swing High (Candele dx/sx):", min_value=2, max_value=15, value=5, step=1, key="bt_swing_ord_sl")
+            finestra_regressione = st.slider("Finestra Z-Score:", min_value=20, max_value=100, value=50, step=5, key="bt_win_sl")
+            soglia_zscore = st.slider("Soglia Z-Score Impulso:", min_value=1.0, max_value=3.5, value=1.5, step=0.1, key="bt_z_sl")
+            capitale_iniziale = st.number_input("Capitale ($):", min_value=100, value=10000, step=500, key="bt_cap_in")
+            geo_rischio_pct = st.slider("Rischio per Trade (%):", min_value=0.2, max_value=5.0, value=1.0, step=0.1, key="bt_risk_pct_sel")
+    
+        chk_v1, chk_v2, chk_v3 = st.columns(3)
+        with chk_v1:
+            richiedi_sopra_poc = st.checkbox("📊 Richiedi Prezzo SOPRA POC Storico & POC ATH", value=True, key="bt_chk_poc")
+        with chk_v2:
+            richiedi_mom_cross = st.checkbox("🔄 Richiedi Z-Score sopra SMA 9 (Momentum attivo)", value=True, key="bt_chk_mom_cross")
+        with chk_v3:
+            mostra_vp_istogramma = st.checkbox("🏛️ Mostra Istogramma Volume Profile (Dall'ATH)", value=True, key="bt_chk_vp_hist")
+    
+        comun_fee = 1.99
+        st.markdown("---")
+        # ==========================================================================
+        # TAB 04: BREAKOUT SWING HIGH (PARTE 2/7 - DOWNLOAD MAX, POC & INDICATORI)
+        # ==========================================================================
+        if st.button("🚀 Avvia Analisi Storica (MAX), POC ATH & Breakout Swing High", type="primary", use_container_width=True, key="bt_btn_start"):
+            with st.spinner(f"Download storico completo (MAX), calcolo POC Storico/ATH e Swing High per {bt_ticker}..."):
+                df_full = yf.download(tickers=bt_ticker, period="max", interval=bt_tf_attivo, auto_adjust=False, multi_level_index=False, progress=False)
+    
+            if df_full is not None and len(df_full) > max(finestra_regressione, bt_swing_order * 3):
+                df_full.columns = [str(c).strip() for c in df_full.columns]
+                df_full = df_full.dropna(subset=["Open", "High", "Low", "Close"]).copy()
+    
+                # 1. Calcolo POC Storico Assoluto & POC dall'ATH Assoluto sull'intero storico MAX
+                high_full = df_full["High"].astype(float)
+                d_ath_assoluto = high_full.idxmax()
+                val_ath_assoluto = float(high_full.max())
+    
+                poc_storico_max, vah_storico_max, val_storico_max, _, _ = calc_vp(df_full, div=150)
+    
+                df_da_ath = df_full.loc[d_ath_assoluto:].copy()
+                if len(df_da_ath) < 10:
+                    df_da_ath = df_full.tail(15).copy()
+                poc_ath_max, vah_ath_max, val_ath_max, vp_prices_ath, vp_vols_ath = calc_vp(df_da_ath, div=120)
+    
+                # Taglio alla finestra selezionata per la visualizzazione grafica e il backtest
+                barre_vis = mappa_barre_vis[bt_periodo]
+                if bt_tf_attivo == "1wk":
+                    barre_vis = max(60, barre_vis // 5)
+                elif bt_tf_attivo == "1mo":
+                    barre_vis = max(24, barre_vis // 21)
+    
+                df_bt = df_full.tail(barre_vis).copy() if len(df_full) > barre_vis else df_full.copy()
+    
+                close_series = pd.Series(df_bt["Close"].values.flatten(), index=df_bt.index).astype(float)
+                high_series = pd.Series(df_bt["High"].values.flatten(), index=df_bt.index).astype(float)
+                low_series = pd.Series(df_bt["Low"].values.flatten(), index=df_bt.index).astype(float)
+                open_series = pd.Series(df_bt["Open"].values.flatten(), index=df_bt.index).astype(float)
+                vol_series = pd.Series(df_bt["Volume"].values.flatten(), index=df_bt.index).astype(float) if "Volume" in df_bt.columns else pd.Series(0.0, index=df_bt.index)
+                n_punti = len(df_bt)
+    
+                df_bt["Rolling_ATH"] = high_series.cummax()
+    
+                # 2. Indicatori Volumetrici Istituzionali (RVOL, CMF 20, OBV)
+                vol_sma20 = vol_series.rolling(20).mean().replace(0, np.nan)
+                df_bt["RVOL"] = (vol_series / vol_sma20).fillna(1.0)
+    
+                hl_range = (high_series - low_series).replace(0, np.nan)
+                mf_mult = ((close_series - low_series) - (high_series - close_series)) / hl_range
+                mf_vol = mf_mult.fillna(0.0) * vol_series
+                df_bt["CMF_20"] = (mf_vol.rolling(20).sum() / vol_series.rolling(20).sum().replace(0, np.nan)).fillna(0.0)
+    
+                obv_dir = np.sign(close_series.diff().fillna(0.0))
+                df_bt["OBV"] = (obv_dir * vol_series).cumsum()
+                df_bt["OBV_EMA20"] = df_bt["OBV"].ewm(span=20, adjust=False).mean()
+    
+                # 3. Calcolo Z-Score & SMA 9 (Cambio Momentum)
+                n = finestra_regressione
+                x = np.arange(n)
+                sum_x, sum_x2 = x.sum(), (x**2).sum()
+                denominatore = n * sum_x2 - (sum_x**2)
+    
+                sum_y = close_series.rolling(window=n).sum()
+                sum_y2 = (close_series**2).rolling(window=n).sum()
+                xy_conv = np.convolve(close_series.values, x[::-1], mode="valid")
+                sum_xy = pd.Series(np.nan, index=close_series.index)
+                sum_xy.iloc[n - 1:] = xy_conv
+    
+                m_series = (n * sum_xy - sum_x * sum_y) / denominatore
+                q_series = (sum_x2 * sum_y - sum_x * sum_xy) / denominatore
+                prezzi_teorici_series = m_series * n + q_series
+    
+                mean_x, var_x = sum_x / n, sum_x2 / n - ((sum_x / n)**2)
+                mean_y, var_y = sum_y / n, sum_y2 / n - ((sum_y / n)**2)
+                cov_xy = sum_xy / n - (mean_x * mean_y)
+    
+                var_residui = var_y - (2 * m_series * cov_xy) + (m_series**2 * var_x)
+                std_residui_series = np.sqrt(np.clip(var_residui, 0.00001, None))
+                df_bt["Z_Score"] = ((close_series - prezzi_teorici_series) / std_residui_series).fillna(0.0)
+                df_bt["Z_Score_MA9"] = df_bt["Z_Score"].rolling(9).mean().fillna(0.0)
+                df_bt["Momentum_Cross_Up"] = (df_bt["Z_Score"] > df_bt["Z_Score_MA9"]) & (df_bt["Z_Score"].shift(1) <= df_bt["Z_Score_MA9"].shift(1))
+                # ==================================================================
+                # TAB 04: BREAKOUT SWING HIGH (PARTE 3/7 - SWING HIGH & MARUBOZU)
+                # ==================================================================
+                ord_sw = int(bt_swing_order)
+                sh_tuple = argrelextrema(high_series.values, np.greater_equal, order=ord_sw)
+                sh_indices = np.asarray(sh_tuple).flatten()
+                sh_clean = [int(idx) for k, idx in enumerate(sh_indices) if k == 0 or (int(idx) - int(sh_indices[k - 1])) >= ord_sw]
+    
+                segmenti_swing_high = []
+                segnali_breakout_long = {}
+                range_totale = high_series - low_series
+                soglia_maru_dec = float(bt_marubozu_pct) / 100.0
+    
+                for idx_sh in sh_clean:
+                    val_sh = float(high_series.iloc[idx_sh])
+                    dt_start_sh = df_bt.index[idx_sh]
+                    dt_end_sh = df_bt.index[-1]
+                    rotto_istituzionale = False
+                    dt_brk_up = None
+                    info_brk_lbl = ""
+    
+                    for j in range(idx_sh + 1, n_punti):
+                        if float(high_series.iloc[j]) > val_sh:
+                            dt_end_sh = df_bt.index[j]
+                            c_open = float(open_series.iloc[j])
+                            c_close = float(close_series.iloc[j])
+                            rng_c = float(range_totale.iloc[j])
+                            body_c = c_close - c_open
+                            pct_c = (body_c / rng_c) if rng_c > 0 else 0.0
+    
+                            rvol_j = float(df_bt["RVOL"].iloc[j])
+                            cmf_j = float(df_bt["CMF_20"].iloc[j])
+    
+                            is_maru_bull = (c_close > val_sh) and (body_c > 0) and (pct_c >= soglia_maru_dec)
+                            vol_ok = (rvol_j >= float(bt_min_rvol)) and (cmf_j >= float(bt_min_cmf))
+                            poc_st_ok = (c_close >= poc_storico_max) if (richiedi_sopra_poc and poc_storico_max is not None) else True
+                            poc_ath_ok = (c_close >= poc_ath_max) if (richiedi_sopra_poc and poc_ath_max is not None) else True
+                            mom_ok = bool(df_bt["Z_Score"].iloc[j] > df_bt["Z_Score_MA9"].iloc[j]) if richiedi_mom_cross else True
+    
+                            if is_maru_bull and vol_ok and poc_st_ok and poc_ath_ok and mom_ok:
+                                rotto_istituzionale = True
+                                dt_brk_up = df_bt.index[j]
+                                pct_corpo_brk = round(pct_c * 100.0, 1)
+                                info_brk_lbl = f"🔥M {pct_corpo_brk}% | {rvol_j:.1f}x Vol"
+                                finestra_sl = low_series.iloc[max(0, idx_sh):j + 1]
+                                segnali_breakout_long[j] = {
+                                    "tipo": "LONG",
+                                    "livello": val_sh,
+                                    "pct_maru": pct_corpo_brk,
+                                    "rvol": round(rvol_j, 2),
+                                    "cmf": round(cmf_j, 2),
+                                    "stop_loss_base": float(finestra_sl.min())
+                                }
+                            break
+    
+                    segmenti_swing_high.append({
+                        "x0": dt_start_sh,
+                        "x1": dt_end_sh,
+                        "y": val_sh,
+                        "rotto": rotto_istituzionale,
+                        "dt_brk": dt_brk_up,
+                        "lbl": info_brk_lbl
+                    })
+    
+                # Calcolo GEO-POC sui picchi di accelerazione Z-Score
+                df_bt["Accelerazione_Geometrica"] = np.where(df_bt["Z_Score"] >= soglia_zscore, 1, 0)
+                linee_poc_momentum = []
+                stato_prec = 0
+                ultimo_idx_inn = -999
+                for i in range(finestra_regressione, n_punti):
+                    st_att = df_bt["Accelerazione_Geometrica"].iloc[i]
+                    if st_att == 1 and stato_prec == 0 and (i - ultimo_idx_inn) >= 15:
+                        p_poc, _, _, _, _ = calc_vp(df_bt.iloc[i:min(n_punti, i + 35)], div=80)
+                        if p_poc is not None:
+                            linee_poc_momentum.append((df_bt.index[i], float(p_poc)))
+                            ultimo_idx_inn = i
+                    stato_prec = st_att
+                # ==================================================================
+                # TAB 04: BREAKOUT SWING HIGH (PARTE 4/7 - MOTORE BACKTEST)
+                # ==================================================================
+                capitale = float(capitale_iniziale)
+                in_posizione = False
+                trade_history = []
+    
+                for idx_c in range(finestra_regressione, n_punti):
+                    data_corrente = df_bt.index[idx_c]
+                    prezzo_apertura = float(df_bt["Open"].iloc[idx_c])
+                    prezzo_high = float(df_bt["High"].iloc[idx_c])
+                    prezzo_low = float(df_bt["Low"].iloc[idx_c])
+                    ath_corrente = float(df_bt["Rolling_ATH"].iloc[idx_c])
+    
+                    if in_posizione:
+                        if not trade_corrente["frazione_a_chiusa"]:
+                            ha_toccato_poc_sup = False
+                            target_parziale_effettivo = trade_corrente["tp_parziale"]
+                            for _, val_poc in linee_poc_momentum:
+                                if val_poc > trade_corrente["prezzo_ingresso"] and prezzo_high >= val_poc:
+                                    target_parziale_effettivo = val_poc
+                                    ha_toccato_poc_sup = True
+                                    break
+    
+                            if prezzo_high >= trade_corrente["tp_parziale"] or ha_toccato_poc_sup:
+                                pnl_a = (target_parziale_effettivo - trade_corrente["prezzo_ingresso"]) * trade_corrente["taglia_frazione"] - (comun_fee * 2)
+                                capitale += pnl_a
+                                trade_corrente["frazione_a_chiusa"] = True
+                                trade_corrente["sl_b"] = trade_corrente["prezzo_ingresso"]
+    
+                                trade_history.append({
+                                    "Data Ingresso": trade_corrente["data"], "Data Uscita": data_corrente.strftime("%d/%m/%Y"),
+                                    "Tipo": "PARZIALE LONG (A)", "Marubozu": f"{trade_corrente['pct_maru']}%",
+                                    "RVOL / CMF": f"{trade_corrente['rvol']}x / {trade_corrente['cmf']:+.2f}",
+                                    "Prezzo Ingresso": round(trade_corrente["prezzo_ingresso"], 2),
+                                    "Stop Loss": round(trade_corrente["sl_a"], 2), "Esito": "TP PARZIALE 1:4 / POC",
+                                    "PnL ($)": round(pnl_a, 2), "Capitale ($)": round(capitale, 2)
+                                })
+    
+                            elif prezzo_low <= trade_corrente["sl_a"]:
+                                pnl_totale = (trade_corrente["sl_a"] - trade_corrente["prezzo_ingresso"]) * (trade_corrente["taglia_frazione"] * 2) - (comun_fee * 4)
+                                capitale += pnl_totale
+                                trade_history.append({
+                                    "Data Ingresso": trade_corrente["data"], "Data Uscita": data_corrente.strftime("%d/%m/%Y"),
+                                    "Tipo": "LONG COMPLETO", "Marubozu": f"{trade_corrente['pct_maru']}%",
+                                    "RVOL / CMF": f"{trade_corrente['rvol']}x / {trade_corrente['cmf']:+.2f}",
+                                    "Prezzo Ingresso": round(trade_corrente["prezzo_ingresso"], 2),
+                                    "Stop Loss": round(trade_corrente["sl_a"], 2), "Esito": "STOP LOSS SWING LOW",
+                                    "PnL ($)": round(pnl_totale, 2), "Capitale ($)": round(capitale, 2)
+                                })
+                                in_posizione = False
+    
+                        else:
+                            if prezzo_high >= ath_corrente:
+                                pnl_b = (ath_corrente - trade_corrente["prezzo_ingresso"]) * trade_corrente["taglia_frazione"] - (comun_fee * 2)
+                                capitale += pnl_b
+                                trade_history.append({
+                                    "Data Ingresso": trade_corrente["data"], "Data Uscita": data_corrente.strftime("%d/%m/%Y"),
+                                    "Tipo": "RUNNER LONG (B)", "Marubozu": f"{trade_corrente['pct_maru']}%",
+                                    "RVOL / CMF": f"{trade_corrente['rvol']}x / {trade_corrente['cmf']:+.2f}",
+                                    "Prezzo Ingresso": round(trade_corrente["prezzo_ingresso"], 2),
+                                    "Stop Loss": round(trade_corrente["sl_b"], 2), "Esito": "TARGET ATH COMPLETATO",
+                                    "PnL ($)": round(pnl_b, 2), "Capitale ($)": round(capitale, 2)
+                                })
+                                in_posizione = False
+                            elif prezzo_low <= trade_corrente["sl_b"]:
+                                pnl_b = (trade_corrente["sl_b"] - trade_corrente["prezzo_ingresso"]) * trade_corrente["taglia_frazione"] - (comun_fee * 2)
+                                capitale += pnl_b
+                                trade_history.append({
+                                    "Data Ingresso": trade_corrente["data"], "Data Uscita": data_corrente.strftime("%d/%m/%Y"),
+                                    "Tipo": "RUNNER LONG (B)", "Marubozu": f"{trade_corrente['pct_maru']}%",
+                                    "RVOL / CMF": f"{trade_corrente['rvol']}x / {trade_corrente['cmf']:+.2f}",
+                                    "Prezzo Ingresso": round(trade_corrente["prezzo_ingresso"], 2),
+                                    "Stop Loss": round(trade_corrente["sl_b"], 2), "Esito": "CHIUSURA BREAK-EVEN",
+                                    "PnL ($)": round(pnl_b, 2), "Capitale ($)": round(capitale, 2)
+                                })
+                                in_posizione = False
+    
+                    if not in_posizione and (idx_c - 1) in segnali_breakout_long:
+                        dati_brk = segnali_breakout_long[idx_c - 1]
+                        distanza_stop = prezzo_apertura - dati_brk["stop_loss_base"]
+    
+                        if distanza_stop > 0:
+                            rischio_monetario = capitale * (geo_rischio_pct / 100)
+                            taglia_totale = rischio_monetario / distanza_stop
+    
+                            if taglia_totale > 0:
+                                trade_corrente = {
+                                    "data": data_corrente.strftime("%d/%m/%Y"), "prezzo_ingresso": prezzo_apertura,
+                                    "pct_maru": dati_brk["pct_maru"],
+                                    "rvol": dati_brk["rvol"],
+                                    "cmf": dati_brk["cmf"],
+                                    "sl_a": dati_brk["stop_loss_base"], "sl_b": dati_brk["stop_loss_base"],
+                                    "tp_parziale": prezzo_apertura + (4.0 * distanza_stop),
+                                    "taglia_frazione": taglia_totale / 2.0, "frazione_a_chiusa": False
+                                }
+                                in_posizione = True
+                # ==================================================================
+                # TAB 04: BREAKOUT SWING HIGH (PARTE 5/7 - CRUSCOTTO KPI LIVE)
+                # ==================================================================
+                p_oggi = float(close_series.iloc[-1])
+                rvol_oggi = float(df_bt["RVOL"].iloc[-1])
+                cmf_oggi = float(df_bt["CMF_20"].iloc[-1])
+                z_last = float(df_bt["Z_Score"].iloc[-1])
+                ma9_last = float(df_bt["Z_Score_MA9"].iloc[-1])
+    
+                st.markdown(f"##### 💰 Radiografia Flussi & Nodi Volumetrici Assoluti (Storico Completo) — **{bt_ticker}** (ATH: `{val_ath_assoluto:.2f}$` il `{d_ath_assoluto.strftime('%d/%m/%Y')}`)")
+                vk1, vk2, vk3, vk4 = st.columns(4)
+                with vk1:
+                    dist_st_pct = ((p_oggi - poc_storico_max) / poc_storico_max * 100.0) if poc_storico_max else 0.0
+                    st.metric(
+                        "🔴 POC Storico Assoluto (MAX)",
+                        f"{poc_storico_max:.2f} $" if poc_storico_max else "N/D",
+                        f"{dist_st_pct:+.2f}% ({'SOPRA Supporto 🟢' if dist_st_pct >= 0 else 'SOTTO Resistenza 🔴'})"
+                    )
+                with vk2:
+                    dist_ath_poc_pct = ((p_oggi - poc_ath_max) / poc_ath_max * 100.0) if poc_ath_max else 0.0
+                    st.metric(
+                        "🔵 POC dall'ATH Assoluto",
+                        f"{poc_ath_max:.2f} $" if poc_ath_max else "N/D",
+                        f"{dist_ath_poc_pct:+.2f}% ({'SOPRA Base ATH 🟢' if dist_ath_poc_pct >= 0 else 'SOTTO Muro ATH 🔴'})"
+                    )
+                with vk3:
+                    st.metric(
+                        "💵 Chaikin Money Flow (20g)",
+                        f"{cmf_oggi:+.2f}",
+                        "🟢 Accumulo Istituzionale" if cmf_oggi > 0.05 else ("🔴 Distribuzione / Deflusso" if cmf_oggi < -0.05 else "⚪ Neutrale")
+                    )
+                with vk4:
+                    st.metric(
+                        "🔥 Volumi Relativi (RVOL)",
+                        f"{rvol_oggi:.2f}x",
+                        f"Z: {z_last:+.2f} vs SMA9: {ma9_last:+.2f}"
+                    )
+    
+                hc_b1, hc_b2 = st.columns([2.6, 1.2])
+                with hc_b1:
+                    st.markdown(f"##### 📊 Mappa POC Storico/ATH, Swing High (Giallo), Marubozu (🔥M) & Volumi — **{bt_ticker}**")
+                with hc_b2:
+                    def _apri_bt_in_tv(sim_bt=bt_ticker):
+                        st.session_state["tv_test_tk"] = sim_bt
+                        st.session_state["menu_navigazione_moduli"] = "🧪 TradingView Pro"
+                        st.session_state["jump_to_modulo"] = "🧪 TradingView Pro"
+                    st.button(f"🧪 Apri {bt_ticker} su TradingView Pro", use_container_width=True, on_click=_apri_bt_in_tv)
+                # ==================================================================
+                # TAB 04: BREAKOUT SWING HIGH (PARTE 6/7 - GRAFICO PANNELLO PREZZO)
+                # ==================================================================
+                fig_bt = make_subplots(
+                    rows=3, cols=1,
+                    shared_xaxes=True,
+                    vertical_spacing=0.05,
+                    row_heights=[0.56, 0.20, 0.24],
+                    subplot_titles=(
+                        f"{bt_ticker} — Candele, POC Storico (Rosso), POC dall'ATH (Azzurro), Swing High & Marubozu",
+                        "📊 Volumi & Accumulazione Istituzionale (Barre Dorate = RVOL ≥ Soglia)",
+                        "🔄 Cambio Momentum: Z-Score (Azzurro) vs SMA 9 (Arancione)"
+                    )
+                )
+    
+                fig_bt.add_trace(grp.Candlestick(
+                    x=df_bt.index, open=open_series, high=high_series,
+                    low=low_series, close=close_series, name=bt_ticker
+                ), row=1, col=1)
+    
+                if poc_storico_max is not None:
+                    fig_bt.add_shape(type="line", x0=df_bt.index.min(), x1=df_bt.index[-1], y0=poc_storico_max, y1=poc_storico_max,
+                                     line=dict(color="#ef4444", width=2.2), row=1, col=1)
+                    fig_bt.add_annotation(x=df_bt.index[-1], y=poc_storico_max, text=f"🔴 POC Storico: {poc_storico_max:.2f}$",
+                                          showarrow=False, xanchor="right", yshift=11, font=dict(color="#ef4444", size=10, weight="bold"),
+                                          bgcolor="rgba(15,23,42,0.88)", row=1, col=1)
+    
+                if poc_ath_max is not None:
+                    shift_ath_lbl = -14 if (poc_storico_max is not None and abs(poc_ath_max - poc_storico_max) < (high_series.max() - low_series.min()) * 0.04) else 11
+                    fig_bt.add_shape(type="line", x0=df_bt.index.min(), x1=df_bt.index[-1], y0=poc_ath_max, y1=poc_ath_max,
+                                     line=dict(color="#38bdf8", width=2.2, dash="dash"), row=1, col=1)
+                    fig_bt.add_annotation(x=df_bt.index[-1], y=poc_ath_max, text=f"🔵 POC ATH ({d_ath_assoluto.strftime('%d/%m/%y')}): {poc_ath_max:.2f}$",
+                                          showarrow=False, xanchor="right", yshift=shift_ath_lbl, font=dict(color="#38bdf8", size=10, weight="bold"),
+                                          bgcolor="rgba(15,23,42,0.88)", row=1, col=1)
+    
+                if mostra_vp_istogramma and vp_vols_ath and max(vp_vols_ath) > 0:
+                    m_v = max(vp_vols_ath)
+                    d_i, d_f = df_bt.index.min(), df_bt.index[-1]
+                    ext_days = max(1, (d_f - d_i).days)
+                    step_k = max(1, len(vp_vols_ath) // 45)
+                    p_min_vis, p_max_vis = float(low_series.min()) * 0.92, float(high_series.max()) * 1.08
+                    for k_vp in range(0, len(vp_vols_ath), step_k):
+                        y0_b = float(vp_prices_ath[k_vp])
+                        if y0_b < p_min_vis or y0_b > p_max_vis:
+                            continue
+                        idx_end_vp = min(k_vp + step_k, len(vp_vols_ath) - 1)
+                        w_days = int(max(1, (float(vp_vols_ath[k_vp]) / m_v) * (ext_days * 0.16)))
+                        in_va = (val_ath_max <= y0_b <= vah_ath_max)
+                        fig_bt.add_shape(
+                            type="rect",
+                            x0=d_i, x1=d_i + pd.Timedelta(days=w_days),
+                            y0=y0_b, y1=float(vp_prices_ath[idx_end_vp]),
+                            fillcolor="rgba(56, 189, 248, 0.20)" if in_va else "rgba(148, 163, 184, 0.08)",
+                            line=dict(width=0), row=1, col=1
+                        )
+    
+                maru_x, maru_y, maru_txt = [], [], []
+                for idx_s, seg_h in enumerate(segmenti_swing_high):
+                    fig_bt.add_trace(grp.Scatter(
+                        x=[seg_h["x0"], seg_h["x1"]],
+                        y=[seg_h["y"], seg_h["y"]],
+                        mode="lines",
+                        line=dict(color="#f59e0b", width=1.6, dash="dot"),
+                        name="Swing High (Gradino)",
+                        showlegend=(idx_s == 0),
+                        hovertemplate=f"Swing High: <b>{seg_h['y']:.2f} $</b><extra></extra>"
+                    ), row=1, col=1)
+    
+                    if seg_h["rotto"] and seg_h["dt_brk"] is not None:
+                        maru_x.append(seg_h["dt_brk"])
+                        maru_y.append(seg_h["y"])
+                        maru_txt.append(seg_h["lbl"])
+    
+                if maru_x:
+                    fig_bt.add_trace(grp.Scatter(
+                        x=maru_x,
+                        y=maru_y,
+                        mode="markers+text",
+                        marker=dict(color="#22c55e", size=11, symbol="triangle-up", line=dict(color="white", width=1)),
+                        text=maru_txt,
+                        textposition="top center",
+                        textfont=dict(color="#22c55e", size=9, weight="bold"),
+                        name="Breakout Marubozu + Volumi + POC"
+                    ), row=1, col=1)
+                # ==================================================================
+                # TAB 04: BREAKOUT SWING HIGH (PARTE 7/7 - VOLUMI, Z-SCORE & LEDGER)
+                # ==================================================================
+                vol_cols = [
+                    "#facc15" if (rv >= bt_min_rvol and c >= o) else ("#089981" if c >= o else "#f23645")
+                    for c, o, rv in zip(close_series, open_series, df_bt["RVOL"])
+                ]
+                fig_bt.add_trace(grp.Bar(
+                    x=df_bt.index, y=vol_series, marker_color=vol_cols, opacity=0.75,
+                    name="Volume (Oro = Picco RVOL)", showlegend=False
+                ), row=2, col=1)
+                fig_bt.add_trace(grp.Scatter(
+                    x=df_bt.index, y=vol_sma20, mode="lines",
+                    line=dict(color="#38bdf8", width=1.3), name="Media Volumi 20g", showlegend=False
+                ), row=2, col=1)
+    
+                fig_bt.add_trace(grp.Scatter(
+                    x=df_bt.index, y=df_bt["Z_Score"], mode="lines",
+                    name="Z-Score", line=dict(color="#38bdf8", width=1.6)
+                ), row=3, col=1)
+    
+                fig_bt.add_trace(grp.Scatter(
+                    x=df_bt.index, y=df_bt["Z_Score_MA9"], mode="lines",
+                    name="SMA 9 (Signal Momentum)", line=dict(color="#f59e0b", width=1.6)
+                ), row=3, col=1)
+    
+                df_cross_up = df_bt[df_bt["Momentum_Cross_Up"]]
+                if not df_cross_up.empty:
+                    fig_bt.add_trace(grp.Scatter(
+                        x=df_cross_up.index, y=df_cross_up["Z_Score"], mode="markers",
+                        marker=dict(color="#22c55e", size=7, symbol="circle"),
+                        name="Cambio Momentum (Z > SMA 9)"
+                    ), row=3, col=1)
+    
+                data_inizio_str = df_bt.index.min().strftime("%Y-%m-%d")
+                data_fine_str = df_bt.index.max().strftime("%Y-%m-%d")
+    
+                fig_bt.add_shape(type="line", x0=data_inizio_str, x1=data_fine_str, y0=2, y1=2,
+                                 line=dict(color="#22c55e", width=1.0, dash="dash"), row=3, col=1, yref="y3")
+                fig_bt.add_shape(type="line", x0=data_inizio_str, x1=data_fine_str, y0=0, y1=0,
+                                 line=dict(color="rgba(255,255,255,0.2)", width=1.0, dash="solid"), row=3, col=1, yref="y3")
+                fig_bt.add_shape(type="line", x0=data_inizio_str, x1=data_fine_str, y0=-2, y1=-2,
+                                 line=dict(color="#ef4444", width=1.0, dash="dash"), row=3, col=1, yref="y3")
+    
+                fig_bt.update_layout(
+                    template="plotly_dark",
+                    height=820,
+                    margin=dict(l=20, r=20, t=30, b=15),
+                    dragmode="pan",
+                    showlegend=True,
+                    legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1)
+                )
+                fig_bt.update_yaxes(title_text=f"Prezzo {bt_ticker} ($)", fixedrange=False, row=1, col=1)
+                fig_bt.update_yaxes(title_text="Volumi", fixedrange=False, row=2, col=1)
+                fig_bt.update_yaxes(title_text="Z-Score & SMA 9", range=[-5.5, 5.5], fixedrange=False, row=3, col=1)
+                fig_bt.update_xaxes(rangeslider_visible=False, fixedrange=False, row=1, col=1)
+                fig_bt.update_xaxes(rangeslider_visible=False, fixedrange=False, row=2, col=1)
+                fig_bt.update_xaxes(rangeslider_visible=False, fixedrange=False, row=3, col=1)
+    
+                applica_crosshair_tv(fig_bt, hovermode="x", sync_all_x=True)
+                st.plotly_chart(fig_bt, use_container_width=True, key="bt_strat_chart_combined", config={"scrollZoom": True})
+    
+    
+                stato_mom_live = "🟢 RIALZISTA (Z-Score sopra SMA 9)" if z_last > ma9_last else "🔴 DEBOLE / RIBASSISTA (Z-Score sotto SMA 9)"
+                resistenze_attive = sorted([s["y"] for s in segmenti_swing_high if not s["rotto"]])
+    
+                lv_c1, lv_c2 = st.columns(2)
+                with lv_c1:
+                    st.info(f"🔄 **Momentum & Flussi Oggi:** {stato_mom_live} | CMF: `{cmf_oggi:+.2f}` | RVOL: `{rvol_oggi:.2f}x`")
+                with lv_c2:
+                    if resistenze_attive:
+                        st.info(f"🟡 **Prossimi Swing High da Rompere con Marubozu + Volumi:** `{', '.join([f'{v:.2f}$' for v in resistenze_attive[:5]])}`")
                     else:
-                        if prezzo_high >= ath_corrente:
-                            pnl_b = (ath_corrente - trade_corrente["prezzo_ingresso"]) * trade_corrente["taglia_frazione"] - (comun_fee * 2)
-                            capitale += pnl_b
-                            trade_history.append({
-                                "Data Ingresso": trade_corrente["data"], "Data Uscita": data_corrente.strftime("%d/%m/%Y"),
-                                "Tipo": "RUNNER LONG (B)", "Marubozu": f"{trade_corrente['pct_maru']}%",
-                                "RVOL / CMF": f"{trade_corrente['rvol']}x / {trade_corrente['cmf']:+.2f}",
-                                "Prezzo Ingresso": round(trade_corrente["prezzo_ingresso"], 2),
-                                "Stop Loss": round(trade_corrente["sl_b"], 2), "Esito": "TARGET ATH COMPLETATO",
-                                "PnL ($)": round(pnl_b, 2), "Capitale ($)": round(capitale, 2)
-                            })
-                            in_posizione = False
-                        elif prezzo_low <= trade_corrente["sl_b"]:
-                            pnl_b = (trade_corrente["sl_b"] - trade_corrente["prezzo_ingresso"]) * trade_corrente["taglia_frazione"] - (comun_fee * 2)
-                            capitale += pnl_b
-                            trade_history.append({
-                                "Data Ingresso": trade_corrente["data"], "Data Uscita": data_corrente.strftime("%d/%m/%Y"),
-                                "Tipo": "RUNNER LONG (B)", "Marubozu": f"{trade_corrente['pct_maru']}%",
-                                "RVOL / CMF": f"{trade_corrente['rvol']}x / {trade_corrente['cmf']:+.2f}",
-                                "Prezzo Ingresso": round(trade_corrente["prezzo_ingresso"], 2),
-                                "Stop Loss": round(trade_corrente["sl_b"], 2), "Esito": "CHIUSURA BREAK-EVEN",
-                                "PnL ($)": round(pnl_b, 2), "Capitale ($)": round(capitale, 2)
-                            })
-                            in_posizione = False
+                        st.success("🟡 **Nessun livello Swing High sopra il prezzo:** Asset sui massimi assoluti del periodo!")
+    
+                st.subheader("📊 Performance Ledger: Breakout Marubozu + POC ATH + Volumi")
+                if trade_history:
+                    df_trades = pd.DataFrame(trade_history)
+                    operazioni_vincenti = df_trades[df_trades["PnL ($)"] > 0]
+                    win_rate = (len(operazioni_vincenti) / len(df_trades)) * 100
+                    ritorno_percentuale = ((capitale - capitale_iniziale) / capitale_iniziale) * 100
+    
+                    c1, c2, c3 = st.columns(3)
+                    with c1:
+                        st.metric("Ritorno Totale Portafoglio", f"{round(ritorno_percentuale, 2)} %", f"Netto: $ {round(capitale - capitale_iniziale, 2)}")
+                    with c2:
+                        st.metric("Affidabilità (Win Rate)", f"{round(win_rate, 2)} %", f"{len(operazioni_vincenti)} su {len(df_trades)} Frazioni Chiuse")
+                    with c3:
+                        st.metric("Capitale Finale Bilancio", f"$ {round(capitale, 2)}", f"Iniziale: $ {capitale_iniziale}")
+    
+                    st.dataframe(df_trades, use_container_width=True, hide_index=True)
+                else:
+                    st.warning("⚠️ Nessun breakout ha superato contemporaneamente i filtri Marubozu + POC Storico/ATH + Volumi. Prova ad abbassare leggermente RVOL o CMF.")
+            else:
+                st.error("❌ Dati storici insufficienti per elaborare l'analisi su questo orizzonte temporale.")
+    with tab_brk_scanner:
+        st.markdown("##### 🌐 Scansiona interi listini a caccia di inversioni dal fondo (Doppio Minimo + Rottura Neckline Marubozu)")
 
-                if not in_posizione and (idx_c - 1) in segnali_breakout_long:
-                    dati_brk = segnali_breakout_long[idx_c - 1]
-                    distanza_stop = prezzo_apertura - dati_brk["stop_loss_base"]
+        q_c1, q_c2, q_c3 = st.columns(3)
+        with q_c1:
+            q_macro = st.selectbox("1️⃣ Macro Mercato:", list(GERARCHIA_MERCATI.keys()), index=0, key="qfin_macro_sel")
+        with q_c2:
+            q_borse = list(GERARCHIA_MERCATI[q_macro].keys())
+            q_borsa = st.selectbox("2️⃣ Borsa / Indice:", q_borse, index=0, key=f"qfin_borsa_{q_macro}")
+        with q_c3:
+            q_caps = GERARCHIA_MERCATI[q_macro][q_borsa]
+            q_cap = st.selectbox("3️⃣ Capitalizzazione:", q_caps, index=0, key=f"qfin_cap_{q_macro}_{q_borsa}")
 
-                    if distanza_stop > 0:
-                        rischio_monetario = capitale * (geo_rischio_pct / 100)
-                        taglia_totale = rischio_monetario / distanza_stop
+        qp1, qp2, qp3, qp4 = st.columns([1.0, 1.0, 1.0, 1.0])
+        with qp1:
+            q_corpo_min = st.slider("🕯️ Corpo Min Marubozu (%):", min_value=55, max_value=90, value=65, step=5, key="qfin_body_sl")
+        with qp2:
+            q_rvol_min = st.slider("🔥 RVOL Minimo (x Media 20g):", min_value=0.8, max_value=3.0, value=1.2, step=0.1, key="qfin_rvol_sl")
+        with qp3:
+            q_max_titoli = st.slider("Max Titoli da Scansionare:", min_value=25, max_value=500, value=150, step=25, key="qfin_max_sl")
+        with qp4:
+            q_capitale = st.number_input("Capitale Conto ($/€):", min_value=500, value=10000, step=500, key="qfin_cap_in")
 
-                        if taglia_totale > 0:
-                            trade_corrente = {
-                                "data": data_corrente.strftime("%d/%m/%Y"), "prezzo_ingresso": prezzo_apertura,
-                                "pct_maru": dati_brk["pct_maru"],
-                                "rvol": dati_brk["rvol"],
-                                "cmf": dati_brk["cmf"],
-                                "sl_a": dati_brk["stop_loss_base"], "sl_b": dati_brk["stop_loss_base"],
-                                "tp_parziale": prezzo_apertura + (4.0 * distanza_stop),
-                                "taglia_frazione": taglia_totale / 2.0, "frazione_a_chiusa": False
-                            }
-                            in_posizione = True
-            # ==================================================================
-            # TAB 04: BREAKOUT SWING HIGH (PARTE 5/7 - CRUSCOTTO KPI LIVE)
-            # ==================================================================
-            p_oggi = float(close_series.iloc[-1])
-            rvol_oggi = float(df_bt["RVOL"].iloc[-1])
-            cmf_oggi = float(df_bt["CMF_20"].iloc[-1])
-            z_last = float(df_bt["Z_Score"].iloc[-1])
-            ma9_last = float(df_bt["Z_Score_MA9"].iloc[-1])
+        q_pan_str, q_pan_lbl = scarica_paniere_universale(q_macro, q_borsa, q_cap)
+        q_custom_in = st.text_input(
+            "Ticker specifici opzionali per test rapido (vuoto = scansiona tutto il paniere):",
+            value="",
+            placeholder="Es: QFIN, NVDA, PYPL, ENEL.MI, STLAM.MI",
+            key="qfin_custom_tk"
+        ).strip().upper()
 
-            st.markdown(f"##### 💰 Radiografia Flussi & Nodi Volumetrici Assoluti (Storico Completo) — **{bt_ticker}** (ATH: `{val_ath_assoluto:.2f}$` il `{d_ath_assoluto.strftime('%d/%m/%Y')}`)")
-            vk1, vk2, vk3, vk4 = st.columns(4)
-            with vk1:
-                dist_st_pct = ((p_oggi - poc_storico_max) / poc_storico_max * 100.0) if poc_storico_max else 0.0
-                st.metric(
-                    "🔴 POC Storico Assoluto (MAX)",
-                    f"{poc_storico_max:.2f} $" if poc_storico_max else "N/D",
-                    f"{dist_st_pct:+.2f}% ({'SOPRA Supporto 🟢' if dist_st_pct >= 0 else 'SOTTO Resistenza 🔴'})"
-                )
-            with vk2:
-                dist_ath_poc_pct = ((p_oggi - poc_ath_max) / poc_ath_max * 100.0) if poc_ath_max else 0.0
-                st.metric(
-                    "🔵 POC dall'ATH Assoluto",
-                    f"{poc_ath_max:.2f} $" if poc_ath_max else "N/D",
-                    f"{dist_ath_poc_pct:+.2f}% ({'SOPRA Base ATH 🟢' if dist_ath_poc_pct >= 0 else 'SOTTO Muro ATH 🔴'})"
-                )
-            with vk3:
-                st.metric(
-                    "💵 Chaikin Money Flow (20g)",
-                    f"{cmf_oggi:+.2f}",
-                    "🟢 Accumulo Istituzionale" if cmf_oggi > 0.05 else ("🔴 Distribuzione / Deflusso" if cmf_oggi < -0.05 else "⚪ Neutrale")
-                )
-            with vk4:
-                st.metric(
-                    "🔥 Volumi Relativi (RVOL)",
-                    f"{rvol_oggi:.2f}x",
-                    f"Z: {z_last:+.2f} vs SMA9: {ma9_last:+.2f}"
-                )
+        st.caption(f"📌 **{q_macro} — {q_borsa} ({q_cap})** | {q_pan_lbl}")
 
-            hc_b1, hc_b2 = st.columns([2.6, 1.2])
-            with hc_b1:
-                st.markdown(f"##### 📊 Mappa POC Storico/ATH, Swing High (Giallo), Marubozu (🔥M) & Volumi — **{bt_ticker}**")
-            with hc_b2:
-                def _apri_bt_in_tv(sim_bt=bt_ticker):
-                    st.session_state["tv_test_tk"] = sim_bt
-                    st.session_state["menu_navigazione_moduli"] = "🧪 TradingView Pro"
-                    st.session_state["jump_to_modulo"] = "🧪 TradingView Pro"
-                st.button(f"🧪 Apri {bt_ticker} su TradingView Pro", use_container_width=True, on_click=_apri_bt_in_tv)
-            # ==================================================================
-            # TAB 04: BREAKOUT SWING HIGH (PARTE 6/7 - GRAFICO PANNELLO PREZZO)
-            # ==================================================================
-            fig_bt = make_subplots(
-                rows=3, cols=1,
-                shared_xaxes=True,
-                vertical_spacing=0.05,
-                row_heights=[0.56, 0.20, 0.24],
-                subplot_titles=(
-                    f"{bt_ticker} — Candele, POC Storico (Rosso), POC dall'ATH (Azzurro), Swing High & Marubozu",
-                    "📊 Volumi & Accumulazione Istituzionale (Barre Dorate = RVOL ≥ Soglia)",
-                    "🔄 Cambio Momentum: Z-Score (Azzurro) vs SMA 9 (Arancione)"
-                )
+        if st.button("🚀 Scansiona Paniere per Inversioni Bottom + Marubozu", type="primary", use_container_width=True, key="btn_run_qfin_scanner"):
+            lista_q_target = (
+                [t.strip().upper() for t in q_custom_in.split(",") if t.strip()]
+                if q_custom_in
+                else [t.strip().upper() for t in q_pan_str.split(",") if t.strip()][:q_max_titoli]
             )
 
-            fig_bt.add_trace(grp.Candlestick(
-                x=df_bt.index, open=open_series, high=high_series,
-                low=low_series, close=close_series, name=bt_ticker
-            ), row=1, col=1)
+            if not lista_q_target:
+                st.error("❌ Nessun ticker trovato nel paniere.")
+                st.stop()
 
-            if poc_storico_max is not None:
-                fig_bt.add_shape(type="line", x0=df_bt.index.min(), x1=df_bt.index[-1], y0=poc_storico_max, y1=poc_storico_max,
-                                 line=dict(color="#ef4444", width=2.2), row=1, col=1)
-                fig_bt.add_annotation(x=df_bt.index[-1], y=poc_storico_max, text=f"🔴 POC Storico: {poc_storico_max:.2f}$",
-                                      showarrow=False, xanchor="right", yshift=11, font=dict(color="#ef4444", size=10, weight="bold"),
-                                      bgcolor="rgba(15,23,42,0.88)", row=1, col=1)
+            risultati_qfin = []
+            barra_q = st.progress(0.0, text="Scansione rotture Neckline con candela impulsiva...")
 
-            if poc_ath_max is not None:
-                shift_ath_lbl = -14 if (poc_storico_max is not None and abs(poc_ath_max - poc_storico_max) < (high_series.max() - low_series.min()) * 0.04) else 11
-                fig_bt.add_shape(type="line", x0=df_bt.index.min(), x1=df_bt.index[-1], y0=poc_ath_max, y1=poc_ath_max,
-                                 line=dict(color="#38bdf8", width=2.2, dash="dash"), row=1, col=1)
-                fig_bt.add_annotation(x=df_bt.index[-1], y=poc_ath_max, text=f"🔵 POC ATH ({d_ath_assoluto.strftime('%d/%m/%y')}): {poc_ath_max:.2f}$",
-                                      showarrow=False, xanchor="right", yshift=shift_ath_lbl, font=dict(color="#38bdf8", size=10, weight="bold"),
-                                      bgcolor="rgba(15,23,42,0.88)", row=1, col=1)
+            for i in range(0, len(lista_q_target), 25):
+                blocco = lista_q_target[i : i + 25]
+                barra_q.progress(min(1.0, (i + len(blocco)) / len(lista_q_target)), text=f"Analisi batch {i + 1}–{min(i + len(blocco), len(lista_q_target))} di {len(lista_q_target)}...")
+                try:
+                    raw_q = yf.download(tickers=blocco, period="6mo", interval="1d", group_by="ticker", auto_adjust=False, threads=False, progress=False)
+                except Exception:
+                    continue
 
-            if mostra_vp_istogramma and vp_vols_ath and max(vp_vols_ath) > 0:
-                m_v = max(vp_vols_ath)
-                d_i, d_f = df_bt.index.min(), df_bt.index[-1]
-                ext_days = max(1, (d_f - d_i).days)
-                step_k = max(1, len(vp_vols_ath) // 45)
-                p_min_vis, p_max_vis = float(low_series.min()) * 0.92, float(high_series.max()) * 1.08
-                for k_vp in range(0, len(vp_vols_ath), step_k):
-                    y0_b = float(vp_prices_ath[k_vp])
-                    if y0_b < p_min_vis or y0_b > p_max_vis:
+                for tk_q in blocco:
+                    try:
+                        df_q = raw_q[tk_q].dropna(subset=["Open", "High", "Low", "Close"]) if isinstance(raw_q.columns, pd.MultiIndex) else raw_q.dropna()
+                        res_q = rileva_inversione_doppio_minimo(df_q, lookback=90, soglia_corpo_pct=float(q_corpo_min))
+
+                        if res_q.get("valido", False) and res_q["rvol"] >= float(q_rvol_min):
+                            rischio_usd = float(q_capitale) * 0.01
+                            dist_sl = max(0.01, res_q["prezzo_attuale"] - res_q["stop_loss"])
+                            taglia_pz = round(rischio_usd / dist_sl, 2)
+
+                            risultati_qfin.append({
+                                "Ticker": tk_q,
+                                "Descrizione": _ottieni_descrizione_ticker(tk_q),
+                                "Prezzo Chiusura": res_q["prezzo_attuale"],
+                                "Neckline Rotta": res_q["neckline"],
+                                "Stop Loss (Minimo)": res_q["stop_loss"],
+                                "Target Resistenza": res_q["target_resistenza"],
+                                "R:R Potenziale": f"1 : {res_q['rr']}",
+                                "Marubozu %": f"{res_q['corpo_candela_pct']}%",
+                                "RVOL": f"{res_q['rvol']}x",
+                                "Taglia (1% Rischio)": taglia_pz
+                            })
+                    except Exception:
                         continue
-                    idx_end_vp = min(k_vp + step_k, len(vp_vols_ath) - 1)
-                    w_days = int(max(1, (float(vp_vols_ath[k_vp]) / m_v) * (ext_days * 0.16)))
-                    in_va = (val_ath_max <= y0_b <= vah_ath_max)
-                    fig_bt.add_shape(
-                        type="rect",
-                        x0=d_i, x1=d_i + pd.Timedelta(days=w_days),
-                        y0=y0_b, y1=float(vp_prices_ath[idx_end_vp]),
-                        fillcolor="rgba(56, 189, 248, 0.20)" if in_va else "rgba(148, 163, 184, 0.08)",
-                        line=dict(width=0), row=1, col=1
+
+            barra_q.empty()
+            st.session_state["qfin_scanner_cache"] = pd.DataFrame(risultati_qfin) if risultati_qfin else pd.DataFrame()
+            st.session_state["qfin_scanner_lbl"] = f"{q_macro} — {q_borsa}"
+
+        # Visualizzazione persistente della tabella e azioni dirette
+        if "qfin_scanner_cache" in st.session_state:
+            df_q_view = st.session_state["qfin_scanner_cache"].copy()
+            if not df_q_view.empty:
+                df_q_view = df_q_view.sort_values(by="RVOL", ascending=False).reset_index(drop=True)
+                st.success(f"✅ Trovati **{len(df_q_view)} setup di inversione** su **{st.session_state.get('qfin_scanner_lbl', '')}**!")
+                st.caption("💡 Seleziona una riga per aprire il grafico su **TradingView Pro** oppure precompilare il ticket **FinecoX**.")
+
+                ev_q = st.dataframe(
+                    df_q_view,
+                    use_container_width=True,
+                    hide_index=True,
+                    on_select="rerun",
+                    selection_mode="single-row",
+                    key="qfin_tabella_interattiva"
+                )
+
+                sel_q = ev_q.get("selection", {}).get("rows", []) if isinstance(ev_q, dict) else getattr(ev_q.selection, "rows", [])
+                idx_q_sel = sel_q[0] if (len(sel_q) > 0 and sel_q[0] < len(df_q_view)) else 0
+                riga_q = df_q_view.iloc[idx_q_sel]
+                tk_sel_q = str(riga_q["Ticker"])
+
+                act_q1, act_q2, act_q3 = st.columns(3)
+                with act_q1:
+                    def _jump_qfin_tv(s_tk=tk_sel_q):
+                        st.session_state["tv_test_tk"] = s_tk
+                        st.session_state["jump_to_modulo"] = "🧪 TradingView Pro"
+                    st.button(f"🧪 Apri {tk_sel_q} su TradingView Pro", type="primary", use_container_width=True, on_click=_jump_qfin_tv, key="btn_qfin_tv")
+
+                with act_q2:
+                    st.button(
+                        f"🇮🇹 Precompila FinecoX ({tk_sel_q})",
+                        use_container_width=True,
+                        key="btn_qfin_oms",
+                        on_click=lambda r=riga_q: invia_a_oms_finecox(
+                            r["Ticker"], r["Prezzo Chiusura"], r["Stop Loss (Minimo)"], r["Target Resistenza"], r["Taglia (1% Rischio)"], "BUY (Long)"
+                        )
                     )
 
-            maru_x, maru_y, maru_txt = [], [], []
-            for idx_s, seg_h in enumerate(segmenti_swing_high):
-                fig_bt.add_trace(grp.Scatter(
-                    x=[seg_h["x0"], seg_h["x1"]],
-                    y=[seg_h["y"], seg_h["y"]],
-                    mode="lines",
-                    line=dict(color="#f59e0b", width=1.6, dash="dot"),
-                    name="Swing High (Gradino)",
-                    showlegend=(idx_s == 0),
-                    hovertemplate=f"Swing High: <b>{seg_h['y']:.2f} $</b><extra></extra>"
-                ), row=1, col=1)
-
-                if seg_h["rotto"] and seg_h["dt_brk"] is not None:
-                    maru_x.append(seg_h["dt_brk"])
-                    maru_y.append(seg_h["y"])
-                    maru_txt.append(seg_h["lbl"])
-
-            if maru_x:
-                fig_bt.add_trace(grp.Scatter(
-                    x=maru_x,
-                    y=maru_y,
-                    mode="markers+text",
-                    marker=dict(color="#22c55e", size=11, symbol="triangle-up", line=dict(color="white", width=1)),
-                    text=maru_txt,
-                    textposition="top center",
-                    textfont=dict(color="#22c55e", size=9, weight="bold"),
-                    name="Breakout Marubozu + Volumi + POC"
-                ), row=1, col=1)
-            # ==================================================================
-            # TAB 04: BREAKOUT SWING HIGH (PARTE 7/7 - VOLUMI, Z-SCORE & LEDGER)
-            # ==================================================================
-            vol_cols = [
-                "#facc15" if (rv >= bt_min_rvol and c >= o) else ("#089981" if c >= o else "#f23645")
-                for c, o, rv in zip(close_series, open_series, df_bt["RVOL"])
-            ]
-            fig_bt.add_trace(grp.Bar(
-                x=df_bt.index, y=vol_series, marker_color=vol_cols, opacity=0.75,
-                name="Volume (Oro = Picco RVOL)", showlegend=False
-            ), row=2, col=1)
-            fig_bt.add_trace(grp.Scatter(
-                x=df_bt.index, y=vol_sma20, mode="lines",
-                line=dict(color="#38bdf8", width=1.3), name="Media Volumi 20g", showlegend=False
-            ), row=2, col=1)
-
-            fig_bt.add_trace(grp.Scatter(
-                x=df_bt.index, y=df_bt["Z_Score"], mode="lines",
-                name="Z-Score", line=dict(color="#38bdf8", width=1.6)
-            ), row=3, col=1)
-
-            fig_bt.add_trace(grp.Scatter(
-                x=df_bt.index, y=df_bt["Z_Score_MA9"], mode="lines",
-                name="SMA 9 (Signal Momentum)", line=dict(color="#f59e0b", width=1.6)
-            ), row=3, col=1)
-
-            df_cross_up = df_bt[df_bt["Momentum_Cross_Up"]]
-            if not df_cross_up.empty:
-                fig_bt.add_trace(grp.Scatter(
-                    x=df_cross_up.index, y=df_cross_up["Z_Score"], mode="markers",
-                    marker=dict(color="#22c55e", size=7, symbol="circle"),
-                    name="Cambio Momentum (Z > SMA 9)"
-                ), row=3, col=1)
-
-            data_inizio_str = df_bt.index.min().strftime("%Y-%m-%d")
-            data_fine_str = df_bt.index.max().strftime("%Y-%m-%d")
-
-            fig_bt.add_shape(type="line", x0=data_inizio_str, x1=data_fine_str, y0=2, y1=2,
-                             line=dict(color="#22c55e", width=1.0, dash="dash"), row=3, col=1, yref="y3")
-            fig_bt.add_shape(type="line", x0=data_inizio_str, x1=data_fine_str, y0=0, y1=0,
-                             line=dict(color="rgba(255,255,255,0.2)", width=1.0, dash="solid"), row=3, col=1, yref="y3")
-            fig_bt.add_shape(type="line", x0=data_inizio_str, x1=data_fine_str, y0=-2, y1=-2,
-                             line=dict(color="#ef4444", width=1.0, dash="dash"), row=3, col=1, yref="y3")
-
-            fig_bt.update_layout(
-                template="plotly_dark",
-                height=820,
-                margin=dict(l=20, r=20, t=30, b=15),
-                dragmode="pan",
-                showlegend=True,
-                legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1)
-            )
-            fig_bt.update_yaxes(title_text=f"Prezzo {bt_ticker} ($)", fixedrange=False, row=1, col=1)
-            fig_bt.update_yaxes(title_text="Volumi", fixedrange=False, row=2, col=1)
-            fig_bt.update_yaxes(title_text="Z-Score & SMA 9", range=[-5.5, 5.5], fixedrange=False, row=3, col=1)
-            fig_bt.update_xaxes(rangeslider_visible=False, fixedrange=False, row=1, col=1)
-            fig_bt.update_xaxes(rangeslider_visible=False, fixedrange=False, row=2, col=1)
-            fig_bt.update_xaxes(rangeslider_visible=False, fixedrange=False, row=3, col=1)
-
-            applica_crosshair_tv(fig_bt, hovermode="x", sync_all_x=True)
-            st.plotly_chart(fig_bt, use_container_width=True, key="bt_strat_chart_combined", config={"scrollZoom": True})
-
-
-            stato_mom_live = "🟢 RIALZISTA (Z-Score sopra SMA 9)" if z_last > ma9_last else "🔴 DEBOLE / RIBASSISTA (Z-Score sotto SMA 9)"
-            resistenze_attive = sorted([s["y"] for s in segmenti_swing_high if not s["rotto"]])
-
-            lv_c1, lv_c2 = st.columns(2)
-            with lv_c1:
-                st.info(f"🔄 **Momentum & Flussi Oggi:** {stato_mom_live} | CMF: `{cmf_oggi:+.2f}` | RVOL: `{rvol_oggi:.2f}x`")
-            with lv_c2:
-                if resistenze_attive:
-                    st.info(f"🟡 **Prossimi Swing High da Rompere con Marubozu + Volumi:** `{', '.join([f'{v:.2f}$' for v in resistenze_attive[:5]])}`")
-                else:
-                    st.success("🟡 **Nessun livello Swing High sopra il prezzo:** Asset sui massimi assoluti del periodo!")
-
-            st.subheader("📊 Performance Ledger: Breakout Marubozu + POC ATH + Volumi")
-            if trade_history:
-                df_trades = pd.DataFrame(trade_history)
-                operazioni_vincenti = df_trades[df_trades["PnL ($)"] > 0]
-                win_rate = (len(operazioni_vincenti) / len(df_trades)) * 100
-                ritorno_percentuale = ((capitale - capitale_iniziale) / capitale_iniziale) * 100
-
-                c1, c2, c3 = st.columns(3)
-                with c1:
-                    st.metric("Ritorno Totale Portafoglio", f"{round(ritorno_percentuale, 2)} %", f"Netto: $ {round(capitale - capitale_iniziale, 2)}")
-                with c2:
-                    st.metric("Affidabilità (Win Rate)", f"{round(win_rate, 2)} %", f"{len(operazioni_vincenti)} su {len(df_trades)} Frazioni Chiuse")
-                with c3:
-                    st.metric("Capitale Finale Bilancio", f"$ {round(capitale, 2)}", f"Iniziale: $ {capitale_iniziale}")
-
-                st.dataframe(df_trades, use_container_width=True, hide_index=True)
+                with act_q3:
+                    if st.button("📲 Invia Segnali su Telegram", use_container_width=True, key="btn_qfin_tg"):
+                        righe_tg_q = [f"🚀 <b>SCANNER INVERSIONI BOTTOM + MARUBOZU ({st.session_state.get('qfin_scanner_lbl', '')})</b>\n"]
+                        for _, r_tg in df_q_view.head(8).iterrows():
+                            tk_c = str(r_tg["Ticker"]).replace(".MI", "").replace("-USD", "")
+                            righe_tg_q.append(
+                                f"• <b>#{tk_c}</b> — Close: <code>{r_tg['Prezzo Chiusura']}</code> (Neckline: <code>{r_tg['Neckline Rotta']}</code>)\n"
+                                f"   ▪️ SL: <code>{r_tg['Stop Loss (Minimo)']}</code> | TP: <code>{r_tg['Target Resistenza']}</code> ({r_tg['R:R Potenziale']}) | Marubozu: {r_tg['Marubozu %']} | RVOL: {r_tg['RVOL']}"
+                            )
+                        if invia_messaggio_telegram_sbloccato(T_ID, "\n".join(righe_tg_q)):
+                            st.success("✅ Setup inviati su Telegram!")
+                        else:
+                            st.error("❌ Invio fallito: verifica TELEGRAM_TOKEN.")
             else:
-                st.warning("⚠️ Nessun breakout ha superato contemporaneamente i filtri Marubozu + POC Storico/ATH + Volumi. Prova ad abbassare leggermente RVOL o CMF.")
-        else:
-            st.error("❌ Dati storici insufficienti per elaborare l'analisi su questo orizzonte temporale.")
-
+                st.info("Nessun titolo del paniere ha rotto oggi una Neckline con candela Marubozu. Prova ad abbassare leggermente il corpo minimo (es. 60%) o RVOL (es. 1.0x).")
 # ==============================================================================
 # MODULO: STRATEGIA SMC — CHoCH + BOS + FIBONACCI OTE (2 SEZIONI SEPARATE)
 # ==============================================================================
