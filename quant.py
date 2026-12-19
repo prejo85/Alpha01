@@ -12852,52 +12852,48 @@ if scelta_modulo == "🌍 Scanner Globale Indici & Ampiezza (RSP / SPY)":
                 )
                 applica_crosshair_tv(fig_rot, hovermode="x", sync_all_x=True)
                 st.plotly_chart(fig_rot, use_container_width=True, key="chart_rsp_spy_rotation", config={"scrollZoom": True})
+
 # ==============================================================================
-# MODULO: SWING-TO-SWING VOLUME PROFILE + PROIEZIONE POC INVIOLATI FINO A OGGI
+# MODULO: SWING-TO-SWING VOLUME PROFILE + WIN RATE ACCUMULO SANO VS PISAC
 # ==============================================================================
 if scelta_modulo == "📊 Swing-to-Swing Volume Profile":
 
-    st.subheader("📊 Swing-to-Swing Volume Profile & Proiezione POC Inviolati (Naked POC)")
+    st.subheader("📊 Swing-to-Swing Volume Profile — Proiezione POC & Win Rate Statistico")
 
-    with st.expander("📖 Guida Operativa: Volumi Inside-Leg & Proiezione POC Vergini fino a Oggi", expanded=True):
+    with st.expander("📖 Guida Operativa: Volumi Inside-Leg, Proiezione & Win Rate Accumulo vs PISAC", expanded=False):
         st.markdown("""
-        ### 🎯 Cosa fa questo studio?
-        Seziona il grafico in **singole gambe direzionali** (ogni rialzo e ogni discesa alternata) e calcola il **POC** e l'istogramma volumetrico all'interno di ciascuna onda, **proiettando fino a oggi i POC mai più ritestati**:
-
-        * **🧲 Proiezione Orizzontale POC Vergini (Linee Tratteggiate fino a Oggi):** Se dopo la chiusura di una gamba il prezzo non ha mai più toccato quel livello POC, la linea viene estesa fino alla candela attuale perché funge da **magnete di liquidità** (supporto se sotto il prezzo, resistenza se sopra).
-        * **🟢 Gamba di Salita (Rally):**
-          * **POC nella metà bassa (`< 45%`):** **Accumulo Sano** — i compratori hanno caricato alla base e difendono il trend.
-          * **POC nella metà alta (`> 55%`):** **Prese di Profitto (PISAC) / Distribuzione** — i volumi sono rimasti in cima (rischio ritracciamento).
-        * **🔴 Gamba di Discesa (Drop):**
-          * **POC nella metà bassa (`< 45%`):** **Capitolazione / Assorbimento** — i compratori hanno assorbito l'offerta sul fondo.
-          * **POC nella metà alta (`> 55%`):** **Vendite Forti in Alto** — resistenza pesante sopra la testa.
+        ### 🎯 Cosa mostra questo studio?
+        * **Segmento Solido (dentro la gamba):** Il POC calcolato esclusivamente sui volumi scambiati durante quella singola onda di salita o discesa.
+        * **Linea Tratteggiata verso Destra:** Proietta quel POC nel futuro **finché una candela successiva non lo incontra** (`Low <= POC <= High`), fermandosi sul pallino di impatto oppure arrivando fino a oggi se è ancora vergine (`🧲`).
+        * **Statistica Win Rate (Accumulo Sano vs PISAC):** Analizza **tutte le gambe storiche dei 5 anni** per misurare quante volte un POC con **Accumulo Sano** (POC nella metà bassa del rally) genera un rimbalzo al primo ritest rispetto a un **PISAC** (POC nella metà alta del rally).
         """)
 
     sv_c1, sv_c2, sv_c3, sv_c4 = st.columns([1.2, 1.1, 1.1, 1.0])
     with sv_c1:
-        sv_ticker = st.text_input("Ticker da Analizzare:", value="NVDA", key="sv_vp_tk_in").strip().upper()
+        sv_ticker = st.text_input("Ticker da Analizzare:", value="LDO.MI", key="sv_vp_tk_in").strip().upper()
     with sv_c2:
         sv_tf_lbl = st.selectbox("Timeframe:", ["Giornaliero (1D)", "Settimanale (1W)"], index=0, key="sv_vp_tf_sel")
         sv_tf = "1d" if "1D" in sv_tf_lbl else "1wk"
     with sv_c3:
-        sv_per_lbl = st.selectbox("Finestra Storica:", ["6 Mesi", "1 Anno", "2 Anni", "3 Anni"], index=1, key="sv_vp_per_sel")
+        sv_per_lbl = st.selectbox("Finestra Grafico:", ["6 Mesi", "1 Anno", "2 Anni", "3 Anni"], index=1, key="sv_vp_per_sel")
         sv_bars_map = {"6 Mesi": 126, "1 Anno": 252, "2 Anni": 504, "3 Anni": 756}
     with sv_c4:
         sv_order = st.slider("Sensibilità Swing (Candele):", min_value=3, max_value=15, value=6, step=1, key="sv_vp_ord_sl")
 
     sv_o1, sv_o2, sv_o3, sv_o4 = st.columns(4)
     with sv_o1:
-        sv_max_gambe = st.slider("Max Gambe Recenti:", min_value=4, max_value=20, value=10, step=1, key="sv_vp_max_legs")
+        sv_max_gambe = st.slider("Max Gambe sul Grafico:", min_value=4, max_value=20, value=10, step=1, key="sv_vp_max_legs")
     with sv_o2:
         sv_mostra_hist = st.checkbox("📊 Istogrammi Inside-Leg", value=True, key="sv_vp_chk_hist")
     with sv_o3:
         sv_mostra_zig = st.checkbox("📐 Zig-Zag Strutturale", value=True, key="sv_vp_chk_zig")
     with sv_o4:
-        sv_proietta_virgin = st.checkbox("🧲 Proietta POC Inviolati fino a Oggi", value=True, key="sv_vp_chk_virgin")
+        sv_proietta_tutti = st.checkbox("🎯 Proietta POC fino al Tocco", value=True, key="sv_vp_chk_touch")
 
-    def _estrai_gambe_alternate(df_in, order_sw=6, max_legs=10):
+    def _estrai_gambe_con_tocco(df_in, order_sw=6):
         highs = df_in["High"].astype(float).values
         lows = df_in["Low"].astype(float).values
+        closes = df_in["Close"].astype(float).values
         n = len(df_in)
         if n < order_sw * 3:
             return []
@@ -12905,11 +12901,7 @@ if scelta_modulo == "📊 Swing-to-Swing Volume Profile":
         sh_raw = argrelextrema(highs, np.greater_equal, order=order_sw)[0]
         sl_raw = argrelextrema(lows, np.less_equal, order=order_sw)[0]
 
-        punti = []
-        for i in sh_raw:
-            punti.append((int(i), "H", float(highs[i])))
-        for i in sl_raw:
-            punti.append((int(i), "L", float(lows[i])))
+        punti = [(int(i), "H", float(highs[i])) for i in sh_raw] + [(int(i), "L", float(lows[i])) for i in sl_raw]
         punti.sort(key=lambda x: x[0])
 
         alternati = []
@@ -12921,9 +12913,8 @@ if scelta_modulo == "📊 Swing-to-Swing Volume Profile":
                 if tipo_p == last_tipo:
                     if (tipo_p == "H" and val_p >= last_val) or (tipo_p == "L" and val_p <= last_val):
                         alternati[-1] = [idx_p, tipo_p, val_p]
-                else:
-                    if (idx_p - last_idx) >= 2:
-                        alternati.append([idx_p, tipo_p, val_p])
+                elif (idx_p - last_idx) >= 2:
+                    alternati.append([idx_p, tipo_p, val_p])
 
         if len(alternati) < 2:
             return []
@@ -12959,36 +12950,54 @@ if scelta_modulo == "📊 Swing-to-Swing Volume Profile":
             is_rally = (t0 == "L" and t1 == "H")
             in_corso = (i1 == n - 1)
 
-            # Verifica se il POC è rimasto INVIOLATO (Naked POC) nelle candele successive alla gamba
-            if in_corso:
-                virgin_poc = True
+            idx_touch = None
+            var_post_5g = None
+            reazione_lbl = "🧲 Mai Toccato (Vergine)"
+            if not in_corso:
+                for j in range(i1 + 1, n):
+                    if lows[j] <= poc_val <= highs[j]:
+                        idx_touch = j
+                        j_fut = min(n - 1, j + 5)
+                        var_post_5g = float(((closes[j_fut] - poc_val) / poc_val) * 100.0)
+                        dt_t = df_in.index[j].strftime("%d/%m/%y")
+                        if var_post_5g >= 1.0:
+                            reazione_lbl = f"🟢 Rimbalzo +{var_post_5g:.1f}% ({dt_t})"
+                        elif var_post_5g <= -1.0:
+                            reazione_lbl = f"🔴 Respinto / Rotto {var_post_5g:.1f}% ({dt_t})"
+                        else:
+                            reazione_lbl = f"🟡 Laterale {var_post_5g:+.1f}% ({dt_t})"
+                        break
             else:
-                df_dopo = df_in.iloc[i1 + 1 :]
-                if df_dopo.empty:
-                    virgin_poc = True
-                else:
-                    toccato = ((df_dopo["Low"].astype(float) <= poc_val) & (df_dopo["High"].astype(float) >= poc_val)).any()
-                    virgin_poc = not bool(toccato)
+                reazione_lbl = "⚡ Gamba in Corso"
 
+            virgin_poc = (idx_touch is None)
+            d_end_proj = df_in.index[idx_touch] if idx_touch is not None else df_in.index[-1]
             var_pct = ((v1 - v0) / v0) * 100.0 if v0 > 0 else 0.0
+
             if is_rally:
                 if pos_rel_pct < 45.0:
+                    cat_code = "ACCUMULO"
                     diagnosi = "🟢 Accumulo Sano (POC Basso)"
                     colore_poc = "#22c55e"
                 elif pos_rel_pct > 55.0:
+                    cat_code = "PISAC"
                     diagnosi = "🟠 Prese Profitto / PISAC (POC Alto)"
                     colore_poc = "#f59e0b"
                 else:
+                    cat_code = "RALLY_EQ"
                     diagnosi = "🔵 Rally Equilibrato (POC Centrale)"
                     colore_poc = "#38bdf8"
             else:
                 if pos_rel_pct < 45.0:
+                    cat_code = "ASSORBIMENTO"
                     diagnosi = "🟣 Capitolazione / Assorbimento (POC Basso)"
                     colore_poc = "#a855f7"
                 elif pos_rel_pct > 55.0:
+                    cat_code = "VENDITE_ALTE"
                     diagnosi = "🔴 Vendite Forti / Resistenza (POC Alto)"
                     colore_poc = "#ef4444"
                 else:
+                    cat_code = "DROP_EQ"
                     diagnosi = "⚪ Discesa Equilibrata (POC Centrale)"
                     colore_poc = "#94a3b8"
 
@@ -12996,8 +13005,12 @@ if scelta_modulo == "📊 Swing-to-Swing Volume Profile":
                 "num": k + 1,
                 "tipo": "🟢 RALLY" if is_rally else "🔴 DROP",
                 "is_rally": is_rally,
+                "cat_code": cat_code,
                 "i0": i0, "i1": i1,
                 "d0": df_in.index[i0], "d1": df_in.index[i1],
+                "d_proj": d_end_proj,
+                "idx_touch": idx_touch,
+                "var_post_5g": var_post_5g,
                 "v0": v0, "v1": v1,
                 "var_pct": round(var_pct, 2),
                 "poc": poc_val,
@@ -13005,6 +13018,7 @@ if scelta_modulo == "📊 Swing-to-Swing Volume Profile":
                 "val": float(val_l),
                 "pos_rel_pct": round(pos_rel_pct, 1),
                 "diagnosi": diagnosi,
+                "reazione": reazione_lbl,
                 "colore_poc": colore_poc,
                 "prices": pr_l,
                 "vols": vl_l,
@@ -13012,10 +13026,10 @@ if scelta_modulo == "📊 Swing-to-Swing Volume Profile":
                 "virgin_poc": virgin_poc
             })
 
-        return gambe[-max_legs:]
+        return gambe
 
     if st.button("📊 Calcola Swing-to-Swing Volume Profile", type="primary", use_container_width=True, key="btn_run_sw_vp"):
-        with st.spinner(f"Segmentazione gambe Swing e tracciamento POC inviolati per {sv_ticker}..."):
+        with st.spinner(f"Analisi gambe Swing, reazioni ai POC e backtest 5Y per {sv_ticker}..."):
             df_sv = yf.download(tickers=sv_ticker, period="5y", interval=sv_tf, auto_adjust=False, multi_level_index=False, progress=False)
 
         if df_sv is None or df_sv.empty or len(df_sv) < 40:
@@ -13025,45 +13039,36 @@ if scelta_modulo == "📊 Swing-to-Swing Volume Profile":
         df_sv.columns = [str(c).strip() for c in df_sv.columns]
         df_sv = df_sv.dropna(subset=["Open", "High", "Low", "Close", "Volume"]).copy()
 
+        # 1. Calcola statistiche su TUTTO lo storico (5 anni) per avere un campione solido
+        gambe_all_5y = _estrai_gambe_con_tocco(df_sv, order_sw=sv_order)
+
+        # 2. Estrae le gambe sulla finestra visiva selezionata per il grafico
         n_vis = sv_bars_map[sv_per_lbl] if sv_tf == "1d" else max(40, sv_bars_map[sv_per_lbl] // 5)
         df_sv_plot = df_sv.tail(n_vis).copy()
-        gambe_rilevate = _estrai_gambe_alternate(df_sv_plot, order_sw=sv_order, max_legs=sv_max_gambe)
+        gambe_vis = _estrai_gambe_con_tocco(df_sv_plot, order_sw=sv_order)[-sv_max_gambe:]
 
-        if not gambe_rilevate:
-            st.warning("⚠️ Nessuna gamba Swing rilevata con questi parametri. Prova a ridurre la sensibilità Swing.")
+        if not gambe_vis:
+            st.warning("⚠️ Nessuna gamba Swing rilevata. Prova a ridurre la sensibilità Swing.")
             st.stop()
 
         dec_sv = 4 if ("=X" in sv_ticker or ("-USD" in sv_ticker and float(df_sv_plot["Close"].iloc[-1]) < 10)) else 2
         p_attuale_sv = float(df_sv_plot["Close"].iloc[-1])
-        d_oggi_sv = df_sv_plot.index[-1]
 
-        g_att = gambe_rilevate[-1]
-        poc_vergini_prec = [g for g in gambe_rilevate[:-1] if g["virgin_poc"]]
-
-        # Trova i POC vergini più vicini sopra (Resistenza) e sotto (Supporto) al prezzo attuale
-        supp_vergini = sorted([g for g in poc_vergini_prec if g["poc"] <= p_attuale_sv], key=lambda x: x["poc"], reverse=True)
-        res_vergini = sorted([g for g in poc_vergini_prec if g["poc"] > p_attuale_sv], key=lambda x: x["poc"])
+        g_att = gambe_vis[-1]
+        poc_vergini_prec = [g for g in gambe_vis[:-1] if g["virgin_poc"]]
+        n_toccati = sum(1 for g in gambe_vis[:-1] if g["idx_touch"] is not None)
 
         k1, k2, k3, k4 = st.columns(4)
         with k1:
             st.metric("Gamba Attuale", f"{g_att['tipo']} ({g_att['var_pct']:+.1f}%)", g_att["diagnosi"].split(" (")[0])
         with k2:
-            st.metric("POC Gamba Attuale", f"{g_att['poc']:.{dec_sv}f}", f"Posizione: {g_att['pos_rel_pct']}% della gamba")
+            st.metric("POC Gamba Attuale", f"{g_att['poc']:.{dec_sv}f}", f"Posizione: {g_att['pos_rel_pct']}%")
         with k3:
-            if supp_vergini:
-                s_near = supp_vergini[0]
-                dist_s = ((p_attuale_sv - s_near["poc"]) / p_attuale_sv) * 100.0
-                st.metric("🟢 Supporto POC Inviolato", f"{s_near['poc']:.{dec_sv}f}", f"-{dist_s:.2f}% (Gamba #{s_near['num']})")
-            else:
-                st.metric("🟢 Supporto POC Inviolato", "Nessuno sotto", "Tutti ritestati", delta_color="off")
+            st.metric("POC Ritestati sul Grafico", f"{n_toccati} su {max(0, len(gambe_vis)-1)}", "Fermati al primo tocco")
         with k4:
-            if res_vergini:
-                r_near = res_vergini[0]
-                dist_r = ((r_near["poc"] - p_attuale_sv) / p_attuale_sv) * 100.0
-                st.metric("🔴 Resistenza POC Inviolata", f"{r_near['poc']:.{dec_sv}f}", f"+{dist_r:.2f}% (Gamba #{r_near['num']})")
-            else:
-                st.metric("🔴 Resistenza POC Inviolata", "Nessuna sopra", "Via libera sopra", delta_color="off")
+            st.metric("POC Ancora Vergini (Oggi)", f"{len(poc_vergini_prec)}", "Proiettati fino a oggi")
 
+        # --- GRAFICO PRINCIPALE ---
         fig_sv = grp.Figure()
         fig_sv.add_trace(grp.Candlestick(
             x=df_sv_plot.index,
@@ -13075,17 +13080,19 @@ if scelta_modulo == "📊 Swing-to-Swing Volume Profile":
         ))
 
         if sv_mostra_zig:
-            zx = [gambe_rilevate[0]["d0"]] + [g["d1"] for g in gambe_rilevate]
-            zy = [gambe_rilevate[0]["v0"]] + [g["v1"] for g in gambe_rilevate]
+            zx = [gambe_vis[0]["d0"]] + [g["d1"] for g in gambe_vis]
+            zy = [gambe_vis[0]["v0"]] + [g["v1"] for g in gambe_vis]
             fig_sv.add_trace(grp.Scatter(
                 x=zx, y=zy, mode="lines+markers",
-                line=dict(color="rgba(255, 255, 255, 0.40)", width=1.4, dash="dot"),
-                marker=dict(size=6, color="#f8fafc"),
+                line=dict(color="rgba(255, 255, 255, 0.35)", width=1.3, dash="dot"),
+                marker=dict(size=5, color="#f8fafc"),
                 name="Struttura Swing"
             ))
 
-        for g in gambe_rilevate:
-            d_start, d_end = g["d0"], g["d1"]
+        touch_x, touch_y, touch_cols, touch_txt = [], [], [], []
+
+        for g in gambe_vis:
+            d_start, d_end, d_proj = g["d0"], g["d1"], g["d_proj"]
             dur_days = max(1, (d_end - d_start).days)
 
             if sv_mostra_hist and g["vols"] and max(g["vols"]) > 0:
@@ -13105,7 +13112,6 @@ if scelta_modulo == "📊 Swing-to-Swing Volume Profile":
                         line=dict(width=0)
                     )
 
-            # Segmento POC solido dentro la propria gamba
             fig_sv.add_shape(
                 type="line",
                 x0=d_start, x1=d_end,
@@ -13113,34 +13119,41 @@ if scelta_modulo == "📊 Swing-to-Swing Volume Profile":
                 line=dict(color=g["colore_poc"], width=2.6)
             )
 
-            # Proiezione orizzontale tratteggiata fino a OGGI se il POC è rimasto inviolato
-            if sv_proietta_virgin and g["virgin_poc"] and not g["in_corso"]:
+            if sv_proietta_tutti and not g["in_corso"] and d_proj > d_end:
                 fig_sv.add_shape(
                     type="line",
-                    x0=d_end, x1=d_oggi_sv,
+                    x0=d_end, x1=d_proj,
                     y0=g["poc"], y1=g["poc"],
-                    line=dict(color=g["colore_poc"], width=1.7, dash="dash")
+                    line=dict(color=g["colore_poc"], width=1.6, dash="dash")
                 )
+
+            if g["idx_touch"] is not None:
+                touch_x.append(d_proj)
+                touch_y.append(g["poc"])
+                touch_cols.append(g["colore_poc"])
+                touch_txt.append(f"POC #{g['num']}: {g['poc']:.{dec_sv}f} → {g['reazione']}")
+            elif not g["in_corso"]:
                 fig_sv.add_annotation(
-                    x=d_oggi_sv, y=g["poc"],
+                    x=d_proj, y=g["poc"],
                     text=f"🧲 POC #{g['num']} Vergine: {g['poc']:.{dec_sv}f}",
                     showarrow=False, xanchor="right", yshift=10,
                     font=dict(color=g["colore_poc"], size=9.5, weight="bold"),
-                    bgcolor="rgba(15, 23, 42, 0.92)",
-                    bordercolor=g["colore_poc"], borderwidth=1
+                    bgcolor="rgba(15, 23, 42, 0.90)"
                 )
-            else:
-                fig_sv.add_annotation(
-                    x=d_end, y=g["poc"],
-                    text=f"POC #{g['num']}: {g['poc']:.{dec_sv}f} ({g['pos_rel_pct']:.0f}%)",
-                    showarrow=False, xanchor="right", yshift=10,
-                    font=dict(color=g["colore_poc"], size=9.0, weight="bold"),
-                    bgcolor="rgba(15, 23, 42, 0.85)"
-                )
+
+        if touch_x:
+            fig_sv.add_trace(grp.Scatter(
+                x=touch_x, y=touch_y,
+                mode="markers",
+                marker=dict(size=10, color=touch_cols, symbol="circle", line=dict(color="#ffffff", width=1.5)),
+                text=touch_txt,
+                hovertemplate="%{text}<extra></extra>",
+                name="Punto di Tocco POC"
+            ))
 
         fig_sv.update_layout(
             template="plotly_dark",
-            height=640,
+            height=620,
             margin=dict(l=20, r=20, t=25, b=20),
             xaxis_rangeslider_visible=False,
             dragmode="pan",
@@ -13149,45 +13162,135 @@ if scelta_modulo == "📊 Swing-to-Swing Volume Profile":
         applica_crosshair_tv(fig_sv, hovermode="x", sync_all_x=False)
         st.plotly_chart(fig_sv, use_container_width=True, key=f"chart_sw_vp_{sv_ticker}", config={"scrollZoom": True})
 
-        st.markdown("##### 📋 Registro Microstruttura Volumetrica & POC Inviolati (Dalla Più Recente)")
-        righe_sv = []
-        for g in reversed(gambe_rilevate):
-            dist_oggi_pct = ((p_attuale_sv - g["poc"]) / g["poc"]) * 100.0 if g["poc"] > 0 else 0.0
-            stato_str = (
-                "⚡ IN CORSO" if g["in_corso"]
-                else ("🧲 INVIOLATO (Proiettato)" if g["virgin_poc"] else "✅ Ritestato")
+        # --- NUOVA SEZIONE: STATISTICA WIN RATE (ACCUMULO SANO VS PISAC SU 5 ANNI) ---
+        st.markdown("---")
+        st.markdown(f"##### 📊 Statistica Storica 5 Anni — Win Rate Rimbalzo: **Accumulo Sano** vs **PISAC** (`{sv_ticker}`)")
+
+        acc_toccati = [g for g in gambe_all_5y if g["cat_code"] == "ACCUMULO" and g["var_post_5g"] is not None]
+        pisac_toccati = [g for g in gambe_all_5y if g["cat_code"] == "PISAC" and g["var_post_5g"] is not None]
+        assorb_toccati = [g for g in gambe_all_5y if g["cat_code"] == "ASSORBIMENTO" and g["var_post_5g"] is not None]
+        vend_toccati = [g for g in gambe_all_5y if g["cat_code"] == "VENDITE_ALTE" and g["var_post_5g"] is not None]
+
+        def _stats_gruppo(lista_g):
+            if not lista_g:
+                return 0, 0.0, 0.0, 0.0
+            n_tot = len(lista_g)
+            rets = np.array([g["var_post_5g"] for g in lista_g], dtype=float)
+            wr_rimbalzo = float(np.mean(rets > 0.0) * 100.0)
+            wr_forte = float(np.mean(rets >= 1.0) * 100.0)
+            ret_medio = float(np.mean(rets))
+            return n_tot, wr_rimbalzo, wr_forte, ret_medio
+
+        n_acc, wr_acc, wr_acc_f, ret_acc = _stats_gruppo(acc_toccati)
+        n_pis, wr_pis, wr_pis_f, ret_pis = _stats_gruppo(pisac_toccati)
+        n_ass, wr_ass, wr_ass_f, ret_ass = _stats_gruppo(assorb_toccati)
+        n_vnd, wr_vnd, wr_vnd_f, ret_vnd = _stats_gruppo(vend_toccati)
+
+        st_c1, st_c2, st_c3 = st.columns(3)
+        with st_c1:
+            st.metric(
+                "🟢 Win Rate Accumulo Sano (POC Basso)",
+                f"{wr_acc:.1f}%" if n_acc > 0 else "N/D",
+                f"Media +5g: {ret_acc:+.2f}% (su {n_acc} ritest)" if n_acc > 0 else "Nessun ritest nei 5Y",
+                delta_color="normal"
             )
+        with st_c2:
+            st.metric(
+                "🟠 Win Rate PISAC (POC Alto su Rally)",
+                f"{wr_pis:.1f}%" if n_pis > 0 else "N/D",
+                f"Media +5g: {ret_pis:+.2f}% (su {n_pis} ritest)" if n_pis > 0 else "Nessun ritest nei 5Y",
+                delta_color="off"
+            )
+        with st_c3:
+            edge_diff = wr_acc - wr_pis
+            st.metric(
+                "⚖️ Vantaggio Statistico (Accumulo − PISAC)",
+                f"{edge_diff:+.1f}%" if (n_acc > 0 and n_pis > 0) else "N/D",
+                "Differenza probabilità di rimbalzo",
+                delta_color="normal" if edge_diff > 0 else "inverse"
+            )
+
+        g_st1, g_st2 = st.columns([1.15, 1.35])
+        with g_st1:
+            fig_wr_vp = grp.Figure()
+            categorie_bar = ["🟢 Accumulo Sano\n(Rally POC Basso)", "🟠 PISAC / Profitto\n(Rally POC Alto)", "🟣 Assorbimento\n(Drop POC Basso)", "🔴 Vendite Alte\n(Drop POC Alto)"]
+            valori_wr_bar = [wr_acc, wr_pis, wr_ass, wr_vnd]
+            colori_wr_bar = ["#22c55e", "#f59e0b", "#a855f7", "#ef4444"]
+            testi_wr_bar = [
+                f"{wr_acc:.0f}% ({n_acc})" if n_acc > 0 else "0",
+                f"{wr_pis:.0f}% ({n_pis})" if n_pis > 0 else "0",
+                f"{wr_ass:.0f}% ({n_ass})" if n_ass > 0 else "0",
+                f"{wr_vnd:.0f}% ({n_vnd})" if n_vnd > 0 else "0"
+            ]
+            fig_wr_vp.add_trace(grp.Bar(
+                x=categorie_bar,
+                y=valori_wr_bar,
+                marker_color=colori_wr_bar,
+                text=testi_wr_bar,
+                textposition="outside"
+            ))
+            fig_wr_vp.add_hline(y=50.0, line_dash="dash", line_color="rgba(255,255,255,0.35)")
+            fig_wr_vp.update_layout(
+                template="plotly_dark",
+                title="Probabilità di Reazione Rialzista (+5g dopo il Tocco)",
+                yaxis=dict(title="Win Rate Rimbalzo (%)", range=[0, 115]),
+                height=340,
+                margin=dict(l=15, r=15, t=40, b=15),
+                showlegend=False
+            )
+            st.plotly_chart(fig_wr_vp, use_container_width=True, key=f"chart_wr_sv_{sv_ticker}")
+
+        with g_st2:
+            df_stat_comp = pd.DataFrame([
+                {
+                    "Tipologia POC Gamba": "🟢 Accumulo Sano (Rally POC < 45%)",
+                    "Ritest 5Y": n_acc,
+                    "Win Rate Rimbalzo (>0%)": f"{wr_acc:.1f}%",
+                    "Rimbalzo Netto (≥+1%)": f"{wr_acc_f:.1f}%",
+                    "Rend. Medio +5g": f"{ret_acc:+.2f}%"
+                },
+                {
+                    "Tipologia POC Gamba": "🟠 PISAC / Profitto (Rally POC > 55%)",
+                    "Ritest 5Y": n_pis,
+                    "Win Rate Rimbalzo (>0%)": f"{wr_pis:.1f}%",
+                    "Rimbalzo Netto (≥+1%)": f"{wr_pis_f:.1f}%",
+                    "Rend. Medio +5g": f"{ret_pis:+.2f}%"
+                },
+                {
+                    "Tipologia POC Gamba": "🟣 Assorbimento (Drop POC < 45%)",
+                    "Ritest 5Y": n_ass,
+                    "Win Rate Rimbalzo (>0%)": f"{wr_ass:.1f}%",
+                    "Rimbalzo Netto (≥+1%)": f"{wr_ass_f:.1f}%",
+                    "Rend. Medio +5g": f"{ret_ass:+.2f}%"
+                },
+                {
+                    "Tipologia POC Gamba": "🔴 Vendite Alte (Drop POC > 55%)",
+                    "Ritest 5Y": n_vnd,
+                    "Win Rate Rimbalzo (>0%)": f"{wr_vnd:.1f}%",
+                    "Rimbalzo Netto (≥+1%)": f"{wr_vnd_f:.1f}%",
+                    "Rend. Medio +5g": f"{ret_vnd:+.2f}%"
+                }
+            ])
+            st.dataframe(df_stat_comp, use_container_width=True, hide_index=True, height=210)
+            if n_acc > 0 and n_pis > 0:
+                if wr_acc > wr_pis:
+                    st.success(f"✅ **Conferma Statistica:** Su `{sv_ticker}`, i ritest sui POC da **Accumulo Sano** rimbalzano nel **{wr_acc:.1f}%** dei casi contro il **{wr_pis:.1f}%** dei **PISAC** (Edge: **{wr_acc - wr_pis:+.1f}%**).")
+                else:
+                    st.info(f"ℹ️ Su `{sv_ticker}` entrambi i livelli mostrano reazioni simili negli ultimi 5 anni (Accumulo: **{wr_acc:.1f}%** vs PISAC: **{wr_pis:.1f}%**).")
+
+        # --- TABELLA REGISTRO GAMBE VISIBILI ---
+        st.markdown("##### 📋 Registro Gambe Visibili & Reazione al Primo Tocco Futuro")
+        righe_sv = []
+        for g in reversed(gambe_vis):
+            dist_oggi_pct = ((p_attuale_sv - g["poc"]) / g["poc"]) * 100.0 if g["poc"] > 0 else 0.0
             righe_sv.append({
                 "Gamba #": f"#{g['num']}",
                 "Direzione": g["tipo"],
-                "Periodo": f"{g['d0'].strftime('%d/%m/%Y')} → {g['d1'].strftime('%d/%m/%Y')}",
-                "Escursione": f"{g['v0']:.{dec_sv}f} → {g['v1']:.{dec_sv}f} ({g['var_pct']:+.1f}%)",
+                "Periodo Gamba": f"{g['d0'].strftime('%d/%m/%Y')} → {g['d1'].strftime('%d/%m/%Y')}",
                 "POC Gamba": round(g["poc"], dec_sv),
                 "Dist. Oggi %": f"{dist_oggi_pct:+.2f}%",
-                "Stato POC": stato_str,
+                "Reazione al Tocco Futuro": g["reazione"],
                 "Posizione POC %": f"{g['pos_rel_pct']:.1f}%",
                 "Lettura Istituzionale": g["diagnosi"]
             })
         st.dataframe(pd.DataFrame(righe_sv), use_container_width=True, hide_index=True)
-
-        b_sv1, b_sv2 = st.columns(2)
-        with b_sv1:
-            def _go_tv_sv(s_tk=sv_ticker):
-                st.session_state["tv_test_tk"] = s_tk
-                naviga_a("🧪 TradingView Pro")
-            st.button(f"🧪 Apri {sv_ticker} su TradingView Pro", use_container_width=True, on_click=_go_tv_sv, key=f"sv_btn_tv_{sv_ticker}")
-        with b_sv2:
-            if st.button(f"📲 Invia Analisi & POC Vergini {sv_ticker} su Telegram", type="primary", use_container_width=True, key=f"sv_btn_tg_{sv_ticker}"):
-                righe_v_tg = [
-                    f"• POC #{g['num']} ({g['tipo']}): <code>{g['poc']:.{dec_sv}f}</code> ({((p_attuale_sv - g['poc'])/g['poc'])*100:+.1f}%)"
-                    for g in reversed(poc_vergini_prec)
-                ]
-                blocco_vergini = "\n".join(righe_v_tg[:5]) if righe_v_tg else "• Nessun POC inviolato precedente"
-                msg_sv_tg = (
-                    f"📊 <b>SWING-TO-SWING VP: #{sv_ticker.replace('.MI','').replace('-USD','')}</b>\n\n"
-                    f"• <b>Gamba Attuale:</b> {g_att['tipo']} ({g_att['var_pct']:+.1f}%)\n"
-                    f"• <b>POC Attuale:</b> <code>{g_att['poc']:.{dec_sv}f}</code> — {g_att['diagnosi']}\n\n"
-                    f"🧲 <b>POC INVIOLATI PROIETTATI OGGI:</b>\n{blocco_vergini}"
-                )
-                if invia_messaggio_telegram_sbloccato(T_ID, msg_sv_tg):
-                    st.toast(f"Report Swing-to-Swing e POC Vergini di {sv_ticker} inviato su Telegram!", icon="✅")
