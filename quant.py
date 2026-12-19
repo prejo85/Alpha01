@@ -12854,18 +12854,18 @@ if scelta_modulo == "🌍 Scanner Globale Indici & Ampiezza (RSP / SPY)":
                 st.plotly_chart(fig_rot, use_container_width=True, key="chart_rsp_spy_rotation", config={"scrollZoom": True})
 
 # ==============================================================================
-# MODULO: SWING-TO-SWING VOLUME PROFILE + WIN RATE ACCUMULO SANO VS PISAC
+# MODULO: SWING-TO-SWING VOLUME PROFILE (WORKSTATION HTML LIGHTWEIGHT CHARTS 60 FPS)
 # ==============================================================================
 if scelta_modulo == "📊 Swing-to-Swing Volume Profile":
 
-    st.subheader("📊 Swing-to-Swing Volume Profile — Proiezione POC & Win Rate Statistico")
+    st.subheader("📊 Swing-to-Swing Volume Profile — Workstation 60 FPS & Win Rate Statistico")
 
     with st.expander("📖 Guida Operativa: Volumi Inside-Leg, Proiezione & Win Rate Accumulo vs PISAC", expanded=False):
         st.markdown("""
         ### 🎯 Cosa mostra questo studio?
-        * **Segmento Solido (dentro la gamba):** Il POC calcolato esclusivamente sui volumi scambiati durante quella singola onda di salita o discesa.
-        * **Linea Tratteggiata verso Destra:** Proietta quel POC nel futuro **finché una candela successiva non lo incontra** (`Low <= POC <= High`), fermandosi sul pallino di impatto oppure arrivando fino a oggi se è ancora vergine (`🧲`).
-        * **Statistica Win Rate (Accumulo Sano vs PISAC):** Analizza **tutte le gambe storiche dei 5 anni** per misurare quante volte un POC con **Accumulo Sano** (POC nella metà bassa del rally) genera un rimbalzo al primo ritest rispetto a un **PISAC** (POC nella metà alta del rally).
+        * **Istogrammi Inside-Leg (Canvas 60 FPS):** Mostra la distribuzione esatta dei volumi scambiati all'interno di ciascuna gamba di salita (verde) o discesa (rosso).
+        * **Linea Tratteggiata verso Destra:** Proietta il **POC** di ogni gamba nel futuro **finché una candela successiva non lo incontra** (`Low <= POC <= High`), fermandosi sul pallino di impatto oppure arrivando fino a oggi con etichetta sull'asse prezzi (`🧲 Vergine`).
+        * **Statistica Win Rate (Accumulo Sano vs PISAC):** Calcola su **5 anni di storico** la probabilità di rimbalzo al primo ritest dei POC da **Accumulo Sano** (POC nella metà bassa del rally) rispetto ai **PISAC** (POC nella metà alta del rally).
         """)
 
     sv_c1, sv_c2, sv_c3, sv_c4 = st.columns([1.2, 1.1, 1.1, 1.0])
@@ -12875,20 +12875,12 @@ if scelta_modulo == "📊 Swing-to-Swing Volume Profile":
         sv_tf_lbl = st.selectbox("Timeframe:", ["Giornaliero (1D)", "Settimanale (1W)"], index=0, key="sv_vp_tf_sel")
         sv_tf = "1d" if "1D" in sv_tf_lbl else "1wk"
     with sv_c3:
-        sv_per_lbl = st.selectbox("Finestra Grafico:", ["6 Mesi", "1 Anno", "2 Anni", "3 Anni"], index=1, key="sv_vp_per_sel")
+        sv_per_lbl = st.selectbox("Finestra Iniziale Zoom:", ["6 Mesi", "1 Anno", "2 Anni", "3 Anni"], index=1, key="sv_vp_per_sel")
         sv_bars_map = {"6 Mesi": 126, "1 Anno": 252, "2 Anni": 504, "3 Anni": 756}
     with sv_c4:
         sv_order = st.slider("Sensibilità Swing (Candele):", min_value=3, max_value=15, value=6, step=1, key="sv_vp_ord_sl")
 
-    sv_o1, sv_o2, sv_o3, sv_o4 = st.columns(4)
-    with sv_o1:
-        sv_max_gambe = st.slider("Max Gambe sul Grafico:", min_value=4, max_value=20, value=10, step=1, key="sv_vp_max_legs")
-    with sv_o2:
-        sv_mostra_hist = st.checkbox("📊 Istogrammi Inside-Leg", value=True, key="sv_vp_chk_hist")
-    with sv_o3:
-        sv_mostra_zig = st.checkbox("📐 Zig-Zag Strutturale", value=True, key="sv_vp_chk_zig")
-    with sv_o4:
-        sv_proietta_tutti = st.checkbox("🎯 Proietta POC fino al Tocco", value=True, key="sv_vp_chk_touch")
+    sv_max_gambe = st.slider("Numero Massimo di Gambe Swing da Elaborare sul Grafico:", min_value=4, max_value=25, value=12, step=1, key="sv_vp_max_legs")
 
     def _estrai_gambe_con_tocco(df_in, order_sw=6):
         highs = df_in["High"].astype(float).values
@@ -12938,7 +12930,7 @@ if scelta_modulo == "📊 Swing-to-Swing Volume Profile":
             if len(df_leg) < 2:
                 continue
 
-            poc_l, vah_l, val_l, pr_l, vl_l = calc_vp(df_leg, div=60)
+            poc_l, vah_l, val_l, pr_l, vl_l = calc_vp(df_leg, div=55)
             if poc_l is None:
                 continue
 
@@ -12959,7 +12951,7 @@ if scelta_modulo == "📊 Swing-to-Swing Volume Profile":
                         idx_touch = j
                         j_fut = min(n - 1, j + 5)
                         var_post_5g = float(((closes[j_fut] - poc_val) / poc_val) * 100.0)
-                        dt_t = df_in.index[j].strftime("%d/%m/%y")
+                        dt_t = pd.to_datetime(df_in.index[j]).strftime("%d/%m/%y")
                         if var_post_5g >= 1.0:
                             reazione_lbl = f"🟢 Rimbalzo +{var_post_5g:.1f}% ({dt_t})"
                         elif var_post_5g <= -1.0:
@@ -12971,7 +12963,7 @@ if scelta_modulo == "📊 Swing-to-Swing Volume Profile":
                 reazione_lbl = "⚡ Gamba in Corso"
 
             virgin_poc = (idx_touch is None)
-            d_end_proj = df_in.index[idx_touch] if idx_touch is not None else df_in.index[-1]
+            idx_proj_end = idx_touch if idx_touch is not None else (n - 1)
             var_pct = ((v1 - v0) / v0) * 100.0 if v0 > 0 else 0.0
 
             if is_rally:
@@ -13001,14 +12993,30 @@ if scelta_modulo == "📊 Swing-to-Swing Volume Profile":
                     diagnosi = "⚪ Discesa Equilibrata (POC Centrale)"
                     colore_poc = "#94a3b8"
 
+            # Costruisce i bin volumetrici per il rendering Canvas 60 FPS
+            vp_rows_js = []
+            max_v_leg = max(vl_l) if vl_l else 0.0
+            if max_v_leg > 0 and len(pr_l) > 1:
+                step_b = max(1, len(pr_l) // 35)
+                half_h = (pr_l[1] - pr_l[0]) * 0.5
+                for b_i in range(0, len(pr_l), step_b):
+                    idx_e = min(b_i + step_b - 1, len(pr_l) - 1)
+                    v_sum = float(np.mean(vl_l[b_i : idx_e + 1]))
+                    vp_rows_js.append({
+                        "p0": round(float(pr_l[b_i]) - half_h, 5),
+                        "p1": round(float(pr_l[idx_e]) + half_h, 5),
+                        "v": v_sum
+                    })
+
             gambe.append({
                 "num": k + 1,
                 "tipo": "🟢 RALLY" if is_rally else "🔴 DROP",
                 "is_rally": is_rally,
                 "cat_code": cat_code,
-                "i0": i0, "i1": i1,
-                "d0": df_in.index[i0], "d1": df_in.index[i1],
-                "d_proj": d_end_proj,
+                "i0": i0, "i1": i1, "i_proj": idx_proj_end,
+                "d0": pd.to_datetime(df_in.index[i0]).tz_localize(None),
+                "d1": pd.to_datetime(df_in.index[i1]).tz_localize(None),
+                "d_proj": pd.to_datetime(df_in.index[idx_proj_end]).tz_localize(None),
                 "idx_touch": idx_touch,
                 "var_post_5g": var_post_5g,
                 "v0": v0, "v1": v1,
@@ -13020,16 +13028,16 @@ if scelta_modulo == "📊 Swing-to-Swing Volume Profile":
                 "diagnosi": diagnosi,
                 "reazione": reazione_lbl,
                 "colore_poc": colore_poc,
-                "prices": pr_l,
-                "vols": vl_l,
+                "vp_rows": vp_rows_js,
+                "max_vol": float(max_v_leg),
                 "in_corso": in_corso,
                 "virgin_poc": virgin_poc
             })
 
         return gambe
 
-    if st.button("📊 Calcola Swing-to-Swing Volume Profile", type="primary", use_container_width=True, key="btn_run_sw_vp"):
-        with st.spinner(f"Analisi gambe Swing, reazioni ai POC e backtest 5Y per {sv_ticker}..."):
+    if st.button("📊 Calcola Swing-to-Swing Volume Profile (Grafico TradingView HTML)", type="primary", use_container_width=True, key="btn_run_sw_vp"):
+        with st.spinner(f"Elaborazione gambe Swing, Volume Profile 60 FPS e Win Rate 5Y per {sv_ticker}..."):
             df_sv = yf.download(tickers=sv_ticker, period="5y", interval=sv_tf, auto_adjust=False, multi_level_index=False, progress=False)
 
         if df_sv is None or df_sv.empty or len(df_sv) < 40:
@@ -13038,21 +13046,16 @@ if scelta_modulo == "📊 Swing-to-Swing Volume Profile":
 
         df_sv.columns = [str(c).strip() for c in df_sv.columns]
         df_sv = df_sv.dropna(subset=["Open", "High", "Low", "Close", "Volume"]).copy()
+        df_sv.index = pd.to_datetime(df_sv.index).tz_localize(None)
 
-        # 1. Calcola statistiche su TUTTO lo storico (5 anni) per avere un campione solido
         gambe_all_5y = _estrai_gambe_con_tocco(df_sv, order_sw=sv_order)
-
-        # 2. Estrae le gambe sulla finestra visiva selezionata per il grafico
-        n_vis = sv_bars_map[sv_per_lbl] if sv_tf == "1d" else max(40, sv_bars_map[sv_per_lbl] // 5)
-        df_sv_plot = df_sv.tail(n_vis).copy()
-        gambe_vis = _estrai_gambe_con_tocco(df_sv_plot, order_sw=sv_order)[-sv_max_gambe:]
-
-        if not gambe_vis:
+        if not gambe_all_5y:
             st.warning("⚠️ Nessuna gamba Swing rilevata. Prova a ridurre la sensibilità Swing.")
             st.stop()
 
-        dec_sv = 4 if ("=X" in sv_ticker or ("-USD" in sv_ticker and float(df_sv_plot["Close"].iloc[-1]) < 10)) else 2
-        p_attuale_sv = float(df_sv_plot["Close"].iloc[-1])
+        gambe_vis = gambe_all_5y[-sv_max_gambe:]
+        dec_sv = 4 if ("=X" in sv_ticker or ("-USD" in sv_ticker and float(df_sv["Close"].iloc[-1]) < 10)) else 2
+        p_attuale_sv = float(df_sv["Close"].iloc[-1])
 
         g_att = gambe_vis[-1]
         poc_vergini_prec = [g for g in gambe_vis[:-1] if g["virgin_poc"]]
@@ -13068,101 +13071,282 @@ if scelta_modulo == "📊 Swing-to-Swing Volume Profile":
         with k4:
             st.metric("POC Ancora Vergini (Oggi)", f"{len(poc_vergini_prec)}", "Proiettati fino a oggi")
 
-        # --- GRAFICO PRINCIPALE ---
-        fig_sv = grp.Figure()
-        fig_sv.add_trace(grp.Candlestick(
-            x=df_sv_plot.index,
-            open=df_sv_plot["Open"].astype(float),
-            high=df_sv_plot["High"].astype(float),
-            low=df_sv_plot["Low"].astype(float),
-            close=df_sv_plot["Close"].astype(float),
-            name=sv_ticker
-        ))
+        # --- PREPARAZIONE PAYLOAD JSON PER LIGHTWEIGHT CHARTS HTML ---
+        times_sv = [pd.to_datetime(dt).strftime("%Y-%m-%d") for dt in df_sv.index]
+        bars_sv_js = [
+            [
+                times_sv[i],
+                round(float(df_sv["Open"].iloc[i]), dec_sv + 2),
+                round(float(df_sv["High"].iloc[i]), dec_sv + 2),
+                round(float(df_sv["Low"].iloc[i]), dec_sv + 2),
+                round(float(df_sv["Close"].iloc[i]), dec_sv + 2),
+                float(df_sv["Volume"].iloc[i])
+            ]
+            for i in range(len(df_sv))
+        ]
 
-        if sv_mostra_zig:
-            zx = [gambe_vis[0]["d0"]] + [g["d1"] for g in gambe_vis]
-            zy = [gambe_vis[0]["v0"]] + [g["v1"] for g in gambe_vis]
-            fig_sv.add_trace(grp.Scatter(
-                x=zx, y=zy, mode="lines+markers",
-                line=dict(color="rgba(255, 255, 255, 0.35)", width=1.3, dash="dot"),
-                marker=dict(size=5, color="#f8fafc"),
-                name="Struttura Swing"
-            ))
-
-        touch_x, touch_y, touch_cols, touch_txt = [], [], [], []
-
+        legs_sv_js = []
         for g in gambe_vis:
-            d_start, d_end, d_proj = g["d0"], g["d1"], g["d_proj"]
-            dur_days = max(1, (d_end - d_start).days)
+            legs_sv_js.append({
+                "num": g["num"],
+                "tipo": g["tipo"],
+                "isRally": g["is_rally"],
+                "i0": g["i0"],
+                "i1": g["i1"],
+                "iProj": g["i_proj"],
+                "t0": times_sv[g["i0"]],
+                "t1": times_sv[g["i1"]],
+                "tProj": times_sv[g["i_proj"]],
+                "v0": round(g["v0"], dec_sv),
+                "v1": round(g["v1"], dec_sv),
+                "poc": round(g["poc"], dec_sv),
+                "color": g["colore_poc"],
+                "diagnosi": g["diagnosi"],
+                "reazione": g["reazione"],
+                "touched": (g["idx_touch"] is not None),
+                "virgin": g["virgin_poc"],
+                "inCorso": g["in_corso"],
+                "vpRows": g["vp_rows"],
+                "maxVol": g["max_vol"]
+            })
 
-            if sv_mostra_hist and g["vols"] and max(g["vols"]) > 0:
-                m_v = max(g["vols"])
-                step_b = max(1, len(g["vols"]) // 32)
-                for b_i in range(0, len(g["vols"]), step_b):
-                    idx_e = min(b_i + step_b, len(g["vols"]) - 1)
-                    w_days = max(0.5, (float(g["vols"][b_i]) / m_v) * (dur_days * 0.72))
-                    fill_c = "rgba(34, 197, 94, 0.22)" if g["is_rally"] else "rgba(239, 68, 68, 0.22)"
-                    fig_sv.add_shape(
-                        type="rect",
-                        x0=d_start,
-                        x1=d_start + pd.Timedelta(hours=int(w_days * 24)),
-                        y0=float(g["prices"][b_i]),
-                        y1=float(g["prices"][idx_e]),
-                        fillcolor=fill_c,
-                        line=dict(width=0)
-                    )
+        n_bars_zoom = sv_bars_map[sv_per_lbl] if sv_tf == "1d" else max(40, sv_bars_map[sv_per_lbl] // 5)
+        sv_payload_json = json.dumps({
+            "ticker": sv_ticker,
+            "dp": dec_sv,
+            "nBarsInit": n_bars_zoom,
+            "bars": bars_sv_js,
+            "legs": legs_sv_js
+        })
 
-            fig_sv.add_shape(
-                type="line",
-                x0=d_start, x1=d_end,
-                y0=g["poc"], y1=g["poc"],
-                line=dict(color=g["colore_poc"], width=2.6)
-            )
+        html_sv_tv = """<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <script src="https://jsdelivr.net"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #090b11; color: #e2e8f0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 13px; }
+    .tb-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: #111622; padding: 8px 12px; border: 1px solid #1e293b; border-radius: 10px; margin-bottom: 6px; }
+    .tb-lbl { font-size: 11px; font-weight: 700; color: #38bdf8; text-transform: uppercase; letter-spacing: 0.4px; margin-right: 4px; }
+    label.chk { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; font-size: 12px; color: #cbd5e1; user-select: none; padding: 4px 8px; background: rgba(30, 41, 59, 0.65); border: 1px solid rgba(51, 65, 85, 0.7); border-radius: 6px; }
+    label.chk:hover { border-color: #38bdf8; color: #fff; }
+    .btn { background: #1e293b; color: #e2e8f0; border: 1px solid #334155; padding: 4px 10px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600; }
+    .btn:hover { border-color: #38bdf8; color: #fff; }
+    #sv-leg { background: #0f172a; padding: 7px 12px; border-radius: 8px; border: 1px solid #1e293b; margin-bottom: 6px; font-size: 12.5px; line-height: 1.5; }
+    #sv-wrap { position: relative; width: 100%; height: 540px; border: 1px solid #1e293b; border-radius: 10px; overflow: hidden; background: #131722; }
+    #sv-cv { position: absolute; top: 0; left: 0; pointer-events: none; z-index: 4; }
+  </style>
+</head>
+<body>
+  <div class="tb-row">
+    <span class="tb-lbl">📊 Swing VP Layers:</span>
+    <label class="chk"><input type="checkbox" id="chk-hist" checked> 📊 Istogrammi Inside-Leg</label>
+    <label class="chk"><input type="checkbox" id="chk-proj" checked> 🎯 Proietta POC fino al Tocco</label>
+    <label class="chk"><input type="checkbox" id="chk-zig" checked> 📐 Zig-Zag Swing</label>
+    <label class="chk"><input type="checkbox" id="chk-vol" checked> 📶 Volumi</label>
+    <label class="chk"><input type="checkbox" id="chk-e20" checked> EMA 20</label>
+    <label class="chk"><input type="checkbox" id="chk-e50"> EMA 50</label>
+    <label class="chk"><input type="checkbox" id="chk-e200" checked> EMA 200</label>
+    <button type="button" class="btn" id="btn-fit">🔄 Adatta Zoom</button>
+  </div>
+  <div id="sv-leg"></div>
+  <div id="sv-wrap"><canvas id="sv-cv"></canvas></div>
 
-            if sv_proietta_tutti and not g["in_corso"] and d_proj > d_end:
-                fig_sv.add_shape(
-                    type="line",
-                    x0=d_end, x1=d_proj,
-                    y0=g["poc"], y1=g["poc"],
-                    line=dict(color=g["colore_poc"], width=1.6, dash="dash")
-                )
+<script>
+const P = __SV_PAYLOAD__;
+const $ = (id) => document.getElementById(id);
+const fmt = (v, d = P.dp) => (v == null || !Number.isFinite(v) ? "—" : v.toFixed(d));
 
-            if g["idx_touch"] is not None:
-                touch_x.append(d_proj)
-                touch_y.append(g["poc"])
-                touch_cols.append(g["colore_poc"])
-                touch_txt.append(f"POC #{g['num']}: {g['poc']:.{dec_sv}f} → {g['reazione']}")
-            elif not g["in_corso"]:
-                fig_sv.add_annotation(
-                    x=d_proj, y=g["poc"],
-                    text=f"🧲 POC #{g['num']} Vergine: {g['poc']:.{dec_sv}f}",
-                    showarrow=False, xanchor="right", yshift=10,
-                    font=dict(color=g["colore_poc"], size=9.5, weight="bold"),
-                    bgcolor="rgba(15, 23, 42, 0.90)"
-                )
+function ema(v, n) {
+  const o = new Array(v.length).fill(NaN);
+  if (v.length < n) return o;
+  let s = 0; for (let i = 0; i < n; i++) s += v[i];
+  let e = s / n; o[n - 1] = e; const k = 2 / (n + 1);
+  for (let i = n; i < v.length; i++) { e = k * v[i] + (1 - k) * e; o[i] = e; }
+  return o;
+}
 
-        if touch_x:
-            fig_sv.add_trace(grp.Scatter(
-                x=touch_x, y=touch_y,
-                mode="markers",
-                marker=dict(size=10, color=touch_cols, symbol="circle", line=dict(color="#ffffff", width=1.5)),
-                text=touch_txt,
-                hovertemplate="%{text}<extra></extra>",
-                name="Punto di Tocco POC"
-            ))
+let chart = null, candle = null, rafId = 0;
 
-        fig_sv.update_layout(
-            template="plotly_dark",
-            height=620,
-            margin=dict(l=20, r=20, t=25, b=20),
-            xaxis_rangeslider_visible=False,
-            dragmode="pan",
-            showlegend=False
-        )
-        applica_crosshair_tv(fig_sv, hovermode="x", sync_all_x=False)
-        st.plotly_chart(fig_sv, use_container_width=True, key=f"chart_sw_vp_{sv_ticker}", config={"scrollZoom": True})
+function renderChart() {
+  if (rafId) cancelAnimationFrame(rafId);
+  const wrap = $("sv-wrap");
+  wrap.querySelectorAll(".tv-lightweight-charts").forEach(el => el.remove());
 
-        # --- NUOVA SEZIONE: STATISTICA WIN RATE (ACCUMULO SANO VS PISAC SU 5 ANNI) ---
+  const bars = P.bars, N = bars.length;
+  const times = bars.map(b => b[0]), close = bars.map(b => b[4]);
+  const toL = (arr) => arr.map((v, i) => Number.isFinite(v) ? { time: times[i], value: v } : { time: times[i] });
+
+  chart = LightweightCharts.createChart(wrap, {
+    width: Math.max(wrap.clientWidth, 320),
+    height: 540,
+    layout: { attributionLogo: false, background: { type: "solid", color: "#131722" }, textColor: "#94a3b8" },
+    grid: { vertLines: { color: "#1e222d" }, horzLines: { color: "#1e222d" } },
+    rightPriceScale: { borderColor: "#2a2e39", minimumWidth: 78 },
+    timeScale: { borderColor: "#2a2e39", rightOffset: 12 },
+    crosshair: { mode: 0, vertLine: { color: "rgba(148, 163, 184, 0.7)", style: 2, width: 1 }, horzLine: { color: "rgba(148, 163, 184, 0.7)", style: 2, width: 1 } }
+  });
+
+  candle = chart.addCandlestickSeries({
+    upColor: "#089981", downColor: "#f23645", wickUpColor: "#089981", wickDownColor: "#f23645",
+    borderVisible: false, priceFormat: { type: "price", precision: P.dp, minMove: Math.pow(10, -P.dp) }
+  });
+  candle.setData(bars.map(b => ({ time: b[0], open: b[1], high: b[2], low: b[3], close: b[4] })));
+
+  const showVol = $("chk-vol").checked;
+  chart.priceScale("right").applyOptions({ scaleMargins: { top: 0.06, bottom: showVol ? 0.22 : 0.06 } });
+  if (showVol) {
+    const vs = chart.addHistogramSeries({ priceFormat: { type: "volume" }, priceScaleId: "vol", lastValueVisible: false, priceLineVisible: false });
+    vs.setData(bars.map(b => ({ time: b[0], value: b[5], color: b[4] >= b[1] ? "rgba(8,153,129,.32)" : "rgba(242,54,69,.32)" })));
+    chart.priceScale("vol").applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
+  }
+
+  if ($("chk-e20").checked) chart.addLineSeries({ color: "#38bdf8", lineWidth: 1.5, title: "EMA 20", priceLineVisible: false, crosshairMarkerVisible: false }).setData(toL(ema(close, 20)));
+  if ($("chk-e50").checked) chart.addLineSeries({ color: "#f59e0b", lineWidth: 1.5, title: "EMA 50", priceLineVisible: false, crosshairMarkerVisible: false }).setData(toL(ema(close, 50)));
+  if ($("chk-e200").checked) chart.addLineSeries({ color: "#ef4444", lineWidth: 1.8, title: "EMA 200", priceLineVisible: false, crosshairMarkerVisible: false }).setData(toL(ema(close, 200)));
+
+  // Zig-Zag Strutturale
+  if ($("chk-zig").checked && P.legs.length) {
+    const zigPts = [{ time: P.legs[0].t0, value: P.legs[0].v0 }];
+    P.legs.forEach(g => zigPts.push({ time: g.t1, value: g.v1 }));
+    chart.addLineSeries({
+      color: "rgba(255, 255, 255, 0.35)", lineWidth: 1.3, lineStyle: 2,
+      lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false
+    }).setData(zigPts);
+  }
+
+  const showProj = $("chk-proj").checked;
+  const markers = [];
+
+  P.legs.forEach((g) => {
+    // 1. Segmento solido dentro la propria gamba
+    if (g.t0 !== g.t1) {
+      chart.addLineSeries({
+        color: g.color, lineWidth: 3, lineStyle: 0,
+        lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false
+      }).setData([{ time: g.t0, value: g.poc }, { time: g.t1, value: g.poc }]);
+    }
+
+    // 2. Proiezione tratteggiata fino al primo tocco futuro (o fino a oggi se vergine)
+    if (showProj && !g.inCorso && g.tProj > g.t1) {
+      chart.addLineSeries({
+        color: g.color, lineWidth: 1.8, lineStyle: 2,
+        lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false
+      }).setData([{ time: g.t1, value: g.poc }, { time: g.tProj, value: g.poc }]);
+    }
+
+    // 3. Etichetta sull'asse prezzi per i POC ancora vergini oggi
+    if (g.virgin && !g.inCorso && showProj) {
+      candle.createPriceLine({
+        price: g.poc, color: g.color, lineWidth: 1, lineStyle: 2,
+        lineVisible: false, axisLabelVisible: true, title: `🧲 POC #${g.num}`
+      });
+    }
+
+    // 4. Pallino / Marker sul punto di impatto futuro
+    if (g.touched && showProj) {
+      markers.push({
+        time: g.tProj,
+        position: g.isRally ? "belowBar" : "aboveBar",
+        color: g.color,
+        shape: "circle",
+        text: `🎯 #${g.num}`
+      });
+    }
+  });
+
+  markers.sort((a, b) => (a.time < b.time ? -1 : a.time > b.time ? 1 : 0));
+  candle.setMarkers(markers);
+
+  if (P.nBarsInit >= N) chart.timeScale().fitContent();
+  else chart.timeScale().setVisibleLogicalRange({ from: N - P.nBarsInit, to: N + 12 });
+
+  const updLeg = (i) => {
+    const b = bars[i], pr = i > 0 ? bars[i - 1][4] : b[1], chg = pr ? ((b[4] - pr) / pr) * 100 : 0;
+    const legAtt = P.legs.find(g => i >= g.i0 && i <= g.i1);
+    const infoLeg = legAtt ? ` · <span style="color:${legAtt.color}"><b>Gamba #${legAtt.num} (${legAtt.tipo}):</b> POC ${fmt(legAtt.poc)} — ${legAtt.diagnosi}</span>` : "";
+    $("sv-leg").innerHTML = `<b>${P.ticker}</b> · A ${fmt(b[1])} · Max ${fmt(b[2])} · Min ${fmt(b[3])} · C <b style="color:${b[4]>=pr?'#22c55e':'#ef4444'}">${fmt(b[4])} (${chg>=0?'+':''}${chg.toFixed(2)}%)</b>${infoLeg}`;
+  };
+  updLeg(N - 1);
+
+  const tMap = new Map(times.map((t, i) => [t, i]));
+  chart.subscribeCrosshairMove((param) => {
+    const idx = param && param.time && tMap.has(param.time) ? tMap.get(param.time) : N - 1;
+    updLeg(idx);
+  });
+
+  // Rendering Istogrammi Volumetrici Inside-Leg su Canvas 60 FPS
+  function drawInsideLegVP() {
+    const cv = $("sv-cv");
+    if (!cv || !chart || !candle) return;
+    const w = wrap.clientWidth, h = wrap.clientHeight, dpr = window.devicePixelRatio || 1;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
+      cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+      cv.style.width = w + "px"; cv.style.height = h + "px";
+    }
+    const ctx = cv.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+
+    if (!$("chk-hist").checked) return;
+
+    const ts = chart.timeScale();
+    const plotR = w - 78, plotB = h - 26;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, plotR, plotB);
+    ctx.clip();
+
+    P.legs.forEach((g) => {
+      if (!g.vpRows || !g.vpRows.length || !(g.maxVol > 0)) return;
+      const x0 = ts.logicalToCoordinate(g.i0);
+      const x1 = ts.logicalToCoordinate(g.i1);
+      if (x0 === null || x1 === null || x1 < 0 || x0 > plotR) return;
+
+      const legW = Math.max(18, (x1 - x0) * 0.78);
+      ctx.fillStyle = g.isRally ? "rgba(34, 197, 94, 0.24)" : "rgba(239, 68, 68, 0.24)";
+
+      g.vpRows.forEach((r) => {
+        const ya = candle.priceToCoordinate(r.p1);
+        const yb = candle.priceToCoordinate(r.p0);
+        if (ya === null || yb === null) return;
+        const barW = (r.v / g.maxVol) * legW;
+        ctx.fillRect(x0, ya, barW, Math.max(1.2, yb - ya - 0.5));
+      });
+    });
+    ctx.restore();
+  }
+
+  let lastSig = "";
+  function loopCanvas() {
+    if (!chart || !candle) return;
+    try {
+      const ts = chart.timeScale();
+      const sig = [ts.logicalToCoordinate(0), ts.logicalToCoordinate(N - 1), candle.priceToCoordinate(bars[0][4]), candle.priceToCoordinate(bars[N-1][4]), $("chk-hist").checked].join("|");
+      if (sig !== lastSig) { lastSig = sig; drawInsideLegVP(); }
+    } catch (e) {}
+    rafId = requestAnimationFrame(loopCanvas);
+  }
+  loopCanvas();
+}
+
+["chk-hist", "chk-proj", "chk-zig", "chk-vol", "chk-e20", "chk-e50", "chk-e200"].forEach(id => {
+  $(id).addEventListener("change", () => renderChart());
+});
+$("btn-fit").addEventListener("click", () => {
+  if (chart) chart.timeScale().fitContent();
+});
+window.addEventListener("resize", () => renderChart());
+window.addEventListener("DOMContentLoaded", () => renderChart());
+</script>
+</body>
+</html>
+""".replace("__SV_PAYLOAD__", sv_payload_json)
+
+        components.html(html_sv_tv, height=645, scrolling=False)
+
+        # --- STATISTICA WIN RATE (ACCUMULO SANO VS PISAC SU 5 ANNI) ---
         st.markdown("---")
         st.markdown(f"##### 📊 Statistica Storica 5 Anni — Win Rate Rimbalzo: **Accumulo Sano** vs **PISAC** (`{sv_ticker}`)")
 
@@ -13176,10 +13360,7 @@ if scelta_modulo == "📊 Swing-to-Swing Volume Profile":
                 return 0, 0.0, 0.0, 0.0
             n_tot = len(lista_g)
             rets = np.array([g["var_post_5g"] for g in lista_g], dtype=float)
-            wr_rimbalzo = float(np.mean(rets > 0.0) * 100.0)
-            wr_forte = float(np.mean(rets >= 1.0) * 100.0)
-            ret_medio = float(np.mean(rets))
-            return n_tot, wr_rimbalzo, wr_forte, ret_medio
+            return n_tot, float(np.mean(rets > 0.0) * 100.0), float(np.mean(rets >= 1.0) * 100.0), float(np.mean(rets))
 
         n_acc, wr_acc, wr_acc_f, ret_acc = _stats_gruppo(acc_toccati)
         n_pis, wr_pis, wr_pis_f, ret_pis = _stats_gruppo(pisac_toccati)
@@ -13188,27 +13369,12 @@ if scelta_modulo == "📊 Swing-to-Swing Volume Profile":
 
         st_c1, st_c2, st_c3 = st.columns(3)
         with st_c1:
-            st.metric(
-                "🟢 Win Rate Accumulo Sano (POC Basso)",
-                f"{wr_acc:.1f}%" if n_acc > 0 else "N/D",
-                f"Media +5g: {ret_acc:+.2f}% (su {n_acc} ritest)" if n_acc > 0 else "Nessun ritest nei 5Y",
-                delta_color="normal"
-            )
+            st.metric("🟢 Win Rate Accumulo Sano (POC Basso)", f"{wr_acc:.1f}%" if n_acc > 0 else "N/D", f"Media +5g: {ret_acc:+.2f}% (su {n_acc} ritest)" if n_acc > 0 else "Nessun ritest nei 5Y", delta_color="normal")
         with st_c2:
-            st.metric(
-                "🟠 Win Rate PISAC (POC Alto su Rally)",
-                f"{wr_pis:.1f}%" if n_pis > 0 else "N/D",
-                f"Media +5g: {ret_pis:+.2f}% (su {n_pis} ritest)" if n_pis > 0 else "Nessun ritest nei 5Y",
-                delta_color="off"
-            )
+            st.metric("🟠 Win Rate PISAC (POC Alto su Rally)", f"{wr_pis:.1f}%" if n_pis > 0 else "N/D", f"Media +5g: {ret_pis:+.2f}% (su {n_pis} ritest)" if n_pis > 0 else "Nessun ritest nei 5Y", delta_color="off")
         with st_c3:
             edge_diff = wr_acc - wr_pis
-            st.metric(
-                "⚖️ Vantaggio Statistico (Accumulo − PISAC)",
-                f"{edge_diff:+.1f}%" if (n_acc > 0 and n_pis > 0) else "N/D",
-                "Differenza probabilità di rimbalzo",
-                delta_color="normal" if edge_diff > 0 else "inverse"
-            )
+            st.metric("⚖️ Vantaggio Statistico (Accumulo − PISAC)", f"{edge_diff:+.1f}%" if (n_acc > 0 and n_pis > 0) else "N/D", "Differenza probabilità di rimbalzo", delta_color="normal" if edge_diff > 0 else "inverse")
 
         g_st1, g_st2 = st.columns([1.15, 1.35])
         with g_st1:
@@ -13216,60 +13382,18 @@ if scelta_modulo == "📊 Swing-to-Swing Volume Profile":
             categorie_bar = ["🟢 Accumulo Sano\n(Rally POC Basso)", "🟠 PISAC / Profitto\n(Rally POC Alto)", "🟣 Assorbimento\n(Drop POC Basso)", "🔴 Vendite Alte\n(Drop POC Alto)"]
             valori_wr_bar = [wr_acc, wr_pis, wr_ass, wr_vnd]
             colori_wr_bar = ["#22c55e", "#f59e0b", "#a855f7", "#ef4444"]
-            testi_wr_bar = [
-                f"{wr_acc:.0f}% ({n_acc})" if n_acc > 0 else "0",
-                f"{wr_pis:.0f}% ({n_pis})" if n_pis > 0 else "0",
-                f"{wr_ass:.0f}% ({n_ass})" if n_ass > 0 else "0",
-                f"{wr_vnd:.0f}% ({n_vnd})" if n_vnd > 0 else "0"
-            ]
-            fig_wr_vp.add_trace(grp.Bar(
-                x=categorie_bar,
-                y=valori_wr_bar,
-                marker_color=colori_wr_bar,
-                text=testi_wr_bar,
-                textposition="outside"
-            ))
+            testi_wr_bar = [f"{wr_acc:.0f}% ({n_acc})" if n_acc > 0 else "0", f"{wr_pis:.0f}% ({n_pis})" if n_pis > 0 else "0", f"{wr_ass:.0f}% ({n_ass})" if n_ass > 0 else "0", f"{wr_vnd:.0f}% ({n_vnd})" if n_vnd > 0 else "0"]
+            fig_wr_vp.add_trace(grp.Bar(x=categorie_bar, y=valori_wr_bar, marker_color=colori_wr_bar, text=testi_wr_bar, textposition="outside"))
             fig_wr_vp.add_hline(y=50.0, line_dash="dash", line_color="rgba(255,255,255,0.35)")
-            fig_wr_vp.update_layout(
-                template="plotly_dark",
-                title="Probabilità di Reazione Rialzista (+5g dopo il Tocco)",
-                yaxis=dict(title="Win Rate Rimbalzo (%)", range=[0, 115]),
-                height=340,
-                margin=dict(l=15, r=15, t=40, b=15),
-                showlegend=False
-            )
-            st.plotly_chart(fig_wr_vp, use_container_width=True, key=f"chart_wr_sv_{sv_ticker}")
+            fig_wr_vp.update_layout(template="plotly_dark", title="Probabilità di Reazione Rialzista (+5g dopo il Tocco)", yaxis=dict(title="Win Rate Rimbalzo (%)", range=[0, 115]), height=340, margin=dict(l=15, r=15, t=40, b=15), showlegend=False)
+            st.plotly_chart(fig_wr_vp, use_container_width=True, key=f"chart_wr_sv_{sv_ticker}_{sv_order}")
 
         with g_st2:
             df_stat_comp = pd.DataFrame([
-                {
-                    "Tipologia POC Gamba": "🟢 Accumulo Sano (Rally POC < 45%)",
-                    "Ritest 5Y": n_acc,
-                    "Win Rate Rimbalzo (>0%)": f"{wr_acc:.1f}%",
-                    "Rimbalzo Netto (≥+1%)": f"{wr_acc_f:.1f}%",
-                    "Rend. Medio +5g": f"{ret_acc:+.2f}%"
-                },
-                {
-                    "Tipologia POC Gamba": "🟠 PISAC / Profitto (Rally POC > 55%)",
-                    "Ritest 5Y": n_pis,
-                    "Win Rate Rimbalzo (>0%)": f"{wr_pis:.1f}%",
-                    "Rimbalzo Netto (≥+1%)": f"{wr_pis_f:.1f}%",
-                    "Rend. Medio +5g": f"{ret_pis:+.2f}%"
-                },
-                {
-                    "Tipologia POC Gamba": "🟣 Assorbimento (Drop POC < 45%)",
-                    "Ritest 5Y": n_ass,
-                    "Win Rate Rimbalzo (>0%)": f"{wr_ass:.1f}%",
-                    "Rimbalzo Netto (≥+1%)": f"{wr_ass_f:.1f}%",
-                    "Rend. Medio +5g": f"{ret_ass:+.2f}%"
-                },
-                {
-                    "Tipologia POC Gamba": "🔴 Vendite Alte (Drop POC > 55%)",
-                    "Ritest 5Y": n_vnd,
-                    "Win Rate Rimbalzo (>0%)": f"{wr_vnd:.1f}%",
-                    "Rimbalzo Netto (≥+1%)": f"{wr_vnd_f:.1f}%",
-                    "Rend. Medio +5g": f"{ret_vnd:+.2f}%"
-                }
+                {"Tipologia POC Gamba": "🟢 Accumulo Sano (Rally POC < 45%)", "Ritest 5Y": n_acc, "Win Rate Rimbalzo (>0%)": f"{wr_acc:.1f}%", "Rimbalzo Netto (≥+1%)": f"{wr_acc_f:.1f}%", "Rend. Medio +5g": f"{ret_acc:+.2f}%"},
+                {"Tipologia POC Gamba": "🟠 PISAC / Profitto (Rally POC > 55%)", "Ritest 5Y": n_pis, "Win Rate Rimbalzo (>0%)": f"{wr_pis:.1f}%", "Rimbalzo Netto (≥+1%)": f"{wr_pis_f:.1f}%", "Rend. Medio +5g": f"{ret_pis:+.2f}%"},
+                {"Tipologia POC Gamba": "🟣 Assorbimento (Drop POC < 45%)", "Ritest 5Y": n_ass, "Win Rate Rimbalzo (>0%)": f"{wr_ass:.1f}%", "Rimbalzo Netto (≥+1%)": f"{wr_ass_f:.1f}%", "Rend. Medio +5g": f"{ret_ass:+.2f}%"},
+                {"Tipologia POC Gamba": "🔴 Vendite Alte (Drop POC > 55%)", "Ritest 5Y": n_vnd, "Win Rate Rimbalzo (>0%)": f"{wr_vnd:.1f}%", "Rimbalzo Netto (≥+1%)": f"{wr_vnd_f:.1f}%", "Rend. Medio +5g": f"{ret_vnd:+.2f}%"}
             ])
             st.dataframe(df_stat_comp, use_container_width=True, hide_index=True, height=210)
             if n_acc > 0 and n_pis > 0:
@@ -13278,7 +13402,6 @@ if scelta_modulo == "📊 Swing-to-Swing Volume Profile":
                 else:
                     st.info(f"ℹ️ Su `{sv_ticker}` entrambi i livelli mostrano reazioni simili negli ultimi 5 anni (Accumulo: **{wr_acc:.1f}%** vs PISAC: **{wr_pis:.1f}%**).")
 
-        # --- TABELLA REGISTRO GAMBE VISIBILI ---
         st.markdown("##### 📋 Registro Gambe Visibili & Reazione al Primo Tocco Futuro")
         righe_sv = []
         for g in reversed(gambe_vis):
