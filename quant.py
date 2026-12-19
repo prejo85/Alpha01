@@ -1337,7 +1337,7 @@ def rileva_choch_bos_fib(df_in, swing_order=5, lookback=180):
 
 def rileva_inversione_doppio_minimo(df_in, lookback=90, soglia_corpo_pct=65.0):
     """
-    Rileva il pattern di inversione dal fondo (stile QFIN):
+    Rileva il pattern di inversione dal fondo:
     1. Discesa con minimo recente (W-Bottom / Doppio Minimo o False Breakdown)
     2. Massimo intermedio (Neckline / Swing High)
     3. Rottura decisa della Neckline con candela impulsiva (Marubozu) e volumi in aumento
@@ -5730,7 +5730,7 @@ if scelta_modulo == "🚀 Breakout Swing & Higher Low":
         """)
     tab_brk_singolo, tab_brk_scanner = st.tabs([
         "🔍 1. Analisi Singolo Ticker & Backtest Continuazione",
-        "🌐 2. Scanner Multi-Paniere Inversioni Bottom + Marubozu (Stile QFIN)"
+        "🌐 2. Scanner Multi-Paniere Inversioni Bottom + Marubozu"
     ])
 
     with tab_brk_singolo:
