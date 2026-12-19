@@ -12860,13 +12860,48 @@ if scelta_modulo == "📊 Swing-to-Swing Volume Profile":
 
     st.subheader("📊 Swing-to-Swing Volume Profile — Workstation 60 FPS & Win Rate Statistico")
 
-    with st.expander("📖 Guida Operativa: Volumi Inside-Leg, Proiezione & Win Rate Accumulo vs PISAC", expanded=False):
+    with st.expander("📖 Guida Operativa Completa: Come Leggere il Grafico, i Box KPI & la Statistica Win Rate", expanded=True):
         st.markdown("""
-        ### 🎯 Cosa mostra questo studio?
-        * **Istogrammi Inside-Leg (Canvas 60 FPS):** Mostra la distribuzione esatta dei volumi scambiati all'interno di ciascuna gamba di salita (verde) o discesa (rosso).
-        * **Linea Tratteggiata verso Destra:** Proietta il **POC** di ogni gamba nel futuro **finché una candela successiva non lo incontra** (`Low <= POC <= High`), fermandosi sul pallino di impatto oppure arrivando fino a oggi con etichetta sull'asse prezzi (`🧲 Vergine`).
-        * **Statistica Win Rate (Accumulo Sano vs PISAC):** Calcola su **5 anni di storico** la probabilità di rimbalzo al primo ritest dei POC da **Accumulo Sano** (POC nella metà bassa del rally) rispetto ai **PISAC** (POC nella metà alta del rally).
+        ### 🎯 1. Cosa fa questo studio e come leggere il grafico HTML
+        L'algoritmo suddivide il grafico in **singole gambe direzionali** (ogni rialzo dal minimo al massimo e ogni discesa dal massimo al minimo) e calcola il **Volume Profile** dentro ciascuna onda:
+        * **Istogrammi Inside-Leg (Verde = Rally / Rosso = Drop):** Mostrano dove sono stati scambiati più contratti durante quella specifica onda.
+        * **Segmento POC Solido:** Il livello di prezzo con il massimo volume scambiato (*Point of Control*) all'interno di quella singola gamba.
+        * **Linea Tratteggiata verso Destra:** Proietta il POC nel futuro **finché una candela successiva non lo incontra** (`Low <= POC <= High`):
+          * **🎯 Pallino sul grafico:** Segna la candela esatta del **primo tocco futuro** (ti permette di vedere ad occhio se il prezzo ha rimbalzato oppure ha sfondato il livello).
+          * **🧲 Etichetta `POC #X Vergine` sull'asse destro:** Indica un POC che **non è ancora mai stato ritestato** e che funge da magnete di liquidità (supporto se sotto il prezzo, resistenza se sopra).
+
+        ---
+
+        ### 📊 2. Significato dei 4 Box Superiori (Cruscotto Live)
+        1. **Box 1 — `Gamba Attuale`:** Indica se l'onda in corso è un **🟢 RALLY** (salita) o un **🔴 DROP** (discesa), la sua variazione percentuale dal punto di svolta e la lettura volumetrica istantanea.
+        2. **Box 2 — `POC Gamba Attuale`:** Mostra il prezzo esatto del POC dell'onda in corso e la sua **Posizione %** tra il minimo (`0%`) e il massimo (`100%`) della gamba stessa.
+        3. **Box 3 — `POC Ritestati sul Grafico`:** Conta quante gambe passate visibili sul grafico hanno già visto il proprio POC ritestato dal prezzo futuro (es. `7 su 9` significa che 7 livelli sono già stati toccati).
+        4. **Box 4 — `POC Ancora Vergini (Oggi)`:** Indica quanti POC delle gambe precedenti sono ancora **inviolati** (proiettati fino a oggi) e rappresentano quindi i prossimi livelli critici da monitorare.
+
+        ---
+
+        ### 🧠 3. Significato dei Box & Grafico "Statistica Storica 5 Anni (Win Rate)"
+        Questa sezione analizza **tutte le gambe degli ultimi 5 anni** (non solo quelle visibili nello zoom) per misurare **cosa succede nei 5 giorni di borsa successivi al primo tocco futuro** di un POC, suddividendo le gambe in 4 categorie:
+
+        * **🟢 `Accumulo Sano (Rally POC < 45%)`:** Durante la salita, la maggior parte dei volumi è rimasta nella **metà bassa** dell'onda. Significa che i grandi operatori hanno comprato alla base e difendono il livello.
+        * **🟠 `PISAC / Profitto (Rally POC > 55%)`:** Durante la salita, i volumi si sono concentrati nella **metà alta** (in cima). Indica prese di profitto o distribuzione: quando il prezzo torna su quel livello, tende a cedere più facilmente.
+        * **🟣 `Assorbimento (Drop POC < 45%)`:** Durante una discesa, i volumi esplodono sul fondo (metà bassa), segnalando che i compratori hanno assorbito il panico.
+        * **🔴 `Vendite Alte (Drop POC > 55%)`:** Durante una discesa, i volumi sono rimasti in cima (metà alta), creando una resistenza pesante sopra il prezzo.
+
+        #### Come leggere i 3 Box KPI della Statistica 5 Anni:
+        1. **Box 1 — `🟢 Win Rate Accumulo Sano (POC Basso)`:** La percentuale di volte in cui, al primo ritest futuro di un POC da *Accumulo Sano*, il titolo ha chiuso in positivo (`> 0%`) dopo 5 sedute, insieme al rendimento medio (`Media +5g`) e al numero di casi storici (`su X ritest`).
+        2. **Box 2 — `🟠 Win Rate PISAC (POC Alto su Rally)`:** La stessa percentuale di rimbalzo calcolata però sui POC formati in cima a un rally (*PISAC*). Serve come termine di paragone per capire quanto sono più deboli i livelli distribuitivi.
+        3. **Box 3 — `⚖️ Vantaggio Statistico (Accumulo − PISAC)`:** È la differenza matematica tra i due Win Rate (`Win Rate Accumulo - Win Rate PISAC`). Se è **positivo (verde)**, conferma che comprare sui ritest dei POC da *Accumulo Sano* offre un vero vantaggio statistico rispetto ai *PISAC*.
+
+        ---
+
+        ### 📋 4. Come leggere le 2 Tabelle in Fondo
+        * **Tabella Statistica 5 Anni (accanto al grafico a barre):** Confronta tutte e 4 le tipologie di POC mostrando sia il **Win Rate Rimbalzo (`> 0%`)** sia il **Rimbalzo Netto (`≥ +1%`)** e il **Rendimento Medio a +5 giorni**.
+        * **Tabella `Registro Gambe Visibili & Reazione al Primo Tocco Futuro`:** Elenca dalla più recente alla più vecchia tutte le gambe disegnate sul grafico:
+          * **`Dist. Oggi %`:** Quanto dista oggi il prezzo attuale dal POC di quella gamba (`+` = il prezzo è sopra il POC, quindi è un supporto; `-` = il prezzo è sotto il POC, quindi è una resistenza).
+          * **`Reazione al Tocco Futuro`:** Mostra la data esatta in cui il prezzo futuro ha toccato quel POC e la variazione registrata nei 5 giorni seguenti (`🟢 Rimbalzo`, `🔴 Respinto / Rotto`, oppure `🧲 Mai Toccato`).
         """)
+
 
     sv_c1, sv_c2, sv_c3, sv_c4 = st.columns([1.2, 1.1, 1.1, 1.0])
     with sv_c1:
@@ -13417,3 +13452,77 @@ window.addEventListener("DOMContentLoaded", () => renderChart());
                 "Lettura Istituzionale": g["diagnosi"]
             })
         st.dataframe(pd.DataFrame(righe_sv), use_container_width=True, hide_index=True)
+        # ======================================================================
+        # BOX RIASSUNTO OPERATIVO DINAMICO: COSA FARE ORA SU QUESTO TITOLO
+        # ======================================================================
+        st.markdown("---")
+        st.markdown(f"##### 🧭 Riassunto Operativo & Piano d'Azione — **{sv_ticker}**")
+
+        # 1. Individua quale tipologia di POC ha il Win Rate storico migliore sul titolo
+        candidati_stat = [
+            ("🟢 Accumulo Sano (Rally POC Basso < 45%)", n_acc, wr_acc, ret_acc),
+            ("🟣 Assorbimento (Drop POC Basso < 45%)", n_ass, wr_ass, ret_ass),
+            ("🟠 PISAC / Profitto (Rally POC Alto > 55%)", n_pis, wr_pis, ret_pis),
+            ("🔴 Vendite Alte (Drop POC Alto > 55%)", n_vnd, wr_vnd, ret_vnd),
+        ]
+        candidati_validi = [c for c in candidati_stat if c[1] >= 5]
+        if candidati_validi:
+            best_cat_nome, best_n, best_wr, best_ret = max(candidati_validi, key=lambda x: (x[2], x[3]))
+            edge_txt = (
+                f"Il pattern volumetrico più affidabile su <b>{sv_ticker}</b> negli ultimi 5 anni è "
+                f"<b>{best_cat_nome}</b> con un <b>Win Rate del {best_wr:.1f}%</b> (rendimento medio a 5 giorni: <b>{best_ret:+.2f}%</b> su {best_n} ritest)."
+            )
+        else:
+            edge_txt = f"Campione storico ridotto su <b>{sv_ticker}</b>: usa i POC vergini in confluenza con EMA 200 e candele impulsive."
+
+        # 2. Trova eventuali POC Vergini vicini (entro +-5% dal prezzo attuale)
+        vergini_sotto = sorted([g for g in poc_vergini_prec if g["poc"] <= p_attuale_sv], key=lambda x: x["poc"], reverse=True)
+        vergini_sopra = sorted([g for g in poc_vergini_prec if g["poc"] > p_attuale_sv], key=lambda x: x["poc"])
+
+        if vergini_sotto:
+            sup_v = vergini_sotto[0]
+            dist_sup = ((p_attuale_sv - sup_v["poc"]) / p_attuale_sv) * 100.0
+            livello_sotto_txt = f"<b>{sup_v['poc']:.{dec_sv}f}</b> (Gamba #{sup_v['num']} — {sup_v['diagnosi']}, a <code>-{dist_sup:.2f}%</code>)"
+        else:
+            livello_sotto_txt = f"<b>{g_att['poc']:.{dec_sv}f}</b> (POC della gamba attuale in corso)"
+
+        if vergini_sopra:
+            res_v = vergini_sopra[0]
+            dist_res = ((res_v["poc"] - p_attuale_sv) / p_attuale_sv) * 100.0
+            livello_sopra_txt = f"<b>{res_v['poc']:.{dec_sv}f}</b> (Gamba #{res_v['num']} — {res_v['diagnosi']}, a <code>+{dist_res:.2f}%</code>)"
+        else:
+            livello_sopra_txt = "nessun POC vergine sopra il prezzo attuale (via libera al rialzo)."
+
+        # 3. Istruzione pratica immediata in base alla gamba attuale e ai POC vicini
+        if g_att["cat_code"] in ("ACCUMULO", "ASSORBIMENTO"):
+            azione_pratica = (
+                f"✅ <b>COSA FARE ORA (Scenario Favorevole):</b> La gamba attuale mostra <b>{g_att['diagnosi']}</b> con POC a "
+                f"<b>{g_att['poc']:.{dec_sv}f}</b>. Non rincorrere il prezzo sui massimi: attendi un eventuale ritracciamento "
+                f"verso l'area di supporto <b>{g_att['poc']:.{dec_sv}f}</b> (oppure su {livello_sotto_txt}) ed entra Long solo alla "
+                f"comparsa di una candela di rimbalzo (<i>Hammer</i>, <i>Bullish Engulfing</i> o <i>Marubozu</i>), fissando lo Stop Loss "
+                f"sotto il minimo della gamba (<b>{g_att['v0']:.{dec_sv}f}</b>)."
+            )
+        elif g_att["cat_code"] == "PISAC":
+            azione_pratica = (
+                f"⚠️ <b>COSA FARE ORA (Cautela — Rischio PISAC):</b> La salita attuale ha concentrato i volumi in cima "
+                f"(<b>{g_att['poc']:.{dec_sv}f}</b>, Win Rate storico solo <b>{wr_pis:.1f}%</b>). Evita nuovi acquisti qui: "
+                f"se sei già Long, valuta di incassare parzialmente o alzare lo stop in pari. Attendi che il prezzo scarichi "
+                f"sul supporto sottostante {livello_sotto_txt} prima di cercare un nuovo ingresso."
+            )
+        else:
+            azione_pratica = (
+                f"⏳ <b>COSA FARE ORA (Attesa Livello Chiave):</b> Lascia che il prezzo raggiunga uno dei due magneti volumetrici: "
+                f"cerca segnali di acquisto su ritracciamento verso {livello_sotto_txt}, oppure valuta prese di profitto / "
+                f"resistenze in area {livello_sopra_txt}."
+            )
+
+        st.markdown(f"""
+        <div style='background: rgba(15, 23, 42, 0.88); border: 1px solid rgba(56, 189, 248, 0.40); border-radius: 14px; padding: 18px; line-height: 1.68; color: #e2e8f0; font-size: 14px; margin-top: 10px;'>
+            <div style='font-size: 16px; font-weight: 700; color: #38bdf8; margin-bottom: 10px;'>
+                🎯 Sintesi Decisionale Operativa — {sv_ticker} (Prezzo Live: {p_attuale_sv:.{dec_sv}f})
+            </div>
+            <p style='margin-bottom: 8px;'>• <b>1. Vantaggio Statistico del Titolo:</b> {edge_txt}</p>
+            <p style='margin-bottom: 8px;'>• <b>2. Mappa Livelli Chiave Oggi:</b> Primo supporto volumetrico sotto il prezzo: {livello_sotto_txt} &nbsp;|&nbsp; Prima resistenza volumetrica sopra: {livello_sopra_txt}</p>
+            <p style='margin-bottom: 0;'>• <b>3. Operatività Consigliata:</b> {azione_pratica}</p>
+        </div>
+        """, unsafe_allow_html=True)
