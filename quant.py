@@ -4269,6 +4269,90 @@ if scelta_modulo == "🧪 TradingView Pro":
         for idx_l in [int(i) for k, i in enumerate(sl_raw) if k == 0 or (i - sl_raw[k - 1]) >= tv_swing_order]:
             swing_markers_js.append({"time": times_list[idx_l], "position": "belowBar", "color": "#22c55e", "shape": "arrowUp", "text": f"{float(low_s.iloc[idx_l]):.{dec_tv}f}"})
 
+    # --- CALCOLO SWING-TO-SWING VOLUME PROFILE PER TRADINGVIEW PRO ---
+    sv_legs_tv_js = []
+    if len(df_tv) > (tv_swing_order * 3):
+        h_arr = high_s.values
+        l_arr = low_s.values
+        n_tv = len(df_tv)
+        sh_r = argrelextrema(h_arr, np.greater_equal, order=tv_swing_order)[0]
+        sl_r = argrelextrema(l_arr, np.less_equal, order=tv_swing_order)[0]
+        pts = [(int(i), "H", float(h_arr[i])) for i in sh_r] + [(int(i), "L", float(l_arr[i])) for i in sl_r]
+        pts.sort(key=lambda x: x[0])
+
+        alt = []
+        for idx_p, tipo_p, val_p in pts:
+            if not alt:
+                alt.append([idx_p, tipo_p, val_p])
+            else:
+                li, lt, lv = alt[-1]
+                if tipo_p == lt:
+                    if (tipo_p == "H" and val_p >= lv) or (tipo_p == "L" and val_p <= lv):
+                        alt[-1] = [idx_p, tipo_p, val_p]
+                elif (idx_p - li) >= 2:
+                    alt.append([idx_p, tipo_p, val_p])
+
+        if len(alt) >= 2:
+            li, lt, _ = alt[-1]
+            if li < n_tv - 1:
+                if lt == "L":
+                    itop = li + int(np.argmax(h_arr[li:]))
+                    if itop > li:
+                        alt.append([itop, "H", float(h_arr[itop])])
+                else:
+                    ibot = li + int(np.argmin(l_arr[li:]))
+                    if ibot > li:
+                        alt.append([ibot, "L", float(l_arr[ibot])])
+
+            # Calcola sulle ultime 18 gambe per mantenere i 60 FPS fluidi
+            alt_sub = alt[-19:]
+            for k in range(len(alt_sub) - 1):
+                i0, t0, v0 = alt_sub[k]
+                i1, t1, v1 = alt_sub[k + 1]
+                df_leg = df_tv.iloc[i0 : i1 + 1]
+                if len(df_leg) < 2:
+                    continue
+                poc_l, _, _, pr_l, vl_l = calc_vp(df_leg, div=45)
+                if poc_l is None:
+                    continue
+
+                poc_val = float(poc_l)
+                p_min_l, p_max_l = float(df_leg["Low"].min()), float(df_leg["High"].max())
+                pos_pct = ((poc_val - p_min_l) / max(1e-6, p_max_l - p_min_l)) * 100.0
+                is_rally = (t0 == "L" and t1 == "H")
+                in_corso = (i1 == n_tv - 1)
+
+                idx_touch = None
+                if not in_corso:
+                    for j in range(i1 + 1, n_tv):
+                        if l_arr[j] <= poc_val <= h_arr[j]:
+                            idx_touch = j
+                            break
+
+                idx_proj = idx_touch if idx_touch is not None else (n_tv - 1)
+                if is_rally:
+                    col_p = "#22c55e" if pos_pct < 45.0 else ("#f59e0b" if pos_pct > 55.0 else "#38bdf8")
+                else:
+                    col_p = "#a855f7" if pos_pct < 45.0 else ("#ef4444" if pos_pct > 55.0 else "#94a3b8")
+
+                vp_rows = []
+                max_vl = max(vl_l) if vl_l else 0.0
+                if max_vl > 0 and len(pr_l) > 1:
+                    step_b = max(1, len(pr_l) // 30)
+                    hh = (pr_l[1] - pr_l[0]) * 0.5
+                    for bi in range(0, len(pr_l), step_b):
+                        ie = min(bi + step_b - 1, len(pr_l) - 1)
+                        vp_rows.append({"p0": round(float(pr_l[bi]) - hh, dec_tv + 2), "p1": round(float(pr_l[ie]) + hh, dec_tv + 2), "v": float(np.mean(vl_l[bi : ie + 1]))})
+
+                sv_legs_tv_js.append({
+                    "num": k + 1, "isRally": is_rally,
+                    "i0": i0, "i1": i1, "iProj": idx_proj,
+                    "t0": times_list[i0], "t1": times_list[i1], "tProj": times_list[idx_proj],
+                    "poc": round(poc_val, dec_tv), "color": col_p,
+                    "touched": (idx_touch is not None), "virgin": (idx_touch is None),
+                    "inCorso": in_corso, "vpRows": vp_rows, "maxVol": float(max_vl)
+                })
+    
     db_geo_view, _, _ = gestisci_alert_cloud(azione="leggi")
     markers_js = []
     cloud_lines_js = []
@@ -4307,6 +4391,9 @@ if scelta_modulo == "🧪 TradingView Pro":
         "ghRepo": str(os.getenv("GITHUB_REPO") or ""),
         "ghPath": "alerts_geometrici_v2.json",
         "ghBranch": "main",
+        "showSwVp": False,
+        "svLegs": sv_legs_tv_js,
+
     })
 
 
@@ -4389,6 +4476,7 @@ if scelta_modulo == "🧪 TradingView Pro":
     <label class="chk"><input type="checkbox" id="chk-bb"> Bande Bollinger</label>
     <label class="chk"><input type="checkbox" id="chk-vwap"> VWAP</label>
     <label class="chk"><input type="checkbox" id="chk-poc"> 🏛️ 3 Volume Profile & POC</label>
+    <label class="chk"><input type="checkbox" id="chk-swvp"> 📊 Swing-to-Swing VP</label>
     <label class="chk"><input type="checkbox" id="chk-htf"> 🏛️ Livelli HTF (PWH/PMH)</label>
     <label class="chk"><input type="checkbox" id="chk-swings"> 🔺🔻 Swing High/Low</label>
     <label class="chk"><input type="checkbox" id="chk-smc"> 📐 SMC (CHoCH+Fib)</label>
@@ -4571,6 +4659,22 @@ function renderTV(keepRange) {
   });
 
   ST.vpSegs = $("chk-poc").checked ? buildTripleVP(bars) : new Array();
+  
+  ST.svLegs = $("chk-swvp").checked ? (P.svLegs || new Array()) : new Array();
+  ST.svLegs.forEach((g) => {
+    if (g.t0 !== g.t1) {
+      main.addLineSeries({ color: g.color, lineWidth: 2.6, lineStyle: 0, lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false })
+          .setData([{ time: g.t0, value: g.poc }, { time: g.t1, value: g.poc }]);
+    }
+    if (!g.inCorso && g.tProj !== g.t1) {
+      main.addLineSeries({ color: g.color, lineWidth: 1.6, lineStyle: 2, lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false })
+          .setData([{ time: g.t1, value: g.poc }, { time: g.tProj, value: g.poc }]);
+    }
+    if (g.virgin && !g.inCorso) {
+      candle.createPriceLine({ price: g.poc, color: g.color, lineWidth: 1, lineStyle: 2, lineVisible: false, axisLabelVisible: true, title: `🧲 SW#${g.num}` });
+    }
+  });
+
 
   const mks = new Array(...(P.markers || new Array()), ...($("chk-swings").checked ? (P.swingMarkers || new Array()) : new Array()));
  
@@ -4761,6 +4865,18 @@ function renderTV(keepRange) {
         if (ya === null || yb === null) return;
         g.fillRect(xs, ya, (r.v / seg.maxVol) * maxW, Math.max(1, yb - ya - 0.5));
       });
+        (ST.svLegs || []).forEach((leg) => {
+      if (!leg.vpRows || !leg.vpRows.length || !(leg.maxVol > 0)) return;
+      const x0 = ts.logicalToCoordinate(leg.i0), x1 = ts.logicalToCoordinate(leg.i1);
+      if (x0 === null || x1 === null || x1 < 0 || x0 > plotR) return;
+      const legW = Math.max(16, (x1 - x0) * 0.78);
+      g.fillStyle = leg.isRally ? "rgba(34, 197, 94, 0.22)" : "rgba(239, 68, 68, 0.22)";
+      leg.vpRows.forEach((r) => {
+        const ya = candle.priceToCoordinate(r.p1), yb = candle.priceToCoordinate(r.p0);
+        if (ya !== null && yb !== null) g.fillRect(x0, ya, (r.v / leg.maxVol) * legW, Math.max(1, yb - ya - 0.5));
+      });
+    });
+
     });
     g.restore();
   }
@@ -5029,7 +5145,8 @@ function bootTVPro() {
   $("chk-rsi").checked = (P.oscs || new Array()).includes("RSI (14)");
   $("chk-macd").checked = (P.oscs || new Array()).includes("MACD (12, 26, 9)");
   $("chk-z").checked = (P.oscs || new Array()).includes("Z-Score (±2)");
-  ["chk-vol", "chk-e20", "chk-e50", "chk-e100", "chk-e200", "chk-bb", "chk-vwap", "chk-poc", "chk-htf", "chk-swings", "chk-smc", "chk-rs", "chk-rsi", "chk-macd", "chk-z"].forEach((id) => $(id).addEventListener("change", () => renderTV(true)));
+  $("chk-swvp").checked = Boolean(P.showSwVp);
+  ["chk-vol", "chk-e20", "chk-swvp", "chk-e50", "chk-e100", "chk-e200", "chk-bb", "chk-vwap", "chk-poc", "chk-htf", "chk-swings", "chk-smc", "chk-rs", "chk-rsi", "chk-macd", "chk-z"].forEach((id) => $(id).addEventListener("change", () => renderTV(true)));
   renderTV(false);
   updOut();
 }
