@@ -4305,8 +4305,8 @@ if scelta_modulo == "🧪 TradingView Pro":
                         alt.append([ibot, "L", float(l_arr[ibot])])
 
             for k in range(len(alt) - 1):
-                i0, t0, v0 = alt_sub[k]
-                i1, t1, v1 = alt_sub[k + 1]
+                i0, t0, v0 = alt[k]
+                i1, t1, v1 = alt[k + 1]
                 df_leg = df_tv.iloc[i0 : i1 + 1]
                 if len(df_leg) < 2:
                     continue
@@ -13218,7 +13218,9 @@ if scelta_modulo == "📊 Swing-to-Swing Volume Profile":
                 st.warning("⚠️ Nessuna gamba Swing rilevata. Prova a ridurre la sensibilità Swing.")
                 st.stop()
 
-            gambe_vis = gambe_all_5y[-sv_max_gambe:]
+            # Filtra tutte le gambe che rientrano nella finestra temporale selezionata (6M, 1A, 2A, 3A o 5A)
+            idx_inizio_vis = max(0, len(df_sv) - n_bars_zoom)
+            gambe_vis = [g for g in gambe_all_5y if g["i1"] >= idx_inizio_vis]
             dec_sv = 4 if ("=X" in sv_ticker or ("-USD" in sv_ticker and float(df_sv["Close"].iloc[-1]) < 10)) else 2
             p_attuale_sv = float(df_sv["Close"].iloc[-1])
 
