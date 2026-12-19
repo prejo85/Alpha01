@@ -4304,15 +4304,13 @@ if scelta_modulo == "🧪 TradingView Pro":
                     if ibot > li:
                         alt.append([ibot, "L", float(l_arr[ibot])])
 
-            # Calcola sulle ultime 18 gambe per mantenere i 60 FPS fluidi
-            alt_sub = alt[-19:]
-            for k in range(len(alt_sub) - 1):
+            for k in range(len(alt) - 1):
                 i0, t0, v0 = alt_sub[k]
                 i1, t1, v1 = alt_sub[k + 1]
                 df_leg = df_tv.iloc[i0 : i1 + 1]
                 if len(df_leg) < 2:
                     continue
-                poc_l, _, _, pr_l, vl_l = calc_vp(df_leg, div=45)
+                poc_l, _, _, pr_l, vl_l = calc_vp(df_leg, div=35)
                 if poc_l is None:
                     continue
 
