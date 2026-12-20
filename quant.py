@@ -14918,32 +14918,40 @@ if scelta_modulo == "📉 Gap Negativo & Nuovo Minimo (Weekly)":
                 st.info(f"Nessun titolo del paniere ha chiuso nelle ultime {gw_sc_lookback} settimane con Gap ≤ {gw_sc_gap}% e Nuovo Minimo a {gw_sc_win} settimane.")
 
 # ==============================================================================
-# MODULO: BRIEFING DOMENICALE — PIANO D'AZIONE SETTIMANALE & EXPORT PDF
+# MODULO: BRIEFING DOMENICALE v2.0 — MOTORE INTEGRALE MULTI-STUDIO & EXPORT PDF
 # ==============================================================================
 if scelta_modulo == "📰 Briefing Domenicale (Piano Settimanale)":
     from fpdf import FPDF
 
-    st.subheader("📰 Briefing Domenicale — Analisi Multi-Studio & Piano d'Azione per Lunedì")
-    st.caption("Fonde i segnali di tutti i laboratori quantitativi con il Calendario Macroeconomico (FED, CPI, NFP, BCE) per preparare l'operatività della settimana.")
+    st.subheader("📰 Briefing Domenicale v2.0 — Motore Integrale Multi-Studio & Piano Settimanale")
+    st.caption("Fonde GARCH, Hurst, Triple-POC, Swing-to-Swing VP, SMC (CHoCH+Fib), Gap Weekly, Aziende da Coma, Monte Carlo VaR, Shuffle Drift, Fondamentali e Calendario Macro 3 Stelle.")
 
-    bd_c1, bd_c2, bd_c3 = st.columns([1.2, 1.0, 1.0])
+    bd_c1, bd_c2, bd_c3, bd_c4 = st.columns([1.35, 0.85, 0.85, 0.95])
     with bd_c1:
         bd_mercati_scan = st.multiselect(
-            "🌍 Panieri da analizzare per i Setup di Lunedì:",
-            ["🇺🇸 USA (S&P 500 / Nasdaq 100)", "🇮🇹 Italia (FTSE MIB)", "🇪🇺 Europa (EURO STOXX 50)", "🪙 Crypto (Top 25)"],
-            default=["🇺🇸 USA (S&P 500 / Nasdaq 100)", "🇮🇹 Italia (FTSE MIB)"],
+            "🌍 Panieri da analizzare per Lunedì:",
+            [
+                "🇺🇸 USA — NASDAQ 100",
+                "🇺🇸 USA — S&P 500 (Top 60)",
+                "🇮🇹 Italia — FTSE MIB",
+                "🇪🇺 Europa — EURO STOXX 50",
+                "🪙 Crypto — Top 25"
+            ],
+            default=["🇺🇸 USA — NASDAQ 100", "🇮🇹 Italia — FTSE MIB"],
             key="bd_mkt_sel"
         )
     with bd_c2:
-        bd_capitale = st.number_input("Capitale Conto (€/$):", min_value=1000, value=10000, step=500, key="bd_cap_in")
+        bd_capitale = st.number_input("Capitale (€/$):", min_value=1000, value=10000, step=500, key="bd_cap_in")
     with bd_c3:
-        bd_rischio_pct = st.slider("Rischio Max per Trade (%):", min_value=0.5, max_value=2.5, value=1.0, step=0.25, key="bd_risk_sl")
+        bd_rischio_pct = st.slider("Rischio/Trade %:", min_value=0.5, max_value=2.5, value=1.0, step=0.25, key="bd_risk_sl")
+    with bd_c4:
+        bd_top_n = st.slider("Max Titoli Focus:", min_value=5, max_value=15, value=10, step=1, key="bd_topn_sl")
 
     def _pulisci_testo_pdf(testo):
         s = str(testo)
         sostituzioni = {
             "—": "-", "–": "-", "’": "'", "‘": "'", "“": '"', "”": '"',
-            "•": "-", "→": "->", "≥": ">=", "≤": "<=", "€": "EUR", "≈": "~"
+            "•": "-", "→": "->", "≥": ">=", "≤": "<=", "€": "EUR", "≈": "~", "−": "-"
         }
         for k, v in sostituzioni.items():
             s = s.replace(k, v)
@@ -14954,22 +14962,22 @@ if scelta_modulo == "📰 Briefing Domenicale (Piano Settimanale)":
         pdf.set_margins(left=12, top=12, right=12)
         pdf.set_auto_page_break(auto=True, margin=15)
         pdf.add_page()
-        w_utile = pdf.epw  # Larghezza effettiva tra i margini
+        w_utile = pdf.epw
 
         # Header
         pdf.set_fill_color(15, 23, 42)
         pdf.set_text_color(255, 255, 255)
         pdf.set_font("Helvetica", "B", 13)
         pdf.set_x(pdf.l_margin)
-        pdf.multi_cell(w_utile, 9, _pulisci_testo_pdf("QUANTANALISYS PRO - BRIEFING DOMENICALE & PIANO SETTIMANALE"), fill=True)
+        pdf.multi_cell(w_utile, 9, _pulisci_testo_pdf("QUANTANALISYS PRO - BRIEFING DOMENICALE INTEGRALE (TUTTI GLI STUDI)"), fill=True)
 
         pdf.set_text_color(80, 80, 80)
         pdf.set_font("Helvetica", "I", 9.5)
         pdf.set_x(pdf.l_margin)
-        pdf.multi_cell(w_utile, 6, _pulisci_testo_pdf(f"Report generato il {pd.Timestamp.now().strftime('%d/%m/%Y alle %H:%M')} | Finestra Operativa: Lunedi - Venerdi"))
+        pdf.multi_cell(w_utile, 6, _pulisci_testo_pdf(f"Report generato il {pd.Timestamp.now().strftime('%d/%m/%Y alle %H:%M')} | Piano Operativo Settimanale (Lunedi - Venerdi)"))
         pdf.ln(4)
 
-        # Sezioni Narrative
+        # Capitoli Narrativi
         for titolo_cap, corpo_cap in capitoli:
             pdf.set_text_color(15, 23, 42)
             pdf.set_font("Helvetica", "B", 11)
@@ -15007,29 +15015,88 @@ if scelta_modulo == "📰 Briefing Domenicale (Piano Settimanale)":
             pdf.set_text_color(15, 23, 42)
             pdf.set_font("Helvetica", "B", 11)
             pdf.set_x(pdf.l_margin)
-            pdf.multi_cell(w_utile, 7, _pulisci_testo_pdf("WATCHLIST OPERATIVA PER L'APERTURA DI LUNEDI"))
-            pdf.set_font("Helvetica", "", 9)
+            pdf.multi_cell(w_utile, 7, _pulisci_testo_pdf("TOP TITOLI SELEZIONATI SU CUI SOFFERMARSI DA LUNEDI"))
+            pdf.set_font("Helvetica", "", 8.8)
             for _, r_s in df_setup.iterrows():
                 riga_s = (
-                    f"- {r_s['Ticker']} ({r_s['Setup']}) | Score: {r_s['Score']}/100 | "
-                    f"Entry: {r_s['Prezzo / Trigger']} | SL: {r_s['Stop Loss']} | TP: {r_s['Take Profit']} | "
-                    f"Size: {r_s['Taglia (Pz)']} pz | Earnings: {r_s['Earnings']}"
+                    f"- {r_s['Ticker']} ({r_s['Descrizione'][:22]}) | Score: {r_s['Score']}/100 | "
+                    f"Setup: {r_s['Setup Principale']} | Entry: {r_s['Entry / Trigger']} | "
+                    f"SL: {r_s['Stop Loss']} | TP: {r_s['Take Profit']} | Pz: {r_s['Taglia (Pz)']} "
+                    f"(Peso RP: {r_s['Peso RP %']}) | Hurst: {r_s['Hurst']} | VaR 5g: {r_s['VaR 95% (5g)']}"
                 )
                 pdf.set_x(pdf.l_margin)
-                pdf.multi_cell(w_utile, 5, _pulisci_testo_pdf(riga_s))
-                pdf.ln(1)
+                pdf.multi_cell(w_utile, 4.8, _pulisci_testo_pdf(riga_s))
+                pdf.ln(1.5)
 
         return bytes(pdf.output())
 
-    if st.button("🧠 Genera Briefing Domenicale & Piano d'Azione Completo", type="primary", use_container_width=True, key="btn_gen_briefing"):
-        with st.spinner("1/4 Analisi Regime Macro, VIX/VVIX, HIGN-LOWN e Rotazione Settoriale..."):
+    def _analisi_macro_econometrica_indice(ticker_idx, nome_idx):
+        try:
+            df_i = yf.download(tickers=ticker_idx, period="10y", interval="1d", auto_adjust=False, multi_level_index=False, progress=False)
+            if df_i is None or len(df_i) < 260:
+                return f"{nome_idx}: Dati insufficienti."
+            df_i.columns = [str(c).strip() for c in df_i.columns]
+            c = df_i["Close"].astype(float).dropna()
+            p_now = float(c.iloc[-1])
+
+            # 1. GJR-GARCH Volatilità & Percentile 252g
+            ret_pct = 100.0 * np.log(c / c.shift(1)).dropna()
+            mod = arch_model(ret_pct.tail(1260), p=1, o=1, q=1, vol="GARCH", dist="normal")
+            res_g = mod.fit(disp="off")
+            cond_vol = res_g.conditional_volatility * np.sqrt(252.0)
+            vol_now = float(cond_vol.iloc[-1])
+            vol_pct = float((cond_vol.tail(252) <= vol_now).mean() * 100.0)
+            vol_calo = float(cond_vol.diff().iloc[-1]) < 0
+
+            if vol_pct <= 15.0:
+                garch_lbl = f"SQUEEZE ({vol_pct:.0f}° pct, Vol {vol_now:.1f}%): compressione estrema, movimento direzionale imminente"
+            elif vol_pct >= 85.0 and vol_calo:
+                garch_lbl = f"PICCO PANICO IN RIENTRO ({vol_pct:.0f}° pct, Vol {vol_now:.1f}%): possibile inversione rialzista"
+            elif vol_pct >= 85.0:
+                garch_lbl = f"PANICO ATTIVO ({vol_pct:.0f}° pct, Vol {vol_now:.1f}%): alta turbolenza, riduci size"
+            else:
+                garch_lbl = f"ORDINATA ({vol_pct:.0f}° pct, Vol {vol_now:.1f}%)"
+
+            # 2. Esponente di Hurst (126g)
+            lp = np.log(c.tail(126).values)
+            lgs = range(10, 35)
+            tau = [max(1e-8, float(np.std(lp[lg:] - lp[:-lg]))) for lg in lgs]
+            h_val = float(np.clip(np.polyfit(np.log(list(lgs)), np.log(tau), 1)[0] * 2.0, 0.05, 0.95))
+            hurst_lbl = f"H={h_val:.2f} ({'Trend-Following' if h_val > 0.55 else ('Mean-Reversion' if h_val < 0.45 else 'Random Walk')})"
+
+            # 3. Nuvola Percentili YTD
+            anno_c = int(c.index.max().year)
+            mat_y = {}
+            for yr in sorted(set(c.index.year)):
+                sub_y = c[c.index.year == yr]
+                if len(sub_y) >= 15 and float(sub_y.iloc[0]) > 0:
+                    mat_y[int(yr)] = pd.Series(((sub_y.values / float(sub_y.iloc[0])) - 1.0) * 100.0, index=range(1, len(sub_y) + 1))
+            df_y = pd.DataFrame(mat_y)
+            ytd_str = "N/D"
+            if anno_c in df_y.columns:
+                cur_y = df_y[anno_c].dropna()
+                g_i = int(cur_y.index[-1])
+                ytd_v = float(cur_y.iloc[-1])
+                h_cols = [y for y in df_y.columns if y < anno_c]
+                if h_cols and g_i in df_y.index:
+                    rk = float((df_y.loc[g_i, h_cols].dropna() <= ytd_v).mean() * 100.0)
+                    ytd_str = f"{ytd_v:+.1f}% YTD ({rk:.0f}° pct storico{' - FUORI STATISTICA' if rk >= 90 or rk <= 10 else ''})"
+
+            return f"{nome_idx} ({p_now:,.2f}): GARCH {garch_lbl} | Regime {hurst_lbl} | Nuvola {ytd_str}."
+        except Exception:
+            return f"{nome_idx}: Analisi econometrica non disponibile."
+
+    if st.button("🧠 Genera Briefing Domenicale Integrale (Tutti gli Studi + PDF)", type="primary", use_container_width=True, key="btn_gen_briefing_v2"):
+        with st.spinner("1/4 Esecuzione GJR-GARCH, Hurst, Nuvola YTD, VIX/VVIX, HIGN-LOWN e Rotazione Settoriale..."):
             db_al, _, _ = gestisci_alert_cloud(azione="leggi")
             db_pf = carica_json_cloud("posizioni_z.json")
             tks_al = [str(v.get("Ticker", "")).upper() for v in db_al.values() if isinstance(v, dict) and v.get("Stato") == "ATTIVO"]
             tks_pf = [str(v.get("Ticker_Puro", "")).upper() for v in db_pf.values() if isinstance(v, dict) and v.get("Direzione") in ["LONG", "SHORT"]]
             macro_d, prezzi_live_map, df_set_h = carica_dati_home_live(tuple(dict.fromkeys(tks_al + tks_pf)))
 
-            # Controllo VVIX & RSP/SPY
+            diag_spx = _analisi_macro_econometrica_indice("^GSPC", "S&P 500")
+            diag_mib = _analisi_macro_econometrica_indice("FTSEMIB.MI", "FTSE MIB")
+
             raw_vix_rsp = yf.download(["^VIX", "^VVIX", "RSP", "SPY"], period="6mo", interval="1d", auto_adjust=True, progress=False)["Close"].ffill()
             vix_now = float(raw_vix_rsp["^VIX"].iloc[-1]) if "^VIX" in raw_vix_rsp.columns else 18.0
             vvix_now = float(raw_vix_rsp["^VVIX"].iloc[-1]) if "^VVIX" in raw_vix_rsp.columns else 90.0
@@ -15037,11 +15104,12 @@ if scelta_modulo == "📰 Briefing Domenicale (Piano Settimanale)":
 
             ratio_rs = (raw_vix_rsp["RSP"] / raw_vix_rsp["SPY"]).dropna() if ("RSP" in raw_vix_rsp.columns and "SPY" in raw_vix_rsp.columns) else pd.Series(dtype=float)
             rot_broad = bool(ratio_rs.iloc[-1] > ratio_rs.ewm(span=20).mean().iloc[-1]) if len(ratio_rs) > 20 else True
+            hl_sp = macro_d.get("HL_SP500") or {"net": 0, "nh": 0, "nl": 0}
+            hl_it = macro_d.get("HL_FTSEMIB") or {"net": 0, "nh": 0, "nl": 0}
 
-        with st.spinner("2/4 Estrazione Calendario Macroeconomico 3 Stelle (FED, CPI, NFP, BCE)..."):
+        with st.spinner("2/4 Estrazione Calendario Macroeconomico 3 Stelle (FED, CPI, NFP, BCE) & Stagionalità..."):
             df_cal_all = carica_calendario_macro_3stelle()
             oggi_ts = pd.Timestamp.now(tz="Europe/Rome").normalize()
-            # Filtra gli eventi della prossima settimana lavorativa (da lunedì prossimo a venerdì prossimo)
             giorni_a_lun = (7 - oggi_ts.weekday()) % 7
             lun_next = oggi_ts + pd.Timedelta(days=giorni_a_lun)
             ven_next = lun_next + pd.Timedelta(days=4)
@@ -15049,187 +15117,289 @@ if scelta_modulo == "📰 Briefing Domenicale (Piano Settimanale)":
             df_agenda_week = pd.DataFrame()
             if not df_cal_all.empty:
                 dt_ord = pd.to_datetime(df_cal_all["Data_Ord"]).dt.tz_localize("Europe/Rome")
-                mask_wk = (dt_ord >= lun_next) & (dt_ord <= ven_next)
-                sub_cal = df_cal_all[mask_wk].copy()
+                sub_cal = df_cal_all[(dt_ord >= lun_next) & (dt_ord <= ven_next)].copy()
                 if sub_cal.empty:
                     sub_cal = df_cal_all.copy()
                 sub_cal["Giorno"] = sub_cal["Tab_Giorno"].str.replace("🔥 ", "").str.replace("📅 ", "")
                 df_agenda_week = sub_cal[["Giorno", "Ora (IT)", "Area / Valuta", "Evento Macroeconomico (3 Stelle)", "Previsto", "Precedente"]].reset_index(drop=True)
 
-        with st.spinner("3/4 Scansione Multi-Studio (Breakout Marubozu, POC Storico, Hurst & Earnings)..."):
+        with st.spinner("3/4 Scansione Integrale Multi-Studio (8-Pilastri, Triple-POC, Swing-to-Swing VP, SMC, Gap Weekly, Coma, VaR, Fondamentali)..."):
             candidati_scan = []
-            if "🇺🇸 USA (S&P 500 / Nasdaq 100)" in bd_mercati_scan:
-                s_us, _ = scarica_paniere_universale("🇺🇸 USA", "NASDAQ 100", "Large Cap (>10B)")
-                candidati_scan.extend([t.strip() for t in s_us.split(",") if t.strip()][:35])
-            if "🇮🇹 Italia (FTSE MIB)" in bd_mercati_scan:
+            if "🇺🇸 USA — NASDAQ 100" in bd_mercati_scan:
+                s_nq, _ = scarica_paniere_universale("🇺🇸 USA", "NASDAQ 100", "Large Cap (>10B)")
+                candidati_scan.extend([t.strip() for t in s_nq.split(",") if t.strip()][:50])
+            if "🇺🇸 USA — S&P 500 (Top 60)" in bd_mercati_scan:
+                s_sp, _ = scarica_paniere_universale("🇺🇸 USA", "S&P 500", "Large Cap (>10B)")
+                candidati_scan.extend([t.strip() for t in s_sp.split(",") if t.strip()][:60])
+            if "🇮🇹 Italia — FTSE MIB" in bd_mercati_scan:
                 s_it, _ = scarica_paniere_universale("🇮🇹 Italia (Borsa Italiana)", "FTSE MIB", "Large Cap (>10B)")
-                candidati_scan.extend([t.strip() for t in s_it.split(",") if t.strip()][:25])
-            if "🇪🇺 Europa (EURO STOXX 50)" in bd_mercati_scan:
+                candidati_scan.extend([t.strip() for t in s_it.split(",") if t.strip()][:40])
+            if "🇪🇺 Europa — EURO STOXX 50" in bd_mercati_scan:
                 s_eu, _ = scarica_paniere_universale("🇪🇺 Europa", "EURO STOXX 50", "Large Cap (>10B)")
-                candidati_scan.extend([t.strip() for t in s_eu.split(",") if t.strip()][:20])
-            if "🪙 Crypto (Top 25)" in bd_mercati_scan:
+                candidati_scan.extend([t.strip() for t in s_eu.split(",") if t.strip()][:35])
+            if "🪙 Crypto — Top 25" in bd_mercati_scan:
                 s_cr, _ = scarica_paniere_universale("🪙 Crypto", "TOTAL 1 & 2 (Top 30)", "Large Cap (>10B)")
-                candidati_scan.extend([t.strip() for t in s_cr.split(",") if t.strip()][:15])
+                candidati_scan.extend([t.strip() for t in s_cr.split(",") if t.strip()][:25])
 
             candidati_scan = list(dict.fromkeys(candidati_scan))
             setup_trovati = []
             rischio_euro = float(bd_capitale) * (float(bd_rischio_pct) / 100.0)
+            rng_mc = np.random.default_rng(seed=42)
+            barra_bd = st.progress(0.0, text="Analisi multi-studio sui panieri selezionati...")
 
             for i in range(0, len(candidati_scan), 25):
                 blocco = candidati_scan[i:i + 25]
+                barra_bd.progress(min(1.0, (i + len(blocco)) / max(1, len(candidati_scan))))
                 try:
-                    raw_b = yf.download(tickers=blocco, period="3y", interval="1d", group_by="ticker", auto_adjust=False, threads=False, progress=False)
+                    raw_b = yf.download(tickers=blocco, period="max", interval="1d", group_by="ticker", auto_adjust=False, threads=False, progress=False)
                 except Exception:
                     continue
 
                 for tk in blocco:
                     try:
                         df_t = raw_b[tk].dropna(subset=["Open", "High", "Low", "Close", "Volume"]) if isinstance(raw_b.columns, pd.MultiIndex) else raw_b.dropna()
-                        if len(df_t) < 210:
+                        if len(df_t) < 260:
                             continue
 
-                        c_s, h_s, l_s, v_s = df_t["Close"].astype(float), df_t["High"].astype(float), df_t["Low"].astype(float), df_t["Volume"].astype(float)
+                        c_s = df_t["Close"].astype(float)
+                        h_s = df_t["High"].astype(float)
+                        l_s = df_t["Low"].astype(float)
+                        o_s = df_t["Open"].astype(float)
+                        v_s = df_t["Volume"].astype(float)
                         p_now = float(c_s.iloc[-1])
                         dec = 4 if ("-USD" in tk and p_now < 10) else 2
 
-                        # Indicatori chiave
+                        # A. Indicatori Core, Hurst & Shuffle Drift
                         sma200 = float(c_s.rolling(200).mean().iloc[-1])
                         tr = pd.concat([h_s - l_s, (h_s - c_s.shift(1)).abs(), (l_s - c_s.shift(1)).abs()], axis=1).max(axis=1)
                         atr14 = float(tr.rolling(14).mean().bfill().iloc[-1])
                         rvol = float(v_s.iloc[-1] / max(1.0, v_s.tail(20).mean()))
+
+                        lp_126 = np.log(c_s.tail(126).values)
+                        lgs = range(10, 35)
+                        tau = [max(1e-8, float(np.std(lp_126[lg:] - lp_126[:-lg]))) for lg in lgs]
+                        hurst_v = float(np.clip(np.polyfit(np.log(list(lgs)), np.log(tau), 1)[0] * 2.0, 0.05, 0.95))
+
+                        lr_5y = np.log(c_s.tail(1260) / c_s.tail(1260).shift(1)).dropna().values
+                        vol_ann = float(np.std(lr_5y) * np.sqrt(252.0))
+                        _, pval_drift = stats.ttest_1samp(lr_5y, 0.0)
+
+                        # Monte Carlo VaR 95% a 5 giorni (settimanale)
+                        sim_5d = rng_mc.choice(lr_5y, size=(5, 500), replace=True)
+                        ret_5d_sim = (np.exp(np.sum(sim_5d, axis=0)) - 1.0) * 100.0
+                        var95_5d = float(np.percentile(ret_5d_sim, 5))
+
+                        # B. Triple-POC (Storico & Recente 90g)
                         poc_st, _, _, _, _ = calc_vp(df_t, div=80)
-                        dist_poc = ((p_now - poc_st) / poc_st * 100.0) if poc_st else 99.0
+                        poc_90, _, _, _, _ = calc_vp(df_t.tail(90), div=60)
+                        dist_poc_st = ((p_now - poc_st) / poc_st * 100.0) if poc_st else 99.0
 
-                        # Controllo pattern: (A) Inversione Bottom + Marubozu oppure (B) Rimbalzo su POC Storico (±2.5%)
+                        # C. Rilevamento dei 6 Setup dai tuoi Laboratori
+                        segnali_attivi = []
+                        punti_setup = 0
+                        entry_op = p_now
+                        sl_op = round(p_now - 1.5 * atr14, dec)
+                        tp_op = round(p_now + 3.0 * atr14, dec)
+
+                        # 1. Breakout Neckline + Marubozu (Modulo Breakout Swing)
                         inv_res = rileva_inversione_doppio_minimo(df_t, lookback=90, soglia_corpo_pct=65.0)
-                        is_poc_bounce = (abs(dist_poc) <= 2.5) and (p_now > float(c_s.iloc[-2]))
+                        if inv_res.get("valido", False):
+                            segnali_attivi.append("🚀 Breakout Marubozu")
+                            punti_setup += 28
+                            sl_op = inv_res["stop_loss"]
+                            tp_op = inv_res["target_resistenza"]
 
-                        if not inv_res.get("valido", False) and not is_poc_bounce:
+                        # 2. Smart Money Concepts CHoCH + Fib OTE 0.618-0.786
+                        smc_res = rileva_choch_bos_fib(df_t, swing_order=5, lookback=160)
+                        if smc_res.get("valido", False) and "IN ZONA ENTRY OTE" in smc_res.get("stato", ""):
+                            segnali_attivi.append("📐 SMC Fib OTE (0.618)")
+                            punti_setup += 26
+                            entry_op = round(smc_res["entry_ote"], dec)
+                            sl_op = round(smc_res["sl_ote"], dec)
+                            tp_op = round(smc_res["tp2"], dec)
+
+                        # 3. Rimbalzo su POC Storico (±2.5%) (Modulo Radar POC)
+                        if abs(dist_poc_st) <= 2.5 and p_now >= float(c_s.iloc[-2]):
+                            segnali_attivi.append(f"🎯 Test POC Storico ({dist_poc_st:+.1f}%)")
+                            punti_setup += 24
+
+                        # 4. Swing-to-Swing VP (POC Vergine da Accumulo/Assorbimento entro 3%)
+                        sh_r = argrelextrema(h_s.tail(252).values, np.greater_equal, order=6)[0]
+                        sl_r = argrelextrema(l_s.tail(252).values, np.less_equal, order=6)[0]
+                        if len(sh_r) >= 2 and len(sl_r) >= 2:
+                            idx_last_l = int(sl_r[-1])
+                            idx_last_h = int(sh_r[-1])
+                            i_start_leg = min(idx_last_l, idx_last_h)
+                            i_end_leg = max(idx_last_l, idx_last_h)
+                            if i_end_leg - i_start_leg >= 4 and i_end_leg < len(df_t.tail(252)) - 2:
+                                df_sub_leg = df_t.tail(252).iloc[i_start_leg : i_end_leg + 1]
+                                poc_sw, _, _, _, _ = calc_vp(df_sub_leg, div=40)
+                                if poc_sw and abs((p_now - poc_sw) / poc_sw * 100.0) <= 2.8:
+                                    # Verifica che non fosse stato ritoccato prima di oggi
+                                    dopo_leg = df_t.tail(252).iloc[i_end_leg + 1 : -1]
+                                    if dopo_leg.empty or not bool(((dopo_leg["Low"] <= poc_sw) & (dopo_leg["High"] >= poc_sw)).any()):
+                                        segnali_attivi.append("📊 POC Vergine Swing")
+                                        punti_setup += 22
+
+                        # 5. Capitolazione Settimanale (Gap Negativo + Nuovo Minimo Weekly)
+                        df_wk_t = df_t.resample("W-FRI").agg({"Open": "first", "High": "max", "Low": "min", "Close": "last"}).dropna()
+                        if len(df_wk_t) >= 55:
+                            gap_w = ((float(df_wk_t["Open"].iloc[-1]) - float(df_wk_t["Close"].iloc[-2])) / float(df_wk_t["Close"].iloc[-2])) * 100.0
+                            min_52w = float(df_wk_t["Low"].iloc[-53:-1].min())
+                            if gap_w <= -1.0 and float(df_wk_t["Low"].iloc[-1]) <= min_52w:
+                                segnali_attivi.append(f"📉 Gap Weekly ({gap_w:.1f}%) + Min 52W")
+                                punti_setup += 22
+
+                        # 6. Aziende da Coma (Storico >= 20Y in eccesso ribassista Z-Score <= -1.3)
+                        anni_st = len(df_t) / 252.0
+                        z_now = float(((c_s - c_s.rolling(50).mean()) / c_s.rolling(50).std().replace(0, 1e-6)).iloc[-1])
+                        if anni_st >= 20.0 and z_now <= -1.3:
+                            segnali_attivi.append(f"💤 Coma Compounder ({anni_st:.0f}Y, Z={z_now:.1f})")
+                            punti_setup += 20
+
+                        if not segnali_attivi:
                             continue
 
-                        # Check Earnings anti-gap
+                        # D. Controllo Fondamentali 5-Minuti & Anti-Gap Earnings (< 12 giorni)
                         gg_earn = 999
                         earn_txt = "OK"
+                        fond_bonus = 0
                         if not tk.endswith("-USD"):
                             try:
-                                ed = yf.Ticker(tk).get_earnings_dates(limit=4)
+                                tk_o = yf.Ticker(tk)
+                                ed = tk_o.get_earnings_dates(limit=4)
                                 if ed is not None and not ed.empty:
                                     fut = pd.to_datetime(ed.index).tz_localize(None)
                                     fut = fut[fut >= pd.Timestamp.now().tz_localize(None)]
                                     if len(fut) > 0:
                                         gg_earn = int((fut.min() - pd.Timestamp.now().tz_localize(None)).days)
                                         earn_txt = f"TRA {gg_earn}g!" if gg_earn <= 12 else f"Tra {gg_earn}g"
+                                info_f = tk_o.info if isinstance(tk_o.info, dict) else {}
+                                if float(info_f.get("freeCashflow") or 0) > 0:
+                                    fond_bonus += 6
+                                if float(info_f.get("revenueGrowth") or 0) > 0:
+                                    fond_bonus += 4
                             except Exception:
                                 pass
 
                         if gg_earn <= 12:
-                            continue  # Scarta titoli con trimestrale imminente
+                            continue  # Esclude automaticamente i titoli con trimestrale imminente
 
-                        score = 60
+                        # E. Score Finale Integrato (0-100)
+                        score_tot = 35 + punti_setup + fond_bonus
                         if p_now > sma200:
-                            score += 15
+                            score_tot += 10
+                        if poc_90 and p_now >= poc_90:
+                            score_tot += 6
                         if rvol >= 1.2:
-                            score += 10
-                        if inv_res.get("valido", False):
-                            score += 15
-                            tipo_setup = "🚀 Breakout Neckline + Marubozu"
-                            sl_p = inv_res["stop_loss"]
-                            tp_p = inv_res["target_resistenza"]
-                        else:
-                            score += 10
-                            tipo_setup = f"🎯 Rimbalzo POC Storico ({dist_poc:+.1f}%)"
-                            sl_p = round(p_now - 1.5 * atr14, dec)
-                            tp_p = round(p_now + 3.0 * atr14, dec)
+                            score_tot += 6
+                        if pval_drift < 0.05 and float(np.mean(lr_5y)) > 0:
+                            score_tot += 6
+                        # Bonus coerenza Regime Hurst vs Tipo di Setup
+                        if (hurst_v > 0.54 and "Breakout" in segnali_attivi[0]) or (hurst_v < 0.46 and any(x in segnali_attivi[0] for x in ["POC", "Gap", "Coma", "SMC"])):
+                            score_tot += 7
 
-                        taglia = round(rischio_euro / max(0.01, p_now - sl_p), 2)
+                        score_tot = min(100, max(0, int(score_tot)))
+                        dist_sl = max(0.01, entry_op - sl_op)
+                        taglia_pz = round(rischio_euro / dist_sl, 2)
+
                         setup_trovati.append({
                             "Ticker": tk,
                             "Descrizione": _ottieni_descrizione_ticker(tk),
-                            "Setup": tipo_setup,
-                            "Score": min(100, score),
-                            "Prezzo / Trigger": round(p_now, dec),
-                            "Stop Loss": sl_p,
-                            "Take Profit": tp_p,
-                            "Taglia (Pz)": taglia,
+                            "Score": score_tot,
+                            "Setup Principale": " + ".join(segnali_attivi[:2]),
+                            "Entry / Trigger": round(entry_op, dec),
+                            "Stop Loss": round(sl_op, dec),
+                            "Take Profit": round(tp_op, dec),
+                            "Taglia (Pz)": taglia_pz,
+                            "Hurst": f"{hurst_v:.2f}",
+                            "VaR 95% (5g)": f"{var95_5d:.1f}%",
                             "RVOL": f"{rvol:.2f}x",
-                            "Earnings": earn_txt
+                            "Earnings": earn_txt,
+                            "_inv_vol": 1.0 / max(0.08, vol_ann)
                         })
                     except Exception:
                         continue
+            barra_bd.empty()
 
-        with st.spinner("4/4 Sintesi narrativa e generazione PDF..."):
-            df_setup_top = pd.DataFrame(setup_trovati).sort_values(by="Score", ascending=False).head(8).reset_index(drop=True) if setup_trovati else pd.DataFrame()
+        with st.spinner("4/4 Calcolo allocazione Risk-Parity e generazione PDF Domenicale..."):
+            if setup_trovati:
+                df_all_s = pd.DataFrame(setup_trovati).sort_values(by="Score", ascending=False).head(int(bd_top_n)).reset_index(drop=True)
+                tot_iv = float(df_all_s["_inv_vol"].sum())
+                df_all_s["Peso RP %"] = (df_all_s["_inv_vol"] / tot_iv * 100.0).round(1).astype(str) + "%"
+                df_setup_top = df_all_s.drop(columns=["_inv_vol"])
+            else:
+                df_setup_top = pd.DataFrame()
 
-            # Costruzione narrativa dei 5 capitoli
-            spx_info = macro_d.get("^GSPC", {"prezzo": 0, "chg_1d": 0, "dd_6m": 0})
-            mib_info = macro_d.get("FTSEMIB.MI", {"prezzo": 0, "chg_1d": 0, "dd_6m": 0})
-            hl_sp = macro_d.get("HL_SP500") or {"net": 0, "nh": 0, "nl": 0}
-
-            stato_vol = (
-                f"ALLERTA DIVERGENZA OPZIONI: il VIX quota {vix_now:.2f}, ma il VVIX ({vvix_now:.2f}) ha sfondato la banda a 3 mesi ({vvix_up:.2f}). Gli istituzionali stanno comprando copertura: riduci la leva da lunedi."
-                if vvix_now >= vvix_up and vix_now < 20
-                else (
-                    f"REGIME DI STRESS ELEVATO (VIX a {vix_now:.2f}): attendi stabilizzazione prima di aprire nuove posizioni direzionali."
-                    if vix_now >= 24
-                    else f"REGIME ORDINATO (VIX a {vix_now:.2f}, VVIX a {vvix_now:.2f}): volatilita sotto controllo per operativita swing regolare."
-                )
-            )
-            stato_breadth = (
-                f"Ampiezza 52W S&P 500 positiva (HIGN-LOWN: {hl_sp['net']:+d}) e rotazione RSP/SPY attiva: i capitali stanno premiando l'intero listino, non solo le Mega-Cap."
-                if (hl_sp["net"] > 0 and rot_broad)
-                else f"Ampiezza 52W S&P 500 selettiva (HIGN-LOWN: {hl_sp['net']:+d}) e rotazione RSP/SPY debole: mercato trainato da pochi titoli guida, massima selettivita richiesta."
+            # Capitolo 1: Meteo dei Mercati (GARCH + Hurst + Nuvola YTD + VIX/VVIX + HIGN-LOWN + RSP/SPY)
+            stato_vix_txt = (
+                f"ALLERTA DIVERGENZA OPZIONI: VIX a {vix_now:.2f}, ma VVIX ({vvix_now:.2f}) sopra la banda 3M ({vvix_up:.2f}). Gli istituzionali comprano protezione: usa size ridotte da lunedi."
+                if (vvix_now >= vvix_up and vix_now < 20)
+                else (f"VOLATILITA ELEVATA (VIX {vix_now:.2f}): massima prudenza." if vix_now >= 24 else f"VOLATILITA ORDINATA (VIX {vix_now:.2f} | VVIX {vvix_now:.2f}): condizioni regolari per operare.")
             )
             cap1_txt = (
-                f"- Indici di riferimento: S&P 500 chiude a {spx_info['prezzo']:,.2f} pt (DD 6M: {spx_info['dd_6m']:.1f}%), FTSE MIB a {mib_info['prezzo']:,.0f} pt (DD 6M: {mib_info['dd_6m']:.1f}%).\n"
-                f"- Volatilita (VIX vs VVIX): {stato_vol}\n"
-                f"- Ampiezza & Rotazione: {stato_breadth}"
+                f"- {diag_spx}\n"
+                f"- {diag_mib}\n"
+                f"- Termometro Opzioni: {stato_vix_txt}\n"
+                f"- Ampiezza 52W (HIGN-LOWN): USA {hl_sp['net']:+d} (Max 52W: {hl_sp['nh']} | Min: {hl_sp['nl']}) | Italia {hl_it['net']:+d} | Rotazione RSP/SPY: {'Attiva (Mercato diffuso)' if rot_broad else 'Debole (Solo Mega-Cap)'}."
             )
 
+            # Capitolo 2: Flussi Settoriali & Valute
             top_sec = ", ".join([f"{r['Ticker']} ({r['Settore']}, Score {int(r['Score'])}/100)" for _, r in df_set_h.head(3).iterrows()]) if not df_set_h.empty else "N/D"
             bot_sec = ", ".join([f"{r['Ticker']} ({r['Settore']}, Score {int(r['Score'])}/100)" for _, r in df_set_h.tail(2).iterrows()]) if not df_set_h.empty else "N/D"
+            dxy_p = macro_d.get("DX-Y.NYB", {}).get("prezzo", 0)
+            eur_p = macro_d.get("EURUSD=X", {}).get("prezzo", 0)
             cap2_txt = (
-                f"- Settori con maggiore afflusso istituzionale (CMF 20g + Forza Relativa): {top_sec}. Privilegia i titoli appartenenti a questi comparti.\n"
-                f"- Settori in deflusso / debolezza relativa: {bot_sec}. Evita ingressi Long in controtendenza su questi settori."
+                f"- Settori con maggiore afflusso istituzionale (CMF 20g + Forza Relativa): {top_sec}.\n"
+                f"- Settori in deflusso / da evitare per posizioni Long: {bot_sec}.\n"
+                f"- Quadro Valutario: Dollar Index (DXY) a {dxy_p:.2f} | EUR/USD a {eur_p:.4f}."
             )
 
-            # Piano giorno per giorno in base agli eventi macro 3 stelle
-            giorni_settimana = ["Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì"]
-            righe_piano_gg = []
-            for g_nome in giorni_settimana:
-                if not df_agenda_week.empty:
-                    ev_g = df_agenda_week[df_agenda_week["Giorno"].str.contains(g_nome, case=False, na=False)]
-                else:
-                    ev_g = pd.DataFrame()
+            # Capitolo 3: Su quali titoli soffermarsi lunedì (Sintesi ragionata)
+            if not df_setup_top.empty:
+                righe_focus = []
+                for _, rf in df_setup_top.head(5).iterrows():
+                    righe_focus.append(
+                        f"- {rf['Ticker']} ({rf['Descrizione']}) [Score {rf['Score']}/100]: {rf['Setup Principale']}. "
+                        f"Livelli -> Entry/Trigger: {rf['Entry / Trigger']} | Stop Loss: {rf['Stop Loss']} | Take Profit: {rf['Take Profit']} "
+                        f"(Taglia: {rf['Taglia (Pz)']} pz | Peso Risk-Parity: {rf['Peso RP %']} | VaR 5g: {rf['VaR 95% (5g)']})."
+                    )
+                cap3_txt = "\n".join(righe_focus)
+            else:
+                cap3_txt = "- Nessun titolo dei panieri selezionati ha superato contemporaneamente tutti i filtri tecnici, volumetrici e anti-earnings."
 
+            # Capitolo 4: Piano d'Azione Lunedì -> Venerdì incrociato con Eventi Macro 3 Stelle
+            giorni_sett = ["Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì"]
+            righe_gg = []
+            for g_n in giorni_sett:
+                ev_g = df_agenda_week[df_agenda_week["Giorno"].str.contains(g_n, case=False, na=False)] if not df_agenda_week.empty else pd.DataFrame()
                 if not ev_g.empty:
-                    lista_ev_str = "; ".join([f"{r['Ora (IT)']} {r['Area / Valuta']} - {r['Evento Macroeconomico (3 Stelle)']}" for _, r in ev_g.iterrows()])
-                    righe_piano_gg.append(
-                        f"- {g_nome.upper()} [GIORNATA AD ALTA VOLATILITA]: Eventi 3 Stelle -> {lista_ev_str}. "
-                        f"Azione: Non aprire nuove posizioni nei 30 minuti precedenti all'uscita del dato; proteggi eventuali trade aperti spostando lo stop a break-even."
+                    ev_str = "; ".join([f"{r['Ora (IT)']} {r['Area / Valuta']} - {r['Evento Macroeconomico (3 Stelle)']}" for _, r in ev_g.iterrows()])
+                    righe_gg.append(
+                        f"- {g_n.upper()} [ALLERTA MACRO 3 STELLE]: {ev_str}. "
+                        f"Operativita: Evita nuovi ordini nei 30 min prima del dato; sposta lo stop a break-even sui trade gia in profitto."
                     )
                 else:
-                    if g_nome == "Lunedì":
-                        righe_piano_gg.append("- LUNEDI [APERTURA SETTIMANA]: Nessun dato macro 3 Stelle in agenda. Osserva i primi 60 minuti per confermare i livelli dei setup selezionati senza inseguire eventuali gap.")
-                    elif g_nome == "Venerdì":
-                        righe_piano_gg.append("- VENERDI [CHIUSURA SETTIMANA]: Finestra pulita da dati 3 Stelle. Valuta prese di profitto parziali prima del weekend per evitare rischio gap.")
+                    if g_n == "Lunedì":
+                        righe_gg.append("- LUNEDI [APERTURA]: Nessun dato macro 3 Stelle. Attendi i primi 60 min di contrattazioni e inserisci ordini limite/stop sui livelli della Watchlist.")
+                    elif g_n == "Venerdì":
+                        righe_gg.append("- VENERDI [CHIUSURA]: Finestra pulita da eventi 3 Stelle. Valuta di incassare parzialmente i target raggiunti prima della chiusura settimanale.")
                     else:
-                        righe_piano_gg.append(f"- {g_nome.upper()} [FINESTRA OPERATIVA PULITA]: Assenza di dati macro 3 Stelle. Giornata ideale per eseguire ingressi su conferme volumetriche (Marubozu / POC).")
-            cap3_txt = "\n".join(righe_piano_gg)
+                        righe_gg.append(f"- {g_n.upper()} [FINESTRA PULITA]: Nessun evento macro 3 Stelle in calendario. Giornata ideale per esecuzioni su conferma candela/volumi.")
+            cap4_txt = "\n".join(righe_gg)
 
-            # Check-up portafoglio e alert
-            n_pos_pf = len(tks_pf)
-            n_al_att = len(tks_al)
-            cap4_txt = (
-                f"- Portafoglio Live: Hai attualmente {n_pos_pf} posizioni aperte ({', '.join(tks_pf) if tks_pf else 'nessuna'}). "
-                f"Verifica nella sezione Portafoglio Live che la correlazione tra i titoli non superi 0.75 prima di aggiungere nuovo rischio.\n"
-                f"- Alert Geometrici & Prezzo Attivi: {n_al_att} alert monitorati dal Vigilante ({', '.join(dict.fromkeys(tks_al)) if tks_al else 'nessuno'})."
+            # Capitolo 5: Portafoglio Live & Alert
+            cap5_txt = (
+                f"- Portafoglio Live: {len(tks_pf)} posizioni aperte ({', '.join(tks_pf) if tks_pf else 'nessuna'}). Controlla nel modulo Portafoglio Live che la correlazione tra titoli non superi 0.75.\n"
+                f"- Vigilante Alert Cloud: {len(tks_al)} alert geometrici/prezzo attivi ({', '.join(dict.fromkeys(tks_al)) if tks_al else 'nessuno'})."
             )
 
             capitoli_report = [
-                ("1. IL METEO DEI MERCATI (REGIME MACRO, VIX/VVIX & AMPIEZZA)", cap1_txt),
-                ("2. DOVE STANNO ENTRANDO I CAPITALI (ROTAZIONE SETTORIALE)", cap2_txt),
-                ("3. PIANO D'AZIONE GIORNO PER GIORNO & EVENTI MACRO (FED, CPI, BCE)", cap3_txt),
-                ("4. CHECK-UP PORTAFOGLIO LIVE & ALERT GEOMETRICI", cap4_txt),
+                ("1. METEO DEI MERCATI (GARCH, HURST, NUVOLA YTD, VIX/VVIX & HIGN-LOWN)", cap1_txt),
+                ("2. DOVE ENTRANO I SOLDI (ROTAZIONE SETTORIALE & VALUTE)", cap2_txt),
+                ("3. I MIGLIORI TITOLI SU CUI SOFFERMARSI DA LUNEDI (SINTESI MULTI-STUDIO)", cap3_txt),
+                ("4. PIANO D'AZIONE GIORNO PER GIORNO & EVENTI MACRO (FED, CPI, BCE)", cap4_txt),
+                ("5. CHECK-UP PORTAFOGLIO LIVE & ALERT ATTIVI", cap5_txt),
             ]
 
             pdf_bytes = _crea_pdf_settimanale(capitoli_report, df_setup_top, df_agenda_week)
@@ -15246,22 +15416,18 @@ if scelta_modulo == "📰 Briefing Domenicale (Piano Settimanale)":
         dl_c1, dl_c2 = st.columns(2)
         with dl_c1:
             st.download_button(
-                label="📥 Scarica Briefing Domenicale Completo (PDF)",
+                label="📥 Scarica Briefing Domenicale Integrale (PDF)",
                 data=b_data["pdf_bytes"],
-                file_name=f"Briefing_Domenicale_{pd.Timestamp.now().strftime('%Y_%m_%d')}.pdf",
+                file_name=f"Briefing_Domenicale_Integrale_{pd.Timestamp.now().strftime('%Y_%m_%d')}.pdf",
                 mime="application/pdf",
                 type="primary",
                 use_container_width=True
             )
         with dl_c2:
-            if st.button("📲 Invia Sintesi Piano Settimanale su Telegram", use_container_width=True, key="btn_bd_send_tg"):
-                righe_tg = ["📰 <b>BRIEFING DOMENICALE & PIANO SETTIMANALE</b>\n"]
+            if st.button("📲 Invia Piano Settimanale su Telegram", use_container_width=True, key="btn_bd_send_tg_v2"):
+                righe_tg = ["📰 <b>BRIEFING DOMENICALE INTEGRALE (TUTTI GLI STUDI)</b>\n"]
                 for tit_c, body_c in b_data["capitoli"]:
                     righe_tg.append(f"<b>{tit_c}</b>\n{body_c}\n")
-                if not b_data["df_setup"].empty:
-                    righe_tg.append("🎯 <b>TOP SETUP PER LUNEDI:</b>")
-                    for _, rs in b_data["df_setup"].head(5).iterrows():
-                        righe_tg.append(f"• <b>#{rs['Ticker'].replace('.MI','').replace('-USD','')}</b> ({rs['Setup']}) | Entry: <code>{rs['Prezzo / Trigger']}</code> | SL: <code>{rs['Stop Loss']}</code> | TP: <code>{rs['Take Profit']}</code>")
                 msg_finale_tg = "\n".join(righe_tg)[:4000]
                 if invia_messaggio_telegram_sbloccato(T_ID, msg_finale_tg):
                     st.success("✅ Briefing Domenicale inviato su Telegram!")
@@ -15274,10 +15440,23 @@ if scelta_modulo == "📰 Briefing Domenicale (Piano Settimanale)":
                 st.markdown(f"#### {tit_c}")
                 st.text(body_c)
 
-        if not b_data["df_agenda"].empty:
-            st.markdown("#### 📅 Dettaglio Eventi Macroeconomici 3 Stelle in Programma")
-            st.dataframe(b_data["df_agenda"], use_container_width=True, hide_index=True)
-
         if not b_data["df_setup"].empty:
-            st.markdown("#### 🎯 Watchlist Operativa Selezionata per Lunedì (Filtrata da Earnings)")
-            st.dataframe(b_data["df_setup"], use_container_width=True, hide_index=True)
+            st.markdown("#### 🎯 Top Titoli Selezionati per Lunedì *(Clicca su una riga per aprire TradingView Pro)*")
+            ev_bd = st.dataframe(
+                b_data["df_setup"],
+                use_container_width=True,
+                hide_index=True,
+                on_select="rerun",
+                selection_mode="single-row",
+                key="bd_table_setup_click"
+            )
+            sel_bd = ev_bd.get("selection", {}).get("rows", []) if isinstance(ev_bd, dict) else getattr(ev_bd.selection, "rows", [])
+            if len(sel_bd) > 0 and sel_bd[0] < len(b_data["df_setup"]):
+                tk_jump_bd = str(b_data["df_setup"].iloc[sel_bd[0]]["Ticker"])
+                st.session_state["tv_test_tk"] = tk_jump_bd
+                naviga_a("🧪 TradingView Pro")
+                st.rerun()
+
+        if not b_data["df_agenda"].empty:
+            st.markdown("#### 📅 Calendario Eventi Macroeconomici 3 Stelle (Lunedì → Venerdì)")
+            st.dataframe(b_data["df_agenda"], use_container_width=True, hide_index=True)
