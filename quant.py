@@ -1714,6 +1714,7 @@ opzioni_menu = [
     "🏠 Home Page",
     "📰 Briefing Domenicale (Piano Settimanale)",
     "📊 Area Analisi Tecnica & Grafica",
+    "⛓️ Catena Opzioni, Open Interest & Max Pain (Call / Put)",
     "🏔️ Picchi Annuali & Rendimenti Forward",
     "🤖 Area Scanner & Verdetti AI",
     "📉 Area Rischio, Volatilità & Drawdown",
@@ -2079,6 +2080,11 @@ descrizioni_moduli = {
         "**Control Room Giornaliera:** Sintesi in tempo reale dei principali indici macro, monitoraggio automatico "
         "degli **Alert di Prezzo e Scadenze Temporali** attivi su GitHub, radar dei flussi istituzionali sui settori USA "
         "e accesso rapido a tutti gli studi quantitativi della piattaforma."
+    ),
+    "⛓️ Catena Opzioni, Open Interest & Max Pain (Call / Put)": (
+        "**Analisi Flussi Opzioni Reali (Call & Put):** Legge l'intera Option Chain live per individuare "
+        "il **Call Wall (Resistenza)**, il **Put Wall (Supporto)**, il livello magnetico di **Max Pain**, "
+        "il **Put/Call Ratio (Volumi e Open Interest)** e lo **Skew di Volatilità Implicita**."
     ),
     "🏔️ Picchi Annuali & Rendimenti Forward": (
         "**Analisi Stagionale dei Massimi Annuali & Distribuzione Probabilistica Forward:** "
@@ -2761,6 +2767,11 @@ if scelta_modulo == "🏠 Home Page":
             "key_cat": "cat_risk_dd",
             "moduli": [
                 {
+                    "titolo": "⛓️ Catena Opzioni, Open Interest & Max Pain (Call / Put)",
+                    "desc": "Muri di Open Interest (Call Wall / Put Wall), livello magnetico Max Pain, Put/Call Ratio e Volatility Smile.",
+                    "key_btn": "go_opt_cat"
+                },
+                {
                     "titolo": "📉 Studio Drawdown & Futures",
                     "desc": "Statistica profondità/durata dei cali, tempi stimati di recupero, Forza Relativa (RS) e flussi Smart Money.",
                     "key_btn": "go_dd_cat"
@@ -3020,6 +3031,11 @@ CATEGORIE_PAGINE = {
     "📉 Area Rischio, Volatilità & Drawdown": {
         "descrizione": "Laboratori econometrici per misurare la volatilità GARCH, i tempi di recupero dei drawdown e la leva prudenziale.",
         "moduli": [
+            {
+                "titolo": "⛓️ Catena Opzioni, Open Interest & Max Pain (Call / Put)",
+                "desc": "Muri di Open Interest (Call Wall / Put Wall), livello magnetico Max Pain, Put/Call Ratio e Volatility Smile.",
+                "key_btn": "go_opt_sub"
+            },
             {
                 "titolo": "📉 Studio Drawdown & Futures",
                 "desc": "Statistica profondità/durata dei cali, tempi stimati di recupero, Forza Relativa (RS) e flussi Smart Money.",
@@ -15835,3 +15851,254 @@ if scelta_modulo == "🏔️ Picchi Annuali & Rendimenti Forward":
             <p style='margin-bottom: 0;'>• <b>Orizzonte Ottimale di Detenzione:</b> {fwd_txt}</p>
         </div>
         """, unsafe_allow_html=True)
+
+# ==============================================================================
+# MODULO: CATENA OPZIONI REALI — CALL/PUT WALL, MAX PAIN & VOLATILITY SMILE
+# ==============================================================================
+if scelta_modulo == "⛓️ Catena Opzioni, Open Interest & Max Pain (Call / Put)":
+
+    st.subheader("⛓️ Analisi Flussi Opzioni Reali: Call/Put Wall, Max Pain & Volatility Smile")
+
+    with st.expander("📖 Guida Dettagliata: Come Leggere Call, Put, Open Interest e Max Pain per Capire il Mercato", expanded=True):
+        st.markdown("""
+        ### 🎯 Perché guardare le Opzioni rivela dove andrà il prezzo?
+        I grandi fondi e i *Market Maker* (che forniscono liquidità) devono coprire continuamente la loro esposizione delta (*Delta Hedging*). Questo crea **livelli magnetici e barriere reali** invisibili sui grafici tradizionali:
+
+        * **🧱 Call Wall (Muro delle Call — Resistenza):** È lo Strike Price con il più alto **Open Interest sulle Call**. Quando il prezzo sale verso questo livello, i *Market Maker* vendono azioni per coprirsi, frenando la salita.
+        * **🛡️ Put Wall (Muro delle Put — Supporto):** È lo Strike Price con il più alto **Open Interest sulle Put**. Quando il prezzo scende verso questo livello, i *Market Maker* ricomprano azioni chiudendo le coperture, creando un pavimento.
+        * **🎯 Max Pain (Livello di Massimo Dolore):** È il prezzo di chiusura a scadenza che minimizza il guadagno complessivo dei compratori di opzioni (e massimizza l'incasso dei venditori/istituzionali). Nei giorni vicini alla scadenza, il prezzo tende spesso ad avvicinarsi al **Max Pain**.
+        * **⚖️ Put / Call Ratio (PCR):**
+          * `PCR > 1.15`: Forte accumulo di Put (paura/difesa → possibile rimbalzo *contrarian* se il Put Wall regge).
+          * `PCR < 0.65`: Forte euforia sulle Call (speculazione rialzista → rischio ritracciamento se vicino al Call Wall).
+        * **🌪️ Volatility Smile / Skew:** Confronta la **Volatilità Implicita (IV)** delle Put OTM (a sinistra) con quella delle Call OTM (a destra): una curva molto impennata a sinistra indica che gli istituzionali stanno pagando caro per assicurarsi contro un crollo.
+        """)
+
+    opt_c1, opt_c2, opt_c3 = st.columns([1.2, 1.3, 1.0])
+    with opt_c1:
+        opt_ticker = st.text_input(
+            "Ticker con Opzioni USA (es. SPY, QQQ, NVDA, AAPL, TSLA, GLD, IWM):",
+            value="SPY",
+            key="opt_tk_in"
+        ).strip().upper()
+
+    try:
+        tk_opt_obj = yf.Ticker(opt_ticker)
+        scadenze_disp = list(tk_opt_obj.options) if tk_opt_obj.options else []
+    except Exception:
+        scadenze_disp = []
+
+    if not scadenze_disp:
+        st.warning(f"⚠️ Nessuna catena opzioni disponibile su Yahoo Finance per `{opt_ticker}`. Inserisci un titolo o ETF quotato sui mercati USA (es. `SPY`, `QQQ`, `NVDA`, `AAPL`, `MSFT`, `AMZN`, `META`, `GLD`, `TLT`).")
+        st.stop()
+
+    with opt_c2:
+        opt_expiry = st.selectbox(
+            "📅 Seleziona Scadenza Opzioni:",
+            options=scadenze_disp,
+            index=min(1, len(scadenze_disp) - 1),
+            key=f"opt_exp_sel_{opt_ticker}"
+        )
+    with opt_c3:
+        opt_range_pct = st.slider(
+            "Raggio Strike attorno al Prezzo (±%):",
+            min_value=5, max_value=40, value=15, step=5,
+            key="opt_rng_sl"
+        )
+
+    @st.cache_data(ttl=600, show_spinner=False)
+    def _scarica_chain_live(simbolo, scadenza):
+        t_o = yf.Ticker(simbolo)
+        hist = t_o.history(period="5d")
+        spot = float(hist["Close"].iloc[-1]) if not hist.empty else 0.0
+        chain = t_o.option_chain(scadenza)
+        return spot, chain.calls.copy(), chain.puts.copy()
+
+    if st.button("⛓️ Analizza Catena Opzioni (Call Wall, Put Wall & Max Pain)", type="primary", use_container_width=True, key="btn_run_opt_chain"):
+        with st.spinner(f"Acquisizione Option Chain live per {opt_ticker} (Scadenza {opt_expiry})..."):
+            try:
+                spot_px, df_calls, df_puts = _scarica_chain_live(opt_ticker, opt_expiry)
+            except Exception as ex_o:
+                st.error(f"❌ Errore nel caricamento delle opzioni: {ex_o}")
+                st.stop()
+
+        if spot_px <= 0 or df_calls.empty or df_puts.empty:
+            st.error("❌ Dati della catena opzioni incompleti per questa scadenza.")
+            st.stop()
+
+        df_calls["openInterest"] = df_calls["openInterest"].fillna(0).astype(float)
+        df_calls["volume"] = df_calls["volume"].fillna(0).astype(float)
+        df_puts["openInterest"] = df_puts["openInterest"].fillna(0).astype(float)
+        df_puts["volume"] = df_puts["volume"].fillna(0).astype(float)
+
+        # 1. Calcolo Put/Call Ratio (Volumi & Open Interest)
+        tot_call_oi = float(df_calls["openInterest"].sum())
+        tot_put_oi = float(df_puts["openInterest"].sum())
+        tot_call_vol = float(df_calls["volume"].sum())
+        tot_put_vol = float(df_puts["volume"].sum())
+
+        pcr_oi = (tot_put_oi / tot_call_oi) if tot_call_oi > 0 else 0.0
+        pcr_vol = (tot_put_vol / tot_call_vol) if tot_call_vol > 0 else 0.0
+
+        # 2. Call Wall & Put Wall (Strike con massimo Open Interest)
+        call_wall_row = df_calls.loc[df_calls["openInterest"].idxmax()]
+        put_wall_row = df_puts.loc[df_puts["openInterest"].idxmax()]
+        call_wall_strike = float(call_wall_row["strike"])
+        put_wall_strike = float(put_wall_row["strike"])
+
+        # 3. Calcolo Esatto del Max Pain (Livello di Massimo Dolore a Scadenza)
+        tutti_strikes = sorted(list(set(df_calls["strike"].tolist() + df_puts["strike"].tolist())))
+        call_oi_map = dict(zip(df_calls["strike"], df_calls["openInterest"]))
+        put_oi_map = dict(zip(df_puts["strike"], df_puts["openInterest"]))
+
+        min_pain_val = float("inf")
+        max_pain_strike = spot_px
+        pain_curve = []
+
+        for k_cand in tutti_strikes:
+            # Valore intrinseco totale da pagare ai compratori se il titolo chiude a k_cand
+            loss_calls = sum(max(0.0, k_cand - s_c) * oi_c for s_c, oi_c in call_oi_map.items())
+            loss_puts = sum(max(0.0, s_p - k_cand) * oi_p for s_p, oi_p in put_oi_map.items())
+            tot_pain = (loss_calls + loss_puts) * 100.0
+            pain_curve.append((k_cand, tot_pain / 1e6))
+            if tot_pain < min_pain_val:
+                min_pain_val = tot_pain
+                max_pain_strike = float(k_cand)
+
+        dist_mp_pct = ((max_pain_strike - spot_px) / spot_px) * 100.0
+        dist_cw_pct = ((call_wall_strike - spot_px) / spot_px) * 100.0
+        dist_pw_pct = ((put_wall_strike - spot_px) / spot_px) * 100.0
+
+        # KPI Principali
+        k1, k2, k3, k4 = st.columns(4)
+        with k1:
+            st.metric("🎯 Max Pain (Magnete)", f"$ {max_pain_strike:.2f}", f"{dist_mp_pct:+.2f}% vs Spot (${spot_px:.2f})")
+        with k2:
+            st.metric("🧱 Call Wall (Resistenza)", f"$ {call_wall_strike:.2f}", f"{dist_cw_pct:+.2f}% | OI: {int(call_wall_row['openInterest']):,}")
+        with k3:
+            st.metric("🛡️ Put Wall (Supporto)", f"$ {put_wall_strike:.2f}", f"{dist_pw_pct:+.2f}% | OI: {int(put_wall_row['openInterest']):,}")
+        with k4:
+            st.metric("⚖️ Put / Call Ratio (OI)", f"{pcr_oi:.2f}", f"PCR Volumi Oggi: {pcr_vol:.2f}")
+
+        # Filtro Strike attorno al prezzo Spot per grafici puliti
+        low_lim = spot_px * (1.0 - opt_range_pct / 100.0)
+        high_lim = spot_px * (1.0 + opt_range_pct / 100.0)
+        calls_sub = df_calls[(df_calls["strike"] >= low_lim) & (df_calls["strike"] <= high_lim)].copy()
+        puts_sub = df_puts[(df_puts["strike"] >= low_lim) & (df_puts["strike"] <= high_lim)].copy()
+
+        # GRAFICO 1: Open Interest Call (Verde) vs Put (Rosso) per Strike
+        st.markdown(f"##### 📊 1. Mappa Open Interest per Strike Price (`{opt_ticker}` — Scadenza `{opt_expiry}`)")
+        fig_oi = grp.Figure()
+        fig_oi.add_trace(grp.Bar(
+            x=calls_sub["strike"], y=calls_sub["openInterest"],
+            name="🟢 Call Open Interest (Resistenze)", marker_color="rgba(34, 197, 94, 0.78)"
+        ))
+        fig_oi.add_trace(grp.Bar(
+            x=puts_sub["strike"], y=-puts_sub["openInterest"],
+            name="🔴 Put Open Interest (Supporti)", marker_color="rgba(239, 68, 68, 0.78)"
+        ))
+        fig_oi.add_vline(x=spot_px, line_color="#38bdf8", line_width=2.2, annotation_text=f"Spot: ${spot_px:.2f}")
+        fig_oi.add_vline(x=max_pain_strike, line_color="#facc15", line_dash="dash", line_width=2.0, annotation_text=f"Max Pain: ${max_pain_strike:.2f}", annotation_position="bottom right")
+        fig_oi.update_layout(
+            template="plotly_dark", barmode="relative", height=440,
+            xaxis_title="Strike Price ($)", yaxis_title="Open Interest (Call Sopra / Put Sotto)",
+            margin=dict(l=20, r=20, t=25, b=20),
+            legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1)
+        )
+        st.plotly_chart(fig_oi, use_container_width=True, key="opt_chart_oi_walls")
+
+        # GRAFICO 2: Volumi Giornalieri + Volatility Smile (IV)
+        g_o1, g_o2 = st.columns(2)
+        with g_o1:
+            fig_vol_opt = grp.Figure()
+            fig_vol_opt.add_trace(grp.Bar(x=calls_sub["strike"], y=calls_sub["volume"], name="Volumi Call Oggi", marker_color="#22c55e"))
+            fig_vol_opt.add_trace(grp.Bar(x=puts_sub["strike"], y=puts_sub["volume"], name="Volumi Put Oggi", marker_color="#ef4444"))
+            fig_vol_opt.add_vline(x=spot_px, line_color="#38bdf8", line_width=1.8)
+            fig_vol_opt.update_layout(
+                template="plotly_dark", barmode="group", height=350,
+                title="2. Flussi Giornalieri: Volumi Call vs Put per Strike",
+                xaxis_title="Strike ($)", yaxis_title="Contratti Scambiati Oggi",
+                margin=dict(l=15, r=15, t=40, b=15),
+                legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1)
+            )
+            st.plotly_chart(fig_vol_opt, use_container_width=True, key="opt_chart_vol_today")
+
+        with g_o2:
+            fig_iv = grp.Figure()
+            c_iv = calls_sub[calls_sub["impliedVolatility"] > 0.01]
+            p_iv = puts_sub[puts_sub["impliedVolatility"] > 0.01]
+            fig_iv.add_trace(grp.Scatter(x=c_iv["strike"], y=c_iv["impliedVolatility"] * 100.0, mode="lines+markers", name="IV Call (%)", line=dict(color="#22c55e", width=2)))
+            fig_iv.add_trace(grp.Scatter(x=p_iv["strike"], y=p_iv["impliedVolatility"] * 100.0, mode="lines+markers", name="IV Put (%)", line=dict(color="#ef4444", width=2)))
+            fig_iv.add_vline(x=spot_px, line_color="#38bdf8", line_width=1.8)
+            fig_iv.update_layout(
+                template="plotly_dark", height=350,
+                title="3. Volatility Smile / Skew (Volatilità Implicita %)",
+                xaxis_title="Strike ($)", yaxis_title="Volatilità Implicita (%)",
+                margin=dict(l=15, r=15, t=40, b=15),
+                legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1)
+            )
+            st.plotly_chart(fig_iv, use_container_width=True, key="opt_chart_iv_smile")
+
+        # --- DIAGNOSI OPERATIVA DINAMICA ---
+        st.markdown("---")
+        if pcr_oi >= 1.15:
+            sent_txt = f"🛡️ <b>POSIZIONAMENTO DIFENSIVO / COPERTURA (PCR OI = {pcr_oi:.2f}):</b> Gli operatori detengono molte più Put che Call. Se il prezzo tiene il supporto del <b>Put Wall (${put_wall_strike:.2f})</b>, c'è forte potenziale di rimbalzo per chiusura delle coperture (<i>Short Squeeze / Vanna Rally</i>)."
+        elif pcr_oi <= 0.65:
+            sent_txt = f"🔥 <b>EUFORIA RIALZISTA SULLE CALL (PCR OI = {pcr_oi:.2f}):</b> Forte sbilanciamento sulle Call. Attenzione a possibili prese di profitto o respinte tecniche una volta raggiunto il <b>Call Wall (${call_wall_strike:.2f})</b>."
+        else:
+            sent_txt = f"⚖️ <b>EQUILIBRIO ISTITUZIONALE (PCR OI = {pcr_oi:.2f}):</b> Posizionamento bilanciato tra Call e Put. Il mercato tende a muoversi dentro il corridoio delimitato dal <b>Put Wall (${put_wall_strike:.2f})</b> e dal <b>Call Wall (${call_wall_strike:.2f})</b>."
+
+        mp_txt = (
+            f"Il livello di <b>Max Pain (${max_pain_strike:.2f})</b> si trova <b>{abs(dist_mp_pct):.2f}% {'sopra' if dist_mp_pct >= 0 else 'sotto'}</b> il prezzo attuale (${spot_px:.2f}), "
+            f"esercitando un'attrazione magnetica verso quella quota man mano che ci si avvicina alla scadenza del <b>{opt_expiry}</b>."
+        )
+
+        st.markdown(f"""
+        <div style='background: rgba(15, 23, 42, 0.88); border: 1px solid rgba(56, 189, 248, 0.40); border-radius: 14px; padding: 18px; line-height: 1.68; color: #e2e8f0; font-size: 14.5px; margin-bottom: 16px;'>
+            <div style='font-size: 16px; font-weight: 700; color: #38bdf8; margin-bottom: 10px;'>
+                🧭 Lettura Flussi Opzioni & Livelli Operativi — {opt_ticker} (Scadenza {opt_expiry})
+            </div>
+            <p style='margin-bottom: 8px;'>• {sent_txt}</p>
+            <p style='margin-bottom: 8px;'>• <b>Corridoio Istituzionale:</b> Supporto primario sul <b>Put Wall a ${put_wall_strike:.2f}</b> (<code>{dist_pw_pct:+.2f}%</code>) | Resistenza primaria sul <b>Call Wall a ${call_wall_strike:.2f}</b> (<code>{dist_cw_pct:+.2f}%</code>).</p>
+            <p style='margin-bottom: 0;'>• <b>Effetto Magnete a Scadenza:</b> {mp_txt}</p>
+        </div>
+        """, unsafe_allow_html=True)
+
+        # --- SIMULATORE PAYOFF INTERATTIVO DELLE 4 STRATEGIE BASE ---
+        with st.expander("📐 Simulatore Payoff a Scadenza (Long Call, Short Call, Long Put, Short Put)", expanded=False):
+            sp1, sp2, sp3 = st.columns([1.2, 1.0, 1.0])
+            with sp1:
+                strat_opt = st.selectbox(
+                    "Scegli la Strategia:",
+                    ["🟢 Long Call (Diritto di Comprare)", "🔴 Short Call (Obbligo di Vendere)", "🔴 Long Put (Diritto di Vendere)", "🟢 Short Put (Obbligo di Comprare)"],
+                    key="opt_payoff_strat"
+                )
+            with sp2:
+                k_sim = st.number_input("Strike Price (K):", value=round(spot_px, 2), step=1.0, key="opt_payoff_k")
+            with sp3:
+                p_sim = st.number_input("Premio Opzione (P $):", min_value=0.05, value=round(max(0.50, spot_px * 0.02), 2), step=0.25, key="opt_payoff_p")
+
+            s_grid = np.linspace(k_sim * 0.80, k_sim * 1.20, 150)
+            if "Long Call" in strat_opt:
+                pnl_grid = np.maximum(s_grid - k_sim, 0.0) - p_sim
+                be_px = k_sim + p_sim
+            elif "Short Call" in strat_opt:
+                pnl_grid = np.minimum(k_sim - s_grid, 0.0) + p_sim
+                be_px = k_sim + p_sim
+            elif "Long Put" in strat_opt:
+                pnl_grid = np.maximum(k_sim - s_grid, 0.0) - p_sim
+                be_px = k_sim - p_sim
+            else:
+                pnl_grid = np.minimum(s_grid - k_sim, 0.0) + p_sim
+                be_px = k_sim - p_sim
+
+            fig_pay = grp.Figure()
+            fig_pay.add_trace(grp.Scatter(x=s_grid, y=pnl_grid, mode="lines", name="P&L a Scadenza ($)", line=dict(color="#38bdf8", width=2.5)))
+            fig_pay.add_hline(y=0, line_color="rgba(255,255,255,0.4)", line_width=1.2)
+            fig_pay.add_vline(x=be_px, line_dash="dash", line_color="#facc15", annotation_text=f"Breakeven: ${be_px:.2f}")
+            fig_pay.update_layout(
+                template="plotly_dark", height=310,
+                title=f"Profilo Rischio/Rendimento a Scadenza — {strat_opt} (1 Contratto = 100 azioni -> P&L x 100)",
+                xaxis_title="Prezzo del Sottostante a Scadenza (S)", yaxis_title="Profitto / Perdita per Azione ($)",
+                margin=dict(l=20, r=20, t=40, b=20), showlegend=False
+            )
+            st.plotly_chart(fig_pay, use_container_width=True, key="opt_chart_payoff_sim")
