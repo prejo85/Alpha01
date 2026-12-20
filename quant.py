@@ -16038,30 +16038,85 @@ if scelta_modulo == "⛓️ Catena Opzioni, Open Interest & Max Pain (Call / Put
             )
             st.plotly_chart(fig_iv, use_container_width=True, key="opt_chart_iv_smile")
 
-        # --- DIAGNOSI OPERATIVA DINAMICA ---
+        # --- DIAGNOSI OPERATIVA DINAMICA IN LINGUAGGIO SEMPLICE ---
         st.markdown("---")
-        if pcr_oi >= 1.15:
-            sent_txt = f"🛡️ <b>POSIZIONAMENTO DIFENSIVO / COPERTURA (PCR OI = {pcr_oi:.2f}):</b> Gli operatori detengono molte più Put che Call. Se il prezzo tiene il supporto del <b>Put Wall (${put_wall_strike:.2f})</b>, c'è forte potenziale di rimbalzo per chiusura delle coperture (<i>Short Squeeze / Vanna Rally</i>)."
-        elif pcr_oi <= 0.65:
-            sent_txt = f"🔥 <b>EUFORIA RIALZISTA SULLE CALL (PCR OI = {pcr_oi:.2f}):</b> Forte sbilanciamento sulle Call. Attenzione a possibili prese di profitto o respinte tecniche una volta raggiunto il <b>Call Wall (${call_wall_strike:.2f})</b>."
-        else:
-            sent_txt = f"⚖️ <b>EQUILIBRIO ISTITUZIONALE (PCR OI = {pcr_oi:.2f}):</b> Posizionamento bilanciato tra Call e Put. Il mercato tende a muoversi dentro il corridoio delimitato dal <b>Put Wall (${put_wall_strike:.2f})</b> e dal <b>Call Wall (${call_wall_strike:.2f})</b>."
 
-        mp_txt = (
-            f"Il livello di <b>Max Pain (${max_pain_strike:.2f})</b> si trova <b>{abs(dist_mp_pct):.2f}% {'sopra' if dist_mp_pct >= 0 else 'sotto'}</b> il prezzo attuale (${spot_px:.2f}), "
-            f"esercitando un'attrazione magnetica verso quella quota man mano che ci si avvicina alla scadenza del <b>{opt_expiry}</b>."
-        )
+        # 1. Traduzione del Put/Call Ratio e dello Skew in linguaggio chiaro
+        iv_put_media = float(p_iv["impliedVolatility"].mean() * 100.0) if not p_iv.empty else 0.0
+        iv_call_media = float(c_iv["impliedVolatility"].mean() * 100.0) if not c_iv.empty else 0.0
+        skew_diff = iv_put_media - iv_call_media
+
+        if pcr_oi >= 1.15:
+            chi_comanda = (
+                f"<b>Prevalgono le difese (Put/Call Ratio = {pcr_oi:.2f}):</b> I grandi fondi hanno comprato molte più <b>Put</b> (assicurazioni contro i ribassi) rispetto alle Call. "
+                f"Quando c'è così tanta paura già prezzata, spesso basta che il mercato non crolli per scatenare un <b>rimbalzo tecnico</b> (perché chi aveva aperto coperture le chiude ricomprando)."
+            )
+            direzione_badge = "🟢 PROBABILE TENUTA / RIMBALZO DAI SUPPORTI"
+        elif pcr_oi <= 0.65:
+            chi_comanda = (
+                f"<b>Prevale l'euforia rialzista (Put/Call Ratio = {pcr_oi:.2f}):</b> Gli operatori stanno scommettendo quasi solo al rialzo sulle <b>Call</b>, trascurando le coperture. "
+                f"Il trend è forte, ma l'eccesso di ottimismo rende il titolo vulnerabile a <b>improvvise prese di profitto</b> appena tocca le resistenze."
+            )
+            direzione_badge = "🟡 TREND RIALZISTA MA ESTESO (ATTENZIONE A RESPINTA)"
+        else:
+            chi_comanda = (
+                f"<b>Mercato in equilibrio (Put/Call Ratio = {pcr_oi:.2f}):</b> C'è un bilanciamento sano tra scommesse al rialzo (Call) e coperture al ribasso (Put). "
+                f"Non si vedono segnali di panico né di euforia estrema: il prezzo tenderà a rispettare i livelli tecnici."
+            )
+            direzione_badge = "🔵 MOVIMENTO ORDINATO DENTRO IL CORRIDOIO"
+
+        if skew_diff > 4.0:
+            paura_txt = f"Inoltre, le opzioni Put costano molto più delle Call (Volatilità Implicita Put <b>{iv_put_media:.1f}%</b> vs Call <b>{iv_call_media:.1f}%</b>): gli istituzionali stanno pagando un sovrapprezzo per proteggersi da eventuali scossoni."
+        else:
+            paura_txt = f"Il costo della volatilità tra Put (<b>{iv_put_media:.1f}%</b>) e Call (<b>{iv_call_media:.1f}%</b>) è allineato: non c'è tensione anomala sulle opzioni."
+
+        # 2. Traduzione dei Muri (Call Wall / Put Wall) e del Max Pain
+        if spot_px > call_wall_strike:
+            pos_muri_txt = (
+                f"Il prezzo attuale (<b>${spot_px:.2f}</b>) ha <b>sfondato al rialzo</b> anche il principale muro delle Call (<b>${call_wall_strike:.2f}</b>). "
+                f"Se mantiene questa quota in chiusura, i venditori di opzioni sono costretti a ricoprirsi accelerando la salita (<i>Gamma Squeeze</i>)."
+            )
+        elif spot_px < put_wall_strike:
+            pos_muri_txt = (
+                f"Il prezzo attuale (<b>${spot_px:.2f}</b>) è sceso <b>sotto il pavimento principale delle Put (${put_wall_strike:.2f})</b>. "
+                f"Finché resta sotto questo livello, la pressione ribassista rimane attiva."
+            )
+        else:
+            pos_muri_txt = (
+                f"Il prezzo (<b>${spot_px:.2f}</b>) si trova ingabbiato tra due barriere molto chiare: "
+                f"un <b>pavimento (supporto) a ${put_wall_strike:.2f}</b> ({dist_pw_pct:+.1f}%) difeso dai venditori di Put, e "
+                f"un <b>soffitto (resistenza) a ${call_wall_strike:.2f}</b> ({dist_cw_pct:+.1f}%) difeso dai venditori di Call."
+            )
+
+        # 3. Consiglio pratico su cosa fare
+        if abs(dist_mp_pct) <= 1.0:
+            consiglio_op = (
+                f"Il prezzo è già attaccato al <b>Max Pain (${max_pain_strike:.2f})</b>: fino alla scadenza del <b>{opt_expiry}</b> "
+                f"aspettati movimenti laterali o falsi breakout attorno a questa quota. Evita di inseguire il prezzo."
+            )
+        elif dist_mp_pct > 1.0:
+            consiglio_op = (
+                f"Il magnete di scadenza (<b>Max Pain a ${max_pain_strike:.2f}</b>) si trova <b>{dist_mp_pct:+.1f}% più in alto</b> rispetto a oggi: "
+                f"statistica favorevole a un <b>recupero verso ${max_pain_strike:.2f}</b> entro il {opt_expiry}, purché regga il supporto a ${put_wall_strike:.2f}."
+            )
+        else:
+            consiglio_op = (
+                f"Il magnete di scadenza (<b>Max Pain a ${max_pain_strike:.2f}</b>) si trova <b>{dist_mp_pct:.1f}% più in basso</b> rispetto a oggi: "
+                f"c'è il rischio che il prezzo <b>ritracci verso ${max_pain_strike:.2f}</b> entro il {opt_expiry}. Se vuoi comprare, attendi quel livello invece di entrare ora."
+            )
 
         st.markdown(f"""
-        <div style='background: rgba(15, 23, 42, 0.88); border: 1px solid rgba(56, 189, 248, 0.40); border-radius: 14px; padding: 18px; line-height: 1.68; color: #e2e8f0; font-size: 14.5px; margin-bottom: 16px;'>
-            <div style='font-size: 16px; font-weight: 700; color: #38bdf8; margin-bottom: 10px;'>
-                🧭 Lettura Flussi Opzioni & Livelli Operativi — {opt_ticker} (Scadenza {opt_expiry})
+        <div style='background: rgba(15, 23, 42, 0.90); border: 1px solid rgba(56, 189, 248, 0.45); border-radius: 14px; padding: 20px; line-height: 1.72; color: #e2e8f0; font-size: 15px; margin-bottom: 18px;'>
+            <div style='display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom: 12px;'>
+                <span style='font-size: 17px; font-weight: 700; color: #38bdf8;'>🧠 Traduzione Pratica: Cosa Dicono le Opzioni su {opt_ticker}</span>
+                <span style='background: rgba(56, 189, 248, 0.18); color: #7dd3fc; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700;'>{direzione_badge}</span>
             </div>
-            <p style='margin-bottom: 8px;'>• {sent_txt}</p>
-            <p style='margin-bottom: 8px;'>• <b>Corridoio Istituzionale:</b> Supporto primario sul <b>Put Wall a ${put_wall_strike:.2f}</b> (<code>{dist_pw_pct:+.2f}%</code>) | Resistenza primaria sul <b>Call Wall a ${call_wall_strike:.2f}</b> (<code>{dist_cw_pct:+.2f}%</code>).</p>
-            <p style='margin-bottom: 0;'>• <b>Effetto Magnete a Scadenza:</b> {mp_txt}</p>
+            <p style='margin-bottom: 10px;'><b>1️⃣ Cosa stanno facendo i grandi operatori:</b> {chi_comanda} {paura_txt}</p>
+            <p style='margin-bottom: 10px;'><b>2️⃣ Dove si muoverà il prezzo (Supporti e Resistenze):</b> {pos_muri_txt}</p>
+            <p style='margin-bottom: 0;'><b>3️⃣ Cosa fare operativamente fino al {opt_expiry}:</b> {consiglio_op}</p>
         </div>
         """, unsafe_allow_html=True)
+
 
         # --- SIMULATORE PAYOFF INTERATTIVO DELLE 4 STRATEGIE BASE ---
         with st.expander("📐 Simulatore Payoff a Scadenza (Long Call, Short Call, Long Put, Short Put)", expanded=False):
