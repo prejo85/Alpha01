@@ -14951,52 +14951,63 @@ if scelta_modulo == "📰 Briefing Domenicale (Piano Settimanale)":
 
     def _crea_pdf_settimanale(capitoli, df_setup, df_agenda):
         pdf = FPDF()
+        pdf.set_margins(left=12, top=12, right=12)
         pdf.set_auto_page_break(auto=True, margin=15)
         pdf.add_page()
+        w_utile = pdf.epw  # Larghezza effettiva tra i margini
 
         # Header
         pdf.set_fill_color(15, 23, 42)
         pdf.set_text_color(255, 255, 255)
-        pdf.set_font("Helvetica", "B", 15)
-        pdf.cell(0, 12, _pulisci_testo_pdf("QUANTANALISYS PRO - BRIEFING DOMENICALE & PIANO SETTIMANALE"), ln=True, fill=True)
+        pdf.set_font("Helvetica", "B", 13)
+        pdf.set_x(pdf.l_margin)
+        pdf.multi_cell(w_utile, 9, _pulisci_testo_pdf("QUANTANALISYS PRO - BRIEFING DOMENICALE & PIANO SETTIMANALE"), fill=True)
+
         pdf.set_text_color(80, 80, 80)
         pdf.set_font("Helvetica", "I", 9.5)
-        pdf.cell(0, 7, _pulisci_testo_pdf(f"Report generato il {pd.Timestamp.now().strftime('%d/%m/%Y alle %H:%M')} | Finestra Operativa: Lunedi - Venerdi"), ln=True)
+        pdf.set_x(pdf.l_margin)
+        pdf.multi_cell(w_utile, 6, _pulisci_testo_pdf(f"Report generato il {pd.Timestamp.now().strftime('%d/%m/%Y alle %H:%M')} | Finestra Operativa: Lunedi - Venerdi"))
         pdf.ln(4)
 
         # Sezioni Narrative
         for titolo_cap, corpo_cap in capitoli:
             pdf.set_text_color(15, 23, 42)
-            pdf.set_font("Helvetica", "B", 12)
-            pdf.cell(0, 8, _pulisci_testo_pdf(titolo_cap), ln=True)
+            pdf.set_font("Helvetica", "B", 11)
+            pdf.set_x(pdf.l_margin)
+            pdf.multi_cell(w_utile, 7, _pulisci_testo_pdf(titolo_cap))
             pdf.set_draw_color(56, 189, 248)
-            pdf.line(10, pdf.get_y(), 200, pdf.get_y())
+            y_line = pdf.get_y()
+            pdf.line(pdf.l_margin, y_line, pdf.w - pdf.r_margin, y_line)
             pdf.ln(2)
 
             pdf.set_text_color(30, 30, 30)
-            pdf.set_font("Helvetica", "", 10)
-            pdf.multi_cell(0, 5.5, _pulisci_testo_pdf(corpo_cap))
+            pdf.set_font("Helvetica", "", 9.5)
+            pdf.set_x(pdf.l_margin)
+            pdf.multi_cell(w_utile, 5.2, _pulisci_testo_pdf(corpo_cap))
             pdf.ln(4)
 
         # Agenda Macro 3 Stelle
         if df_agenda is not None and not df_agenda.empty:
             pdf.set_text_color(15, 23, 42)
-            pdf.set_font("Helvetica", "B", 12)
-            pdf.cell(0, 8, _pulisci_testo_pdf("AGENDA EVENTI MACRO AD ALTO IMPATTO (3 STELLE)"), ln=True)
+            pdf.set_font("Helvetica", "B", 11)
+            pdf.set_x(pdf.l_margin)
+            pdf.multi_cell(w_utile, 7, _pulisci_testo_pdf("AGENDA EVENTI MACRO AD ALTO IMPATTO (3 STELLE)"))
             pdf.set_font("Helvetica", "", 9)
             for _, r_ev in df_agenda.iterrows():
                 riga_ev = (
                     f"- [{r_ev['Giorno']} {r_ev['Ora (IT)']}] {r_ev['Area / Valuta']} - "
                     f"{r_ev['Evento Macroeconomico (3 Stelle)']} (Prev: {r_ev['Previsto']} | Prec: {r_ev['Precedente']})"
                 )
-                pdf.multi_cell(0, 5, _pulisci_testo_pdf(riga_ev))
+                pdf.set_x(pdf.l_margin)
+                pdf.multi_cell(w_utile, 5, _pulisci_testo_pdf(riga_ev))
             pdf.ln(4)
 
         # Tabella Setup Operativi
         if df_setup is not None and not df_setup.empty:
             pdf.set_text_color(15, 23, 42)
-            pdf.set_font("Helvetica", "B", 12)
-            pdf.cell(0, 8, _pulisci_testo_pdf("WATCHLIST OPERATIVA PER L'APERTURA DI LUNEDI"), ln=True)
+            pdf.set_font("Helvetica", "B", 11)
+            pdf.set_x(pdf.l_margin)
+            pdf.multi_cell(w_utile, 7, _pulisci_testo_pdf("WATCHLIST OPERATIVA PER L'APERTURA DI LUNEDI"))
             pdf.set_font("Helvetica", "", 9)
             for _, r_s in df_setup.iterrows():
                 riga_s = (
@@ -15004,7 +15015,8 @@ if scelta_modulo == "📰 Briefing Domenicale (Piano Settimanale)":
                     f"Entry: {r_s['Prezzo / Trigger']} | SL: {r_s['Stop Loss']} | TP: {r_s['Take Profit']} | "
                     f"Size: {r_s['Taglia (Pz)']} pz | Earnings: {r_s['Earnings']}"
                 )
-                pdf.multi_cell(0, 5, _pulisci_testo_pdf(riga_s))
+                pdf.set_x(pdf.l_margin)
+                pdf.multi_cell(w_utile, 5, _pulisci_testo_pdf(riga_s))
                 pdf.ln(1)
 
         return bytes(pdf.output())
