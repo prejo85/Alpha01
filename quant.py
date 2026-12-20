@@ -1714,6 +1714,7 @@ opzioni_menu = [
     "🏠 Home Page",
     "📰 Briefing Domenicale (Piano Settimanale)",
     "📊 Area Analisi Tecnica & Grafica",
+    "🏔️ Picchi Annuali & Rendimenti Forward",
     "🤖 Area Scanner & Verdetti AI",
     "📉 Area Rischio, Volatilità & Drawdown",
     "💼 Area Portafoglio, Allocation & Bond",
@@ -2078,6 +2079,12 @@ descrizioni_moduli = {
         "**Control Room Giornaliera:** Sintesi in tempo reale dei principali indici macro, monitoraggio automatico "
         "degli **Alert di Prezzo e Scadenze Temporali** attivi su GitHub, radar dei flussi istituzionali sui settori USA "
         "e accesso rapido a tutti gli studi quantitativi della piattaforma."
+    ),
+    "🏔️ Picchi Annuali & Rendimenti Forward": (
+        "**Analisi Stagionale dei Massimi Annuali & Distribuzione Probabilistica Forward:** "
+        "Individua in quali mesi dell'anno l'asset segna statisticamente il proprio **massimo intraday annuale** "
+        "prima di ritracciare e calcola i **5 istogrammi dei rendimenti futuri (`1W / 1M / 3M / 6M / 12M`)** "
+        "con Media, Mediana, Win Rate e Asimmetria (Skewness) per pianificare prese di profitto e orizzonti di detenzione."
     ),
     "📶 Ampiezza 52W High-Low (HIGN-LOWN)": (
         "**Indicatore di Ampiezza di Mercato (52-Week High-Low Index):** Calcola la differenza netta tra i titoli "
@@ -2803,6 +2810,11 @@ if scelta_modulo == "🏠 Home Page":
             "key_cat": "cat_stat_reg",
             "moduli": [
                 {
+                    "titolo": "🏔️ Picchi Annuali & Rendimenti Forward",
+                    "desc": "Identifica in quali mesi dell'anno l'asset segna il massimo prima di ritracciare e mappa i rendimenti forward (1W–12M).",
+                    "key_btn": "go_picchi_cat"
+                },
+                {
                     "titolo": "📉 Gap Negativo & Nuovo Minimo (Weekly)",
                     "desc": "Event study settimanale su gap ribassisti + nuovi minimi rolling, heatmap robustezza e rischio drawdown.",
                     "key_btn": "go_gap_wk_cat"
@@ -3053,6 +3065,11 @@ CATEGORIE_PAGINE = {
     "🔬 Area Statistica, Regimi & Stagionalità": {
         "descrizione": "Test econometrici e statistici per identificare la personalità del prezzo, la stagionalità e la solidità del drift.",
         "moduli": [
+            {
+                "titolo": "🏔️ Picchi Annuali & Rendimenti Forward",
+                "desc": "Identifica in quali mesi dell'anno l'asset segna il massimo prima di ritracciare e mappa i rendimenti forward (1W–12M).",
+                "key_btn": "go_picchi_sub"
+            },
             {
                 "titolo": "📉 Gap Negativo & Nuovo Minimo (Weekly)",
                 "desc": "Event study settimanale su gap ribassisti + nuovi minimi rolling, heatmap robustezza e rischio drawdown.",
@@ -15557,3 +15574,264 @@ if scelta_modulo == "📰 Briefing Domenicale (Piano Settimanale)":
         if not b_data["df_agenda"].empty:
             st.markdown("#### 📅 Calendario Eventi Macroeconomici 3 Stelle (Lunedì → Venerdì)")
             st.dataframe(b_data["df_agenda"], use_container_width=True, hide_index=True)
+
+# ==============================================================================
+# MODULO: IN CHE MESE UN ASSET FA IL SUO MASSIMO DELL'ANNO E POI RITRACCIA?
+# ==============================================================================
+if scelta_modulo == "🏔️ Picchi Annuali & Rendimenti Forward":
+
+    st.subheader("🏔️ In che mese un ASSET fa il suo massimo dell'anno e poi ritraccia?")
+
+    with st.expander("📖 Guida Dettagliata: Cosa Analizza Questo Studio, Come Leggere i 3 Grafici & Regole Operative", expanded=True):
+        st.markdown("""
+        ### 🎯 A cosa serve questo studio nel tuo Arsenale Quantitativo?
+        Molti trader comprano un asset forte nel momento sbagliato dell'anno, restando intrappolati nel ritracciamento stagionale successivo. Questo modulo risponde a **due domande operative fondamentali**:
+        1. **Quando prendere profitto o stringere gli stop?** Identifica in quali mesi dell'anno solare l'asset tende a toccare il **massimo intraday dell'anno** e quanto ritraccia mediamente da quel picco fino al 31 dicembre.
+        2. **Qual è il miglior orizzonte di detenzione (`Holding Period`)?** Misura la distribuzione statistica dei rendimenti futuri (*Forward Returns*) a **1 Settimana, 1 Mese, 3 Mesi, 6 Mesi e 12 Mesi**.
+
+        ---
+
+        ### 📊 Come leggere i 3 Grafici
+        * **📈 1. Equity con Massimi Annuali (Scala Logaritmica):**
+          * **Linea Azzurra:** Andamento storico del prezzo di chiusura in scala logaritmica (per confrontare variazioni percentuali lontane nel tempo senza distorsioni).
+          * **Puntini Dorati:** Giorno esatto in cui è stato toccato il massimo intraday (`High`) di ciascun anno. Una forte concentrazione di puntini nella parte finale dell'anno indica un **trend strutturale rialzista** (*Compounder*); puntini sparsi nei primi mesi indicano anni distributivi o laterali.
+        * **📊 2. Picchi Annuali per Mese (Bar Chart & Linea Rossa):**
+          * **Barre (Asse Sinistro):** Quante volte, sullo storico selezionato, il massimo annuale è caduto in quel mese. Il mese più alto (verde) è la zona statistica di **esaurimento del rally annuale**.
+          * **Linea Rossa (Asse Destro):** Il ritracciamento medio subito dall'asset dal giorno del picco fino a fine anno quando il massimo cade in quel mese.
+        * **🎲 3. Distribuzione dei Rendimenti Forward (`1W / 1M / 3M / 6M / 12M`):**
+          * **Campana Istogramma:** Frequenza dei rendimenti osservati. Più la campana è larga, maggiore è la volatilità su quell'orizzonte.
+          * **Linee Verticali:** **Arancione tratteggiata = Media** (`Mean`) | **Verde continua = Mediana** (`Median`, il rendimento centrale non influenzato dagli estremi).
+          * **Asimmetria (`Skewness`):** Se positiva (`> 0`), la coda destra è più lunga (esplosioni rialziste superiori ai crolli); se negativa (`< 0`), prevale il rischio di crolli improvvisi (*code grasse a sinistra*).
+
+        ---
+
+        ### 🚦 Come usarlo operativamente (3 Regole Pratiche)
+        1. **Gestione Take Profit & Trailing Stop:** Se sei in forte guadagno su un titolo ed entri nel **Mese #1 o #2 per frequenza di picco annuale**, alza lo Stop Loss in pari o incassa parzialmente (es. metà posizione).
+        2. **Filtro Anti-FOMO:** Evita di aprire nuove posizioni Long di lungo periodo proprio all'inizio dei mesi in cui l'asset segna storicamente i suoi massimi annuali con ritracciamenti profondi (`< -15%`).
+        3. **Scelta Timeframe Operativo:** Confronta il **Win Rate (`> 0%`)** tra `1W`, `1M`, `3M` e `12M`: se a `1W` il Win Rate è vicino al `52%` (rumore) ma a `6M–12M` sale oltre il `75%`, l'asset premia strategie **Swing/Position** anziché il trading strettissimo.
+        """)
+
+    pa_c1, pa_c2, pa_c3 = st.columns([1.2, 1.1, 1.0])
+    with pa_c1:
+        pa_ticker = st.text_input("Ticker da Analizzare (es. ^GSPC, NVDA, AAPL, GC=F, BTC-USD):", value="^GSPC", key="pa_tk_in").strip().upper()
+    with pa_c2:
+        pa_start_date = st.date_input(
+            "Data di Partenza Storico:",
+            value=pd.to_datetime("1980-01-01"),
+            min_value=pd.to_datetime("1920-01-01"),
+            max_value=pd.Timestamp.now().date(),
+            key="pa_start_dt"
+        )
+    with pa_c3:
+        st.markdown("<div style='padding-top: 28px;'></div>", unsafe_allow_html=True)
+        pa_escludi_corr = st.checkbox("Escludi anno in corso (incompleto)", value=True, key="pa_chk_excl_curr")
+
+    if st.button("🏔️ Analizza Massimi Annuali, Ritracciamenti & Rendimenti Forward", type="primary", use_container_width=True, key="btn_run_picchi_ann"):
+        with st.spinner(f"Scaricamento storico dal {pa_start_date.strftime('%d/%m/%Y')} e calcolo picchi annuali per {pa_ticker}..."):
+            df_pa = yf.download(
+                tickers=pa_ticker,
+                start=pa_start_date.strftime("%Y-%m-%d"),
+                interval="1d",
+                auto_adjust=False,
+                multi_level_index=False,
+                progress=False
+            )
+
+        if df_pa is None or df_pa.empty or len(df_pa) < 252:
+            st.error("❌ Dati storici insufficienti per questo ticker o data di partenza.")
+            st.stop()
+
+        df_pa.columns = [str(c).strip() for c in df_pa.columns]
+        df_pa = df_pa.dropna(subset=["High", "Low", "Close"]).copy()
+        df_pa.index = pd.to_datetime(df_pa.index).tz_localize(None)
+
+        c_pa = df_pa["Close"].astype(float)
+        h_pa = df_pa["High"].astype(float)
+        l_pa = df_pa["Low"].astype(float)
+
+        anno_oggi = int(pd.Timestamp.now().year)
+        anni_disp = sorted(list(set(df_pa.index.year)))
+        if pa_escludi_corr and anno_oggi in anni_disp and len(anni_disp) > 2:
+            anni_disp = [y for y in anni_disp if y < anno_oggi]
+
+        picchi_records = []
+        for yr in anni_disp:
+            sub_y = df_pa[df_pa.index.year == yr]
+            if len(sub_y) < 30:
+                continue
+            dt_max = sub_y["High"].astype(float).idxmax()
+            val_max = float(sub_y.loc[dt_max, "High"])
+            dopo_picco = sub_y.loc[dt_max:]
+            min_dopo = float(dopo_picco["Low"].astype(float).min())
+            ritraccio_yr_pct = ((min_dopo - val_max) / val_max) * 100.0 if val_max > 0 else 0.0
+
+            picchi_records.append({
+                "Anno": int(yr),
+                "Data_Picco": dt_max,
+                "Mese_Num": int(dt_max.month),
+                "Prezzo_Picco": val_max,
+                "Close_Picco": float(sub_y.loc[dt_max, "Close"]),
+                "Ritraccio_Post_Picco_Pct": round(ritraccio_yr_pct, 2)
+            })
+
+        df_picchi = pd.DataFrame(picchi_records)
+        if df_picchi.empty:
+            st.warning("⚠️ Nessun anno completo trovato.")
+            st.stop()
+
+        nomi_mesi_pa = ["Gen", "Feb", "Mar", "Apr", "Mag", "Giu", "Lug", "Ago", "Set", "Ott", "Nov", "Dic"]
+        conteggi_mesi = []
+        for m_i in range(1, 13):
+            sub_m = df_picchi[df_picchi["Mese_Num"] == m_i]
+            n_picchi = len(sub_m)
+            ritr_med = float(sub_m["Ritraccio_Post_Picco_Pct"].mean()) if n_picchi > 0 else 0.0
+            conteggi_mesi.append({
+                "Mese": nomi_mesi_pa[m_i - 1],
+                "Mese_Num": m_i,
+                "Anni_Picco": n_picchi,
+                "Frequenza %": round((n_picchi / len(df_picchi)) * 100.0, 1),
+                "Ritraccio Medio Post-Picco %": round(ritr_med, 2)
+            })
+        df_mesi_pa = pd.DataFrame(conteggi_mesi)
+
+        top_mese = df_mesi_pa.loc[df_mesi_pa["Anni_Picco"].idxmax()]
+        second_mese = df_mesi_pa.sort_values(by="Anni_Picco", ascending=False).iloc[1]
+        ritr_glob_med = float(df_picchi["Ritraccio_Post_Picco_Pct"].mean())
+
+        k1, k2, k3, k4 = st.columns(4)
+        with k1:
+            st.metric("🏆 Mese #1 per Picco Annuale", f"{top_mese['Mese']} ({int(top_mese['Anni_Picco'])} anni)", f"{top_mese['Frequenza %']}% degli anni | Ritr: {top_mese['Ritraccio Medio Post-Picco %']:.1f}%")
+        with k2:
+            st.metric("🥈 Mese #2 per Picco Annuale", f"{second_mese['Mese']} ({int(second_mese['Anni_Picco'])} anni)", f"{second_mese['Frequenza %']}% degli anni | Ritr: {second_mese['Ritraccio Medio Post-Picco %']:.1f}%")
+        with k3:
+            st.metric("📉 Ritracciamento Medio Post-Picco", f"{ritr_glob_med:.2f} %", "Calo medio dal massimo anno a fine anno")
+        with k4:
+            st.metric("📅 Anni Analizzati", f"{len(df_picchi)} anni", f"Dal {df_picchi['Anno'].min()} al {df_picchi['Anno'].max()}")
+
+        # GRAFICO 1: Equity Log + Puntini Massimi Annuali
+        st.markdown("##### 📈 1. Equity con Massimi Annuali (Scala Logaritmica)")
+        fig_pa1 = grp.Figure()
+        fig_pa1.add_trace(grp.Scatter(x=c_pa.index, y=c_pa, mode="lines", name=f"Close {pa_ticker}", line=dict(color="#38bdf8", width=1.8)))
+        fig_pa1.add_trace(grp.Scatter(
+            x=df_picchi["Data_Picco"],
+            y=df_picchi["Prezzo_Picco"],
+            mode="markers",
+            name="Massimo Intraday dell'Anno",
+            marker=dict(color="#facc15", size=8, line=dict(color="#0f172a", width=1)),
+            hovertemplate="Anno: %{x|%Y}<br>Data Picco: %{x|%d/%m/%Y}<br>Massimo: %{y:.2f}<extra></extra>"
+        ))
+        fig_pa1.update_layout(
+            template="plotly_dark", yaxis_type="log", height=400,
+            margin=dict(l=20, r=20, t=20, b=20), dragmode="pan",
+            legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1)
+        )
+        applica_crosshair_tv(fig_pa1, hovermode="x", sync_all_x=False)
+        st.plotly_chart(fig_pa1, use_container_width=True, key="pa_chart_equity_peaks", config={"scrollZoom": True})
+
+        # GRAFICO 2: Bar Chart Picchi Annuali per Mese + Ritracciamento Medio
+        st.markdown("##### 📊 2. Picchi Annuali per Mese & Ritracciamento Medio Successivo")
+        fig_pa2 = make_subplots(specs=[[{"secondary_y": True}]])
+        fig_pa2.add_trace(
+            grp.Bar(
+                x=df_mesi_pa["Mese"],
+                y=df_mesi_pa["Anni_Picco"],
+                name="N° Anni con Massimo nel Mese",
+                marker_color=["#22c55e" if v == df_mesi_pa["Anni_Picco"].max() else "#38bdf8" for v in df_mesi_pa["Anni_Picco"]],
+                text=df_mesi_pa["Anni_Picco"],
+                textposition="outside"
+            ),
+            secondary_y=False
+        )
+        fig_pa2.add_trace(
+            grp.Scatter(
+                x=df_mesi_pa["Mese"],
+                y=df_mesi_pa["Ritraccio Medio Post-Picco %"],
+                mode="lines+markers",
+                name="Ritracciamento Medio Post-Picco (%)",
+                line=dict(color="#ef4444", width=2.2),
+                marker=dict(size=7)
+            ),
+            secondary_y=True
+        )
+        fig_pa2.update_layout(
+            template="plotly_dark", height=360,
+            margin=dict(l=20, r=20, t=25, b=20),
+            legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1)
+        )
+        fig_pa2.update_yaxes(title_text="Conteggio Anni", secondary_y=False)
+        fig_pa2.update_yaxes(title_text="Ritracciamento Medio (%)", secondary_y=True, showgrid=False)
+        st.plotly_chart(fig_pa2, use_container_width=True, key="pa_chart_monthly_bars")
+
+        # GRAFICO 3: 5 Istogrammi dei Rendimenti Forward (1W, 1M, 3M, 6M, 12M)
+        st.markdown("##### 🎲 3. Distribuzione dei Rendimenti Forward (1W / 1M / 3M / 6M / 12M)")
+        orizzonti_fwd = [("1W (~5g)", 5), ("1M (~21g)", 21), ("3M (~63g)", 63), ("6M (~126g)", 126), ("12M (~252g)", 252)]
+        fig_pa3 = make_subplots(rows=1, cols=5, subplot_titles=[lbl for lbl, _ in orizzonti_fwd], horizontal_spacing=0.04)
+
+        righe_fwd_stats = []
+        for idx_f, (lbl_f, gg_f) in enumerate(orizzonti_fwd, start=1):
+            r_fwd = (((c_pa.shift(-gg_f) - c_pa) / c_pa) * 100.0).dropna()
+            if r_fwd.empty:
+                continue
+            mean_v = float(r_fwd.mean())
+            med_v = float(r_fwd.median())
+            std_v = float(r_fwd.std())
+            skew_v = float(stats.skew(r_fwd))
+            wr_v = float((r_fwd > 0).mean() * 100.0)
+
+            fig_pa3.add_trace(
+                grp.Histogram(x=r_fwd, nbinsx=35, histnorm="percent", marker_color="rgba(56, 189, 248, 0.55)", showlegend=False),
+                row=1, col=idx_f
+            )
+            fig_pa3.add_vline(x=mean_v, line_dash="dash", line_color="#f59e0b", row=1, col=idx_f)
+            fig_pa3.add_vline(x=med_v, line_dash="solid", line_color="#22c55e", row=1, col=idx_f)
+
+            righe_fwd_stats.append({
+                "Orizzonte": lbl_f,
+                "Media (Linea Arancione)": f"{mean_v:+.2f}%",
+                "Mediana (Linea Verde)": f"{med_v:+.2f}%",
+                "Win Rate (>0%)": f"{wr_v:.1f}%",
+                "Volatilità (Std)": f"{std_v:.2f}%",
+                "Asimmetria (Skew)": f"{skew_v:+.2f}"
+            })
+
+        fig_pa3.update_layout(template="plotly_dark", height=320, margin=dict(l=15, r=15, t=35, b=20))
+        st.plotly_chart(fig_pa3, use_container_width=True, key="pa_chart_fwd_hist")
+        st.dataframe(pd.DataFrame(righe_fwd_stats), use_container_width=True, hide_index=True)
+
+        # --- DIAGNOSI OPERATIVA DINAMICA ---
+        st.markdown("---")
+        mese_attuale_num = int(pd.Timestamp.now().month)
+        mese_attuale_nome = nomi_mesi_pa[mese_attuale_num - 1]
+        freq_mese_att = float(df_mesi_pa[df_mesi_pa["Mese_Num"] == mese_attuale_num]["Frequenza %"].iloc[0])
+        ritr_mese_att = float(df_mesi_pa[df_mesi_pa["Mese_Num"] == mese_attuale_num]["Ritraccio Medio Post-Picco %"].iloc[0])
+
+        if mese_attuale_nome in (top_mese["Mese"], second_mese["Mese"]):
+            avviso_mese = (
+                f"⚠️ <b>ALLERTA STAGIONALE ATTIVA ({mese_attuale_nome}):</b> Siamo proprio in uno dei due mesi in cui <b>{pa_ticker}</b> "
+                f"segna più frequentemente il massimo dell'anno (<b>{freq_mese_att:.1f}%</b> degli anni), con un ritracciamento medio successivo "
+                f"pari a <b>{ritr_mese_att:.1f}%</b>. Se sei in profitto, valuta di alzare gli stop o incassare parzialmente."
+            )
+        else:
+            avviso_mese = (
+                f"✅ <b>CONTESTO STAGIONALE FAVOREVOLE ({mese_attuale_nome}):</b> Storicamente <b>{pa_ticker}</b> ha toccato il massimo dell'anno "
+                f"in {mese_attuale_nome} solo nel <b>{freq_mese_att:.1f}%</b> dei casi, concentrando invece i picchi principali in "
+                f"<b>{top_mese['Mese']} ({top_mese['Frequenza %']:.1f}%)</b> e <b>{second_mese['Mese']} ({second_mese['Frequenza %']:.1f}%)</b>."
+            )
+
+        best_fwd = max(righe_fwd_stats, key=lambda x: float(x["Win Rate (>0%)"].replace("%", ""))) if righe_fwd_stats else None
+        fwd_txt = (
+            f"L'orizzonte temporale con la maggiore probabilità storica di chiusura in profitto è <b>{best_fwd['Orizzonte']}</b> "
+            f"(Win Rate: <b>{best_fwd['Win Rate (>0%)']}</b> | Rendimento Mediano: <b>{best_fwd['Mediana (Linea Verde)']}</b> | "
+            f"Asimmetria: <code>{best_fwd['Asimmetria (Skew)']}</code>)."
+            if best_fwd else ""
+        )
+
+        st.markdown(f"""
+        <div style='background: rgba(15, 23, 42, 0.88); border: 1px solid rgba(56, 189, 248, 0.40); border-radius: 14px; padding: 18px; line-height: 1.68; color: #e2e8f0; font-size: 14.5px; margin-top: 12px;'>
+            <div style='font-size: 16px; font-weight: 700; color: #38bdf8; margin-bottom: 10px;'>
+                🧭 Diagnosi Operativa & Indicazioni di Gestione — {pa_ticker}
+            </div>
+            <p style='margin-bottom: 10px;'>• {avviso_mese}</p>
+            <p style='margin-bottom: 0;'>• <b>Orizzonte Ottimale di Detenzione:</b> {fwd_txt}</p>
+        </div>
+        """, unsafe_allow_html=True)
