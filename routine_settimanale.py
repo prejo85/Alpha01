@@ -7,6 +7,9 @@ import yfinance as yf
 from scipy import stats
 from sklearn.ensemble import RandomForestClassifier
 from urllib.parse import quote
+import xml.etree.ElementTree as ET
+from fpdf import FPDF
+
 
 T_ID = (os.getenv("TELEGRAM_CHAT_ID") or "2072895073").strip()
 BOT_TOKEN = (os.getenv("TELEGRAM_TOKEN") or "").strip()
@@ -41,6 +44,127 @@ def invia_telegram(testo: str) -> bool:
         print(f"❌ Eccezione Telegram: {e}")
         return False
 
+def invia_telegram_pdf(percorso_pdf: str, didascalia: str) -> bool:
+    if not BOT_TOKEN or not os.path.exists(percorso_pdf):
+        return False
+    url = f"https://api.telegram.org/bot{BOT_TOKEN}/sendDocument"
+    with open(percorso_pdf, "rb") as f_pdf:
+        res = requests.post(
+            url,
+            data={"chat_id": int(T_ID), "caption": didascalia[:1000], "parse_mode": "HTML"},
+            files={"document": (os.path.basename(percorso_pdf), f_pdf, "application/pdf")},
+            timeout=25
+        )
+    return res.status_code == 200
+
+def scarica_calendario_3stelle() -> list:
+    giorni_it = {0: "Lunedi", 1: "Martedi", 2: "Mercoledi", 3: "Giovedi", 4: "Venerdi"}
+    bandiere = {"USD": "USA (USD)", "EUR": "Eurozona (EUR)", "GBP": "UK (GBP)", "JPY": "Giappone (JPY)", "CHF": "Svizzera (CHF)"}
+    ora_it = pd.Timestamp.now(tz="Europe/Rome")
+    lun_next = ora_it.normalize() + pd.Timedelta(days=(7 - ora_it.weekday()) % 7)
+    ven_next = lun_next + pd.Timedelta(days=4)
+    eventi = []
+
+    for url_x in ["https://faireconomy.media", "https://faireconomy.media"]:
+        try:
+            res = requests.get(url_x, headers={"User-Agent": "Mozilla/5.0"}, timeout=10)
+            if res.status_code == 200 and "<event>" in res.text:
+                root = ET.fromstring(res.text)
+                for ev in root.findall("event"):
+                    if (ev.findtext("impact") or "").strip().lower() not in ("high", "red"):
+                        continue
+                    val = (ev.findtext("country") or "").strip().upper()
+                    tit = (ev.findtext("title") or "").strip()
+                    if val not in bandiere or not tit:
+                        continue
+                    dt_b = pd.to_datetime((ev.findtext("date") or "").strip(), format="%m-%d-%Y", errors="coerce")
+                    if pd.isna(dt_b):
+                        continue
+                    ora_r = (ev.findtext("time") or "").strip().lower()
+                    if ":" in ora_r and ("am" in ora_r or "pm" in ora_r):
+                        dt_f = pd.to_datetime(f"{dt_b.strftime('%Y-%m-%d')} {ora_r}", errors="coerce")
+                        dt_it = dt_f.tz_localize("America/New_York").tz_convert("Europe/Rome") if pd.notna(dt_f) else dt_b.tz_localize("Europe/Rome")
+                        ora_s = dt_it.strftime("%H:%M") if pd.notna(dt_f) else ora_r
+                    else:
+                        dt_it = dt_b.tz_localize("Europe/Rome")
+                        ora_s = "Giornata"
+                    if lun_next <= dt_it.normalize() <= ven_next and dt_it.weekday() < 5:
+                        eventi.append({
+                            "giorno": f"{giorni_it[dt_it.weekday()]} {dt_it.strftime('%d/%m')}",
+                            "ora": ora_s,
+                            "area": bandiere[val],
+                            "titolo": tit,
+                            "prev": (ev.findtext("forecast") or "-").strip() or "-",
+                            "prec": (ev.findtext("previous") or "-").strip() or "-"
+                        })
+        except Exception:
+            continue
+    return eventi
+
+
+def genera_pdf_settimanale(stato_macro: str, vix_val: float, eventi_macro: list, riepilogo_panieri: dict, nome_file: str):
+    def _clean(t):
+        return str(t).replace("—", "-").replace("–", "-").replace("’", "'").replace("€", "EUR").encode("latin-1", "ignore").decode("latin-1")
+
+    pdf = FPDF()
+    pdf.set_margins(left=12, top=12, right=12)
+    pdf.set_auto_page_break(auto=True, margin=15)
+    pdf.add_page()
+    w = pdf.epw
+
+    # Titolo
+    pdf.set_fill_color(15, 23, 42)
+    pdf.set_text_color(255, 255, 255)
+    pdf.set_font("Helvetica", "B", 13)
+    pdf.set_x(pdf.l_margin)
+    pdf.multi_cell(w, 9, _clean("QUANTANALISYS PRO - PIANO D'AZIONE SETTIMANALE"), fill=True)
+
+    pdf.set_text_color(80, 80, 80)
+    pdf.set_font("Helvetica", "I", 9.5)
+    pdf.set_x(pdf.l_margin)
+    pdf.multi_cell(w, 6, _clean(f"Report Sabato {pd.Timestamp.now().strftime('%d/%m/%Y')} | Regime: {stato_macro} (VIX: {vix_val:.1f})"))
+    pdf.ln(4)
+
+    # 1. Calendario Macro & Piano Giorno per Giorno
+    pdf.set_text_color(15, 23, 42)
+    pdf.set_font("Helvetica", "B", 11)
+    pdf.set_x(pdf.l_margin)
+    pdf.multi_cell(w, 7, _clean("1. EVENTI MACRO 3 STELLE (FED, CPI, BCE) & GESTIONE RISCHIO SETTIMANA"))
+    pdf.set_font("Helvetica", "", 9.2)
+    if eventi_macro:
+        for ev in eventi_macro:
+            pdf.set_x(pdf.l_margin)
+            pdf.multi_cell(w, 5, _clean(f"- [{ev['giorno']} {ev['ora']}] {ev['area']} - {ev['titolo']} (Prev: {ev['prev']} | Prec: {ev['prec']}) -> Evita nuovi ingressi 30 min prima del dato."))
+    else:
+        pdf.set_x(pdf.l_margin)
+        pdf.multi_cell(w, 5, _clean("- Nessun evento macroeconomico a 3 Stelle rilevato per la settimana entrante: finestre operative regolari."))
+    pdf.ln(4)
+
+    # 2. Top Setup trovati dal tuo motore
+    pdf.set_font("Helvetica", "B", 11)
+    pdf.set_x(pdf.l_margin)
+    pdf.multi_cell(w, 7, _clean("2. TOP SETUP SELEZIONATI PER LUNEDI (FILTRATI DA EARNINGS & RANDOM FOREST AI)"))
+    pdf.set_font("Helvetica", "", 9.2)
+    for pan, lista_top in riepilogo_panieri.items():
+        pdf.set_font("Helvetica", "B", 10)
+        pdf.set_x(pdf.l_margin)
+        pdf.multi_cell(w, 6, _clean(f"[{pan}]"))
+        pdf.set_font("Helvetica", "", 9)
+        if not lista_top:
+            pdf.set_x(pdf.l_margin)
+            pdf.multi_cell(w, 5, _clean("  Nessun titolo supera i filtri AI/Score questa settimana."))
+        else:
+            for c in lista_top:
+                azione = "Ingresso sopra massimo 20g (Breakout)" if "BREAKOUT" in c["setup"] else "Ingresso su conferma rimbalzo (Bottom/Mean-Reversion)"
+                riga = (
+                    f"  - {c['tk']} ({c['setup']} | Score {c['score']}/100 | AI {c['ai']}%): {azione}. "
+                    f"Entry: {c['entry']} | SL: {c['sl']} | TP: {c['tp']} | Taglia: {c['pz']} Pz | Earnings: {c['earn']}"
+                )
+                pdf.set_x(pdf.l_margin)
+                pdf.multi_cell(w, 5, _clean(riga))
+        pdf.ln(2)
+
+    pdf.output(nome_file)
 
 def ottieni_tutti_i_panieri():
     panieri = {}
@@ -236,6 +360,7 @@ def esegui_routine_settimanale():
     tot_analizzati = 0
     tot_promossi = 0
     riepilogo_panieri = []
+    riepilogo_per_pdf = {}
 
     for nome_pan, tickers in panieri_live.items():
         if not tickers:
@@ -329,6 +454,7 @@ def esegui_routine_settimanale():
         tot_analizzati += analizzati_pan
         candidati.sort(key=lambda x: (x["score"], x["ai"]), reverse=True)
         top3 = candidati[:3]
+        riepilogo_per_pdf[nome_pan] = top3
         tot_promossi += len(top3)
         riepilogo_panieri.append(f"• {nome_pan}: <b>{len(top3)}</b> setup su {analizzati_pan} titoli")
 
@@ -351,6 +477,12 @@ def esegui_routine_settimanale():
         + "\n".join(riepilogo_panieri)
     )
     invia_telegram(msg_chiusura)
+
+    eventi_3s = scarica_calendario_3stelle()
+    nome_pdf = f"Piano_Settimanale_{pd.Timestamp.now().strftime('%Y_%m_%d')}.pdf"
+    genera_pdf_settimanale(stato_macro_txt, vix_now, eventi_3s, riepilogo_per_pdf, nome_pdf)
+    invia_telegram_pdf(nome_pdf, "📄 <b>Piano d'Azione Settimanale (PDF)</b> — Setup AI + Eventi Macro 3 Stelle.")
+    
     print("✅ Routine settimanale completata.")
 
 
