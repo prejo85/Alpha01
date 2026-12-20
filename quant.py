@@ -1751,6 +1751,8 @@ opzioni_menu = [
     "🎯 Checklist Swing Trading Pro",
     "📊 Swing-to-Swing Volume Profile",
     "📶 Ampiezza 52W High-Low (HIGN-LOWN)",
+    "📉 Gap Negativo & Nuovo Minimo (Weekly)",
+
 ]
 
 if "modulo_attivo" not in st.session_state:
@@ -2080,6 +2082,11 @@ descrizioni_moduli = {
         "**Indicatore di Ampiezza di Mercato (52-Week High-Low Index):** Calcola la differenza netta tra i titoli "
         "che toccano un **nuovo massimo a 52 settimane (252 sedute)** e quelli che segnano un **nuovo minimo a 52 settimane**, "
         "rilevando divergenze rispetto all'indice di riferimento e aree storiche di capitolazione o euforia."
+    ),
+    "📉 Gap Negativo & Nuovo Minimo (Weekly)": (
+        "**Event Study Settimanale (Weekly):** Intercetta le settimane in cui l'asset apre con un gap negativo "
+        "e tocca un nuovo minimo rolling a N settimane. Include Event Study (1–60 settimane), Box/Violin Plot, "
+        "Heatmap di robustezza parametrica e analisi del rischio post-segnale (Max Drawdown & Correlazione di Spearman)."
     ),
     "📊 Swing-to-Swing Volume Profile": (
         "**Microstruttura Volumetrica per Gambe Direzionali:** Suddivide automaticamente lo storico in rally e discese "
@@ -2795,6 +2802,11 @@ if scelta_modulo == "🏠 Home Page":
             "key_cat": "cat_stat_reg",
             "moduli": [
                 {
+                    "titolo": "📉 Gap Negativo & Nuovo Minimo (Weekly)",
+                    "desc": "Event study settimanale su gap ribassisti + nuovi minimi rolling, heatmap robustezza e rischio drawdown.",
+                    "key_btn": "go_gap_wk_cat"
+                },
+                {
                     "titolo": "🧭 Regime Hurst & Test ADF",
                     "desc": "Misura la memoria dell'asset (Trend-Following H > 0.55 vs Mean-Reverting H < 0.45) e la stazionarietà.",
                     "key_btn": "go_hurst_cat"
@@ -3040,6 +3052,11 @@ CATEGORIE_PAGINE = {
     "🔬 Area Statistica, Regimi & Stagionalità": {
         "descrizione": "Test econometrici e statistici per identificare la personalità del prezzo, la stagionalità e la solidità del drift.",
         "moduli": [
+            {
+                "titolo": "📉 Gap Negativo & Nuovo Minimo (Weekly)",
+                "desc": "Event study settimanale su gap ribassisti + nuovi minimi rolling, heatmap robustezza e rischio drawdown.",
+                "key_btn": "go_gap_wk_sub"
+            },
             {
                 "titolo": "🧭 Regime Hurst & Test ADF",
                 "desc": "Misura la memoria dell'asset (Trend-Following H > 0.55 vs Mean-Reverting H < 0.45) e la stazionarietà.",
@@ -14398,3 +14415,503 @@ if scelta_modulo == "📶 Ampiezza 52W High-Low (HIGN-LOWN)":
                     st.rerun()
             else:
                 st.info("Nessun nuovo minimo a 52 settimane nell'ultima seduta.")
+
+# ==============================================================================
+# MODULO: GAP NEGATIVO & NUOVO MINIMO (WEEKLY EVENT STUDY + SCANNER MULTI-PANIERE)
+# ==============================================================================
+if scelta_modulo == "📉 Gap Negativo & Nuovo Minimo (Weekly)":
+
+    st.subheader("📉 Gap Negativo & Nuovo Minimo (Weekly) — Event Study & Scanner Multi-Paniere")
+
+    with st.expander("📖 Guida Operativa: Come Funziona e Come Leggere i 5 Grafici & lo Scanner", expanded=False):
+        st.markdown("""
+        ### 🎯 Obiettivo e Logica del Modulo
+        * **Scheda 1 (Event Study Singolo Asset):** Analizza tutto lo storico settimanale di un indice, materia prima o azione per misurare la reazione statistica a `1 / 5 / 10 / 20 / 60 settimane` dopo un **Gap Negativo + Nuovo Minimo rolling**, verificandone la robustezza parametrica:
+          * **📈 1. Prezzo (Log) con Segnali:** Linea del prezzo settimanale, puntini arancioni sui nuovi minimi a $N$ settimane e triangoli verdi sui segnali completi (`Gap Negativo + Nuovo Minimo`).
+          * **📊 2. Event Study (`1 / 5 / 10 / 20 / 60 settimane`):** Mediana dei rendimenti futuri post-segnale con banda `10°–90° percentile`, confrontata con la baseline incondizionata di tutte le settimane.
+          * **🎻 3. Distribuzioni Condizionate:** Violin/Box plot dei rendimenti successivi ai segnali rispetto al comportamento normale.
+          * **🌡️ 4. Heatmap di Robustezza:** Verifica se l'edge rimane positivo cambiando la soglia del gap e la lunghezza della finestra dei minimi.
+          * **⚠️ 5. Rischio Post-Segnale:** Distribuzione del Max Drawdown sofferto entro $H$ settimane dall'ingresso e correlazione di **Spearman**.
+        * **Scheda 2 (Scanner Multi-Paniere Settimanale):** Scansiona interi listini (**USA**, **Italia FTSE MIB/Mid/Small Cap**, **Europa**, **Crypto**) per trovare i titoli che **nell'ultima settimana** (o nelle ultime 2–3 settimane) hanno registrato questa combinazione di capitolazione, calcolando subito il loro **Edge storico a +20 settimane**, il **Win Rate** e il controllo **Earnings**.
+        """)
+
+    tab_gw_singolo, tab_gw_scanner = st.tabs([
+        "🔍 1. Event Study Singolo Asset (5 Grafici & Robustezza)",
+        "🌐 2. Scanner Multi-Paniere Settimanale (USA / Italia / Europa / Crypto)"
+    ])
+
+    # ==========================================================================
+    # SCHEDA 1: EVENT STUDY SINGOLO ASSET (5 GRAFICI & ROBUSTEZZA)
+    # ==========================================================================
+    with tab_gw_singolo:
+        SCORCIATOIE_GAP_WK = {
+            "🇺🇸 S&P 500 (^GSPC)": "^GSPC",
+            "🇺🇸 Nasdaq 100 (^NDX)": "^NDX",
+            "🇩🇪 DAX 40 (^GDAXI)": "^GDAXI",
+            "🇮🇹 FTSE MIB (FTSEMIB.MI)": "FTSEMIB.MI",
+            "🪙 Bitcoin (BTC-USD)": "BTC-USD",
+            "🪙 Ethereum (ETH-USD)": "ETH-USD",
+            "🇯🇵 Nikkei 225 (^N225)": "^N225",
+            "🇭🇰 Hang Seng (^HSI)": "^HSI",
+            "🥇 Oro (GC=F)": "GC=F",
+            "🛢️ Petrolio WTI (CL=F)": "CL=F",
+            "⚡ VIX (^VIX)": "^VIX",
+        }
+
+        sc_g1, sc_g2 = st.columns([1.6, 1.4])
+        with sc_g1:
+            preset_gap_lbl = st.selectbox("⚡ Scorciatoie Asset Rapidi:", list(SCORCIATOIE_GAP_WK.keys()), index=1, key="gap_wk_preset")
+        with sc_g2:
+            gap_tk_in = st.text_input("Oppure inserisci Ticker esatto:", value=SCORCIATOIE_GAP_WK[preset_gap_lbl], key=f"gap_wk_tk_{preset_gap_lbl}").strip().upper()
+
+        gp_c1, gp_c2, gp_c3, gp_c4 = st.columns(4)
+        with gp_c1:
+            gap_soglia_pct = st.number_input(
+                "Soglia Gap Negativo (%):",
+                min_value=-15.0, max_value=-0.1, value=-1.0, step=0.25,
+                help="Es. -1.0 significa che l'apertura del lunedì deve essere almeno 1% sotto la chiusura del venerdì precedente.",
+                key="gap_wk_thresh"
+            )
+        with gp_c2:
+            gap_win_weeks = st.slider(
+                "Finestra Nuovo Minimo (Settimane):",
+                min_value=10, max_value=156, value=52, step=4,
+                help="52 settimane = Nuovo minimo annuale.",
+                key="gap_wk_win"
+            )
+        with gp_c3:
+            gap_orizz_focus = st.selectbox(
+                "Orizzonte Focus Distribuzione & Rischio:",
+                [1, 5, 10, 20, 60], index=3,
+                format_func=lambda x: f"{x} Settimane",
+                key="gap_wk_h_focus"
+            )
+        with gp_c4:
+            gap_cooldown = st.slider(
+                "Cooldown tra Segnali (Settimane):",
+                min_value=1, max_value=12, value=2, step=1,
+                help="Evita segnali duplicati in settimane consecutive.",
+                key="gap_wk_cd"
+            )
+
+        if st.button("🚀 Esegui Analisi Weekly (Gap Negativo + Nuovo Minimo)", type="primary", use_container_width=True, key="btn_run_gap_wk") or st.session_state.pop("auto_run_gap_wk_single", False):
+            with st.spinner(f"Download storico massimo settimanale e calcolo Event Study per {gap_tk_in}..."):
+                df_w = yf.download(tickers=gap_tk_in, period="max", interval="1wk", auto_adjust=False, multi_level_index=False, progress=False)
+
+            if df_w is None or df_w.empty or len(df_w) < int(gap_win_weeks) + 65:
+                st.error("❌ Dati storici settimanali insufficienti per questo asset.")
+            else:
+                df_w.columns = [str(c).strip() for c in df_w.columns]
+                df_w = df_w.dropna(subset=["Open", "High", "Low", "Close"]).copy()
+                df_w.index = pd.to_datetime(df_w.index).tz_localize(None)
+
+                o_w = df_w["Open"].astype(float)
+                h_w = df_w["High"].astype(float)
+                l_w = df_w["Low"].astype(float)
+                c_w = df_w["Close"].astype(float)
+
+                prev_close = c_w.shift(1)
+                gap_pct_s = ((o_w - prev_close) / prev_close) * 100.0
+
+                prev_min_n = l_w.shift(1).rolling(int(gap_win_weeks), min_periods=max(10, int(gap_win_weeks) // 2)).min()
+                is_new_low = (l_w <= prev_min_n) & prev_min_n.notna()
+                is_gap_neg = gap_pct_s <= float(gap_soglia_pct)
+                raw_sig = (is_new_low & is_gap_neg).values
+
+                sig_indices = []
+                last_sig_i = -999
+                for i in range(int(gap_win_weeks), len(df_w) - 1):
+                    if raw_sig[i] and (i - last_sig_i) >= int(gap_cooldown):
+                        sig_indices.append(i)
+                        last_sig_i = i
+
+                if len(sig_indices) < 3:
+                    st.warning(f"⚠️ Trovati solo **{len(sig_indices)} segnali** con Gap ≤ `{gap_soglia_pct}%` e Nuovo Minimo a `{gap_win_weeks}` settimane. Prova a rendere la soglia del gap meno severa (es. `-0.5%`) o ridurre la finestra.")
+                else:
+                    orizzonti_wk = [1, 5, 10, 20, 60]
+                    c_arr = c_w.values
+                    l_arr = l_w.values
+                    n_tot_w = len(c_arr)
+
+                    ev_records = []
+                    for idx_s in sig_indices:
+                        p_entry = float(c_arr[idx_s])
+                        rec = {
+                            "Data": df_w.index[idx_s].strftime("%Y-%m-%d"),
+                            "Prezzo Close": round(p_entry, 2),
+                            "Gap Apertura %": round(float(gap_pct_s.iloc[idx_s]), 2)
+                        }
+                        for h in orizzonti_wk:
+                            if idx_s + h < n_tot_w:
+                                p_fut = float(c_arr[idx_s + h])
+                                min_path = float(np.min(l_arr[idx_s + 1 : idx_s + h + 1]))
+                                rec[f"Ret_{h}w"] = ((p_fut - p_entry) / p_entry) * 100.0
+                                rec[f"MaxDD_{h}w"] = ((min_path - p_entry) / p_entry) * 100.0
+                            else:
+                                rec[f"Ret_{h}w"] = np.nan
+                                rec[f"MaxDD_{h}w"] = np.nan
+                        ev_records.append(rec)
+
+                    df_ev_wk = pd.DataFrame(ev_records)
+
+                    col_ret_f = f"Ret_{gap_orizz_focus}w"
+                    col_dd_f = f"MaxDD_{gap_orizz_focus}w"
+                    s_valid_f = df_ev_wk[col_ret_f].dropna()
+                    s_dd_f = df_ev_wk[col_dd_f].dropna()
+
+                    base_ret_f = (((c_w.shift(-gap_orizz_focus) - c_w) / c_w) * 100.0).dropna()
+                    med_sig_f = float(s_valid_f.median()) if not s_valid_f.empty else 0.0
+                    med_base_f = float(base_ret_f.median()) if not base_ret_f.empty else 0.0
+                    wr_sig_f = float((s_valid_f > 0).mean() * 100.0) if not s_valid_f.empty else 0.0
+                    _, pval_f = stats.ttest_1samp(s_valid_f, med_base_f) if len(s_valid_f) > 2 else (0.0, 1.0)
+
+                    k1, k2, k3, k4 = st.columns(4)
+                    with k1:
+                        st.metric("🎯 Segnali Rilevati", f"{len(sig_indices)} eventi", f"Dal {df_w.index[0].strftime('%Y')} al {df_w.index[-1].strftime('%Y')}")
+                    with k2:
+                        st.metric(f"📈 Mediana +{gap_orizz_focus} Sett.", f"{med_sig_f:+.2f}%", f"Vs Baseline: {med_base_f:+.2f}% (Edge: {med_sig_f - med_base_f:+.2f}%)")
+                    with k3:
+                        st.metric(f"🏆 Win Rate +{gap_orizz_focus} Sett.", f"{wr_sig_f:.1f}%", f"p-value: {pval_f:.4f} ({'✅ Significativo' if pval_f < 0.05 else '⚪ Neutro'})")
+                    with k4:
+                        st.metric(f"⚠️ Max DD Mediano ({gap_orizz_focus}w)", f"{float(s_dd_f.median()):.2f}%" if not s_dd_f.empty else "N/D", f"Peggiore: {float(s_dd_f.min()):.2f}%" if not s_dd_f.empty else "")
+
+                    # 1. Prezzo Weekly (Scala Log) con Segnali
+                    st.markdown("##### 📈 1. Prezzo Settimanale (Scala Log) con Nuovi Minimi e Segnali (`Gap + Minimo`)")
+                    fig_w1 = grp.Figure()
+                    fig_w1.add_trace(grp.Scatter(x=df_w.index, y=c_w, mode="lines", name=f"{gap_tk_in} (Weekly)", line=dict(color="#38bdf8", width=1.8)))
+
+                    df_nl_only = df_w[is_new_low]
+                    fig_w1.add_trace(grp.Scatter(
+                        x=df_nl_only.index, y=df_nl_only["Low"], mode="markers",
+                        name=f"Nuovo Minimo {gap_win_weeks}w",
+                        marker=dict(color="#f59e0b", size=5, opacity=0.65)
+                    ))
+
+                    df_sig_plot = df_w.iloc[sig_indices]
+                    fig_w1.add_trace(grp.Scatter(
+                        x=df_sig_plot.index, y=df_sig_plot["Low"] * 0.97, mode="markers",
+                        name=f"⚡ SEGNALE (Gap ≤ {gap_soglia_pct}% + Min {gap_win_weeks}w)",
+                        marker=dict(color="#22c55e", size=12, symbol="triangle-up", line=dict(color="white", width=1))
+                    ))
+
+                    fig_w1.update_layout(
+                        template="plotly_dark", yaxis_type="log", height=440,
+                        margin=dict(l=20, r=20, t=20, b=20), dragmode="pan",
+                        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1)
+                    )
+                    applica_crosshair_tv(fig_w1, hovermode="x", sync_all_x=False)
+                    st.plotly_chart(fig_w1, use_container_width=True, key="gap_wk_chart_price", config={"scrollZoom": True})
+
+                    # 2. Event Study Multi-Orizzonte
+                    st.markdown("##### 📊 2. Event Study Multi-Orizzonte (Mediana, Banda 10°–90° Pct & Baseline)")
+                    med_sig_list, p10_list, p90_list, med_base_list, rows_es = [], [], [], [], []
+
+                    for h in orizzonti_wk:
+                        s_sig = df_ev_wk[f"Ret_{h}w"].dropna()
+                        s_bas = (((c_w.shift(-h) - c_w) / c_w) * 100.0).dropna()
+
+                        m_s = float(s_sig.median()) if not s_sig.empty else 0.0
+                        m_b = float(s_bas.median()) if not s_bas.empty else 0.0
+                        p10 = float(np.percentile(s_sig, 10)) if not s_sig.empty else 0.0
+                        p90 = float(np.percentile(s_sig, 90)) if not s_sig.empty else 0.0
+                        wr_h = float((s_sig > 0).mean() * 100.0) if not s_sig.empty else 0.0
+                        _, pv_h = stats.ttest_1samp(s_sig, m_b) if len(s_sig) > 2 else (0.0, 1.0)
+
+                        med_sig_list.append(m_s)
+                        p10_list.append(p10)
+                        p90_list.append(p90)
+                        med_base_list.append(m_b)
+
+                        rows_es.append({
+                            "Orizzonte": f"+{h} Settimane",
+                            "Eventi Validi": len(s_sig),
+                            "Mediana Segnale %": round(m_s, 2),
+                            "Mediana Baseline %": round(m_b, 2),
+                            "Edge vs Baseline %": round(m_s - m_b, 2),
+                            "Win Rate %": f"{wr_h:.1f}%",
+                            "10° / 90° Pct": f"{p10:+.1f}% / {p90:+.1f}%",
+                            "p-value": round(float(pv_h), 4)
+                        })
+
+                    es_c1, es_c2 = st.columns([1.2, 1.3])
+                    with es_c1:
+                        x_labels = [f"+{h}w" for h in orizzonti_wk]
+                        fig_es = grp.Figure()
+                        fig_es.add_trace(grp.Scatter(x=x_labels, y=p90_list, mode="lines", line=dict(width=0), showlegend=False, hoverinfo="skip"))
+                        fig_es.add_trace(grp.Scatter(x=x_labels, y=p10_list, mode="lines", line=dict(width=0), fill="tonexty", fillcolor="rgba(34, 197, 94, 0.16)", name="Banda 10°–90° Pct (Segnale)"))
+                        fig_es.add_trace(grp.Scatter(x=x_labels, y=med_sig_list, mode="lines+markers", name="Mediana Post-Segnale", line=dict(color="#22c55e", width=2.8), marker=dict(size=8)))
+                        fig_es.add_trace(grp.Scatter(x=x_labels, y=med_base_list, mode="lines+markers", name="Baseline Incondizionata", line=dict(color="#94a3b8", width=2.0, dash="dash"), marker=dict(size=7)))
+                        fig_es.add_hline(y=0, line_color="rgba(255,255,255,0.25)", line_width=1)
+                        fig_es.update_layout(template="plotly_dark", height=360, yaxis_title="Rendimento Futuro (%)", margin=dict(l=15, r=15, t=25, b=15), legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1))
+                        st.plotly_chart(fig_es, use_container_width=True, key="gap_wk_chart_es")
+
+                    with es_c2:
+                        st.dataframe(pd.DataFrame(rows_es), use_container_width=True, hide_index=True, height=360)
+
+                    # 3. Distribuzioni Condizionate & 4. Heatmap Robustezza
+                    st.markdown("##### 🎻 3. Distribuzioni Condizionate (Violin Plot) & 🌡️ 4. Heatmap di Robustezza Parametrica")
+                    d_col1, d_col2 = st.columns(2)
+
+                    with d_col1:
+                        fig_vio = grp.Figure()
+                        fig_vio.add_trace(grp.Violin(
+                            y=base_ret_f, name="Baseline (Tutte le sett.)",
+                            box_visible=True, meanline_visible=True,
+                            fillcolor="rgba(148, 163, 184, 0.35)", line_color="#94a3b8"
+                        ))
+                        fig_vio.add_trace(grp.Violin(
+                            y=s_valid_f, name=f"Post-Segnale (+{gap_orizz_focus}w)",
+                            box_visible=True, meanline_visible=True,
+                            fillcolor="rgba(34, 197, 94, 0.40)", line_color="#22c55e"
+                        ))
+                        fig_vio.add_hline(y=0, line_dash="dash", line_color="rgba(255,255,255,0.3)")
+                        fig_vio.update_layout(
+                            template="plotly_dark", height=380,
+                            title=f"Distribuzione Rendimenti a +{gap_orizz_focus} Settimane",
+                            yaxis_title="Rendimento (%)", margin=dict(l=15, r=15, t=40, b=15), showlegend=False
+                        )
+                        st.plotly_chart(fig_vio, use_container_width=True, key="gap_wk_violin")
+
+                    with d_col2:
+                        grid_gaps = [-0.5, -1.0, -1.5, -2.0, -3.0]
+                        grid_wins = [13, 26, 52, 78, 104]
+                        z_mat = np.full((len(grid_gaps), len(grid_wins)), np.nan)
+                        txt_mat = np.empty((len(grid_gaps), len(grid_wins)), dtype=object)
+
+                        fwd_focus_all = (((c_w.shift(-gap_orizz_focus) - c_w) / c_w) * 100.0).values
+                        gap_arr = gap_pct_s.values
+
+                        for r_i, g_th in enumerate(grid_gaps):
+                            for c_i, w_len in enumerate(grid_wins):
+                                p_min_w = l_w.shift(1).rolling(w_len, min_periods=max(8, w_len // 2)).min().values
+                                mask_cell = (l_arr <= p_min_w) & (~np.isnan(p_min_w)) & (gap_arr <= g_th) & (~np.isnan(fwd_focus_all))
+                                vals_cell = fwd_focus_all[mask_cell]
+                                if len(vals_cell) >= 3:
+                                    med_c = float(np.median(vals_cell))
+                                    z_mat[r_i, c_i] = med_c
+                                    txt_mat[r_i, c_i] = f"{med_c:+.1f}%\n(n={len(vals_cell)})"
+                                else:
+                                    txt_mat[r_i, c_i] = "n<3"
+
+                        fig_hm_rob = grp.Figure(data=grp.Heatmap(
+                            z=z_mat,
+                            x=[f"{w}w" for w in grid_wins],
+                            y=[f"Gap ≤ {g}%" for g in grid_gaps],
+                            colorscale=[[0.0, "#ef4444"], [0.5, "#1e293b"], [1.0, "#22c55e"]],
+                            zmid=0.0,
+                            text=txt_mat,
+                            texttemplate="%{text}",
+                            textfont=dict(size=10, color="white")
+                        ))
+                        fig_hm_rob.update_layout(
+                            template="plotly_dark", height=380,
+                            title=f"Heatmap Robustezza: Mediana +{gap_orizz_focus}w (Soglia Gap vs Finestra Minimi)",
+                            xaxis_title="Finestra Minimi (Settimane)",
+                            margin=dict(l=15, r=15, t=40, b=15)
+                        )
+                        st.plotly_chart(fig_hm_rob, use_container_width=True, key="gap_wk_heatmap_rob")
+
+                    # 5. Rischio Post-Segnale
+                    st.markdown(f"##### ⚠️ 5. Rischio Post-Segnale (Entro +{gap_orizz_focus} Settimane) & Correlazione di Spearman")
+                    df_risk_plot = df_ev_wk[[col_dd_f, col_ret_f, "Data"]].dropna()
+
+                    if not df_risk_plot.empty:
+                        r_col1, r_col2 = st.columns(2)
+                        with r_col1:
+                            fig_dd_h = grp.Figure(data=[grp.Histogram(
+                                x=df_risk_plot[col_dd_f], nbinsx=20,
+                                marker_color="#ef4444", opacity=0.78
+                            )])
+                            fig_dd_h.add_vline(x=float(df_risk_plot[col_dd_f].median()), line_dash="dash", line_color="#facc15", annotation_text=f"Mediana: {df_risk_plot[col_dd_f].median():.1f}%")
+                            fig_dd_h.update_layout(
+                                template="plotly_dark", height=340,
+                                title=f"Distribuzione Max Drawdown entro +{gap_orizz_focus} Settimane",
+                                xaxis_title="Max Drawdown dal Segnale (%)", yaxis_title="Frequenza",
+                                margin=dict(l=15, r=15, t=40, b=15), showlegend=False
+                            )
+                            st.plotly_chart(fig_dd_h, use_container_width=True, key="gap_wk_dd_hist")
+
+                        with r_col2:
+                            rho_sp, pval_sp = stats.spearmanr(df_risk_plot[col_dd_f], df_risk_plot[col_ret_f]) if len(df_risk_plot) >= 4 else (0.0, 1.0)
+                            fig_sc_sp = grp.Figure(data=[grp.Scatter(
+                                x=df_risk_plot[col_dd_f],
+                                y=df_risk_plot[col_ret_f],
+                                mode="markers",
+                                text=df_risk_plot["Data"],
+                                marker=dict(
+                                    size=9,
+                                    color=["#22c55e" if v >= 0 else "#ef4444" for v in df_risk_plot[col_ret_f]]
+                                ),
+                                hovertemplate="Data: %{text}<br>Max DD: %{x:.1f}%<br>Rendimento Finale: %{y:+.1f}%<extra></extra>"
+                            )])
+                            fig_sc_sp.add_hline(y=0, line_dash="dash", line_color="rgba(255,255,255,0.3)")
+                            fig_sc_sp.update_layout(
+                                template="plotly_dark", height=340,
+                                title=f"Max Drawdown vs Rendimento Finale (Spearman ρ = {rho_sp:.2f}, p = {pval_sp:.3f})",
+                                xaxis_title="Max Drawdown Sofferto (%)", yaxis_title=f"Rendimento a +{gap_orizz_focus}w (%)",
+                                margin=dict(l=15, r=15, t=40, b=15), showlegend=False
+                            )
+                            st.plotly_chart(fig_sc_sp, use_container_width=True, key="gap_wk_scatter_spearman")
+
+                    with st.expander("📋 Registro Storico Completo di Tutti i Segnali Rilevati", expanded=False):
+                        st.dataframe(df_ev_wk.iloc[::-1], use_container_width=True, hide_index=True)
+
+    # ==========================================================================
+    # SCHEDA 2: SCANNER MULTI-PANIERE SETTIMANALE (USA / ITALIA / EUROPA / CRYPTO)
+    # ==========================================================================
+    with tab_gw_scanner:
+        st.markdown("##### 🌐 Scansiona interi listini per trovare i titoli che hanno appena chiuso con Gap Negativo + Nuovo Minimo")
+
+        gw_m1, gw_m2, gw_m3 = st.columns(3)
+        with gw_m1:
+            gw_macro = st.selectbox("1️⃣ Macro Mercato:", list(GERARCHIA_MERCATI.keys()), index=0, key="gw_sc_macro")
+        with gw_m2:
+            gw_borse = list(GERARCHIA_MERCATI[gw_macro].keys())
+            gw_borsa = st.selectbox("2️⃣ Borsa / Indice:", gw_borse, index=0, key=f"gw_sc_borsa_{gw_macro}")
+        with gw_m3:
+            gw_caps = GERARCHIA_MERCATI[gw_macro][gw_borsa]
+            gw_cap = st.selectbox("3️⃣ Capitalizzazione:", gw_caps, index=0, key=f"gw_sc_cap_{gw_macro}_{gw_borsa}")
+
+        gwp1, gwp2, gwp3, gwp4 = st.columns(4)
+        with gwp1:
+            gw_sc_gap = st.number_input("Soglia Gap Negativo (%):", min_value=-15.0, max_value=-0.1, value=-1.0, step=0.25, key="gw_sc_gap_in")
+        with gwp2:
+            gw_sc_win = st.slider("Finestra Minimo (Settimane):", min_value=13, max_value=104, value=52, step=13, key="gw_sc_win_sl")
+        with gwp3:
+            gw_sc_lookback = st.selectbox("Settimane Recenti da Controllare:", [1, 2, 3], index=0, format_func=lambda x: "Ultima settimana" if x == 1 else f"Ultime {x} settimane", key="gw_sc_lb_sel")
+        with gwp4:
+            gw_sc_max = st.slider("Max Titoli da Scansionare:", min_value=25, max_value=500, value=150, step=25, key="gw_sc_max_sl")
+
+        gw_pan_str, gw_pan_lbl = scarica_paniere_universale(gw_macro, gw_borsa, gw_cap)
+        st.caption(f"📌 **{gw_macro} — {gw_borsa} ({gw_cap})** | {gw_pan_lbl}")
+
+        if st.button("🚀 Scansiona Paniere Settimanale (Gap Negativo + Nuovo Minimo)", type="primary", use_container_width=True, key="btn_run_gw_scanner"):
+            lista_gw_target = [t.strip().upper() for t in gw_pan_str.split(",") if t.strip()][:gw_sc_max]
+            if not lista_gw_target:
+                st.error("❌ Nessun ticker trovato nel paniere selezionato.")
+                st.stop()
+
+            risultati_gw = []
+            barra_gw = st.progress(0.0, text="Download candele settimanali e calcolo Event Study storico...")
+
+            for i in range(0, len(lista_gw_target), 25):
+                blocco = lista_gw_target[i : i + 25]
+                barra_gw.progress(min(1.0, (i + len(blocco)) / len(lista_gw_target)), text=f"Analisi batch {i + 1}–{min(i + len(blocco), len(lista_gw_target))} di {len(lista_gw_target)}...")
+                try:
+                    raw_gw = yf.download(tickers=blocco, period="max", interval="1wk", group_by="ticker", auto_adjust=False, threads=False, progress=False)
+                except Exception:
+                    continue
+
+                for tk_g in blocco:
+                    try:
+                        df_g = raw_gw[tk_g].dropna(subset=["Open", "High", "Low", "Close"]) if isinstance(raw_gw.columns, pd.MultiIndex) else raw_gw.dropna()
+                        if len(df_g) < int(gw_sc_win) + 25:
+                            continue
+
+                        df_g.index = pd.to_datetime(df_g.index).tz_localize(None)
+                        o_g = df_g["Open"].astype(float)
+                        l_g = df_g["Low"].astype(float)
+                        c_g = df_g["Close"].astype(float)
+
+                        gap_s = ((o_g - c_g.shift(1)) / c_g.shift(1)) * 100.0
+                        prev_min_s = l_g.shift(1).rolling(int(gw_sc_win), min_periods=max(10, int(gw_sc_win) // 2)).min()
+                        sig_mask = (l_g <= prev_min_s) & prev_min_s.notna() & (gap_s <= float(gw_sc_gap))
+
+                        ultime_k = sig_mask.tail(int(gw_sc_lookback))
+                        if not bool(ultime_k.any()):
+                            continue
+
+                        dt_trigger = ultime_k[ultime_k].index[-1]
+                        idx_trig = df_g.index.get_loc(dt_trigger)
+                        gap_trig_val = float(gap_s.iloc[idx_trig])
+                        p_now = float(c_g.iloc[-1])
+                        dec_g = 4 if ("=X" in tk_g or ("-USD" in tk_g and p_now < 10)) else 2
+
+                        fwd_20w = (((c_g.shift(-20) - c_g) / c_g) * 100.0)
+                        storico_mask = sig_mask.iloc[:-20] & fwd_20w.iloc[:-20].notna()
+                        vals_20w = fwd_20w.iloc[:-20][storico_mask]
+
+                        n_ep = len(vals_20w)
+                        med_20w = round(float(vals_20w.median()), 2) if n_ep >= 2 else None
+                        wr_20w = f"{float((vals_20w > 0).mean() * 100.0):.0f}% ({n_ep} ev.)" if n_ep >= 2 else f"N/D ({n_ep} ev.)"
+
+                        earn_info = "⚪ N/A"
+                        if not any(x in tk_g for x in ["-USD", "=F", "=X", "^"]):
+                            try:
+                                ed_g = yf.Ticker(tk_g).get_earnings_dates(limit=4)
+                                if ed_g is not None and not ed_g.empty:
+                                    ed_i = pd.to_datetime(ed_g.index).tz_localize(None)
+                                    fut = ed_i[ed_i >= pd.Timestamp.now().tz_localize(None)]
+                                    if len(fut) > 0:
+                                        gg_e = int((fut.min() - pd.Timestamp.now().tz_localize(None)).days)
+                                        earn_info = f"🚨 {gg_e}g" if gg_e <= 14 else f"✅ {gg_e}g"
+                            except Exception:
+                                earn_info = "⚪ N/D"
+
+                        risultati_gw.append({
+                            "Ticker": tk_g,
+                            "Descrizione": _ottieni_descrizione_ticker(tk_g),
+                            "Data Segnale": pd.to_datetime(dt_trigger).strftime("%d/%m/%Y"),
+                            "Prezzo Attuale": round(p_now, dec_g),
+                            "Gap Settimana %": round(gap_trig_val, 2),
+                            "Mediana Storica +20w %": med_20w,
+                            "Win Rate Storico +20w": wr_20w,
+                            "Earnings": earn_info
+                        })
+                    except Exception:
+                        continue
+
+            barra_gw.empty()
+            st.session_state["gw_scanner_cache"] = pd.DataFrame(risultati_gw) if risultati_gw else pd.DataFrame()
+            st.session_state["gw_scanner_lbl"] = f"{gw_macro} — {gw_borsa}"
+
+        if "gw_scanner_cache" in st.session_state:
+            df_gw_view = st.session_state["gw_scanner_cache"].copy()
+            if not df_gw_view.empty:
+                df_gw_view = df_gw_view.sort_values(by=["Mediana Storica +20w %", "Gap Settimana %"], ascending=[False, True], na_position="last").reset_index(drop=True)
+                st.success(f"✅ Trovati **{len(df_gw_view)} titoli** con Gap Negativo + Nuovo Minimo ({st.session_state.get('gw_scanner_lbl', '')})!")
+                st.caption("💡 Seleziona una riga per aprire il grafico su **TradingView Pro** oppure caricare il titolo nell'**Event Study Completo (Scheda 1)**.")
+
+                ev_gw = st.dataframe(
+                    df_gw_view,
+                    use_container_width=True,
+                    hide_index=True,
+                    on_select="rerun",
+                    selection_mode="single-row",
+                    key="gw_tabella_interattiva"
+                )
+
+                sel_gw = ev_gw.get("selection", {}).get("rows", []) if isinstance(ev_gw, dict) else getattr(ev_gw.selection, "rows", [])
+                idx_gw_sel = sel_gw[0] if (len(sel_gw) > 0 and sel_gw[0] < len(df_gw_view)) else 0
+                riga_gw = df_gw_view.iloc[idx_gw_sel]
+                tk_sel_gw = str(riga_gw["Ticker"])
+
+                g_act1, g_act2, g_act3 = st.columns(3)
+                with g_act1:
+                    def _jump_gw_tv(s_tk=tk_sel_gw):
+                        st.session_state["tv_test_tk"] = s_tk
+                        st.session_state["jump_to_modulo"] = "🧪 TradingView Pro"
+                    st.button(f"🧪 Apri {tk_sel_gw} su TradingView Pro", type="primary", use_container_width=True, on_click=_jump_gw_tv, key="btn_gw_tv")
+
+                with g_act2:
+                    def _load_gw_tab1(s_tk=tk_sel_gw):
+                        st.session_state[f"gap_wk_tk_{preset_gap_lbl}"] = s_tk
+                        st.session_state["auto_run_gap_wk_single"] = True
+                    st.button(f"📊 Carica {tk_sel_gw} in Scheda 1 (5 Grafici)", use_container_width=True, on_click=_load_gw_tab1, key="btn_gw_t1")
+
+                with g_act3:
+                    if st.button("📲 Invia Segnali Settimanali su Telegram", use_container_width=True, key="btn_gw_tg"):
+                        righe_tg_gw = [f"📉 <b>SCANNER WEEKLY: GAP NEGATIVO + NUOVO MINIMO ({st.session_state.get('gw_scanner_lbl', '')})</b>\n"]
+                        for _, r_g in df_gw_view.head(8).iterrows():
+                            tk_c = str(r_g["Ticker"]).replace(".MI", "").replace("-USD", "")
+                            med_str = f"{r_g['Mediana Storica +20w %']:+.2f}%" if pd.notna(r_g["Mediana Storica +20w %"]) else "N/D"
+                            righe_tg_gw.append(
+                                f"• <b>#{tk_c}</b> ({r_g['Data Segnale']}) — Prz: <code>{r_g['Prezzo Attuale']}</code> | Gap: <code>{r_g['Gap Settimana %']}%</code>\n"
+                                f"   ▪️ Edge +20w: <b>{med_str}</b> ({r_g['Win Rate Storico +20w']}) | Earnings: {r_g['Earnings']}"
+                            )
+                        if invia_messaggio_telegram_sbloccato(T_ID, "\n".join(righe_tg_gw)):
+                            st.success("✅ Segnali settimanali inviati su Telegram!")
+                        else:
+                            st.error("❌ Invio fallito: verifica TELEGRAM_TOKEN.")
+            else:
+                st.info(f"Nessun titolo del paniere ha chiuso nelle ultime {gw_sc_lookback} settimane con Gap ≤ {gw_sc_gap}% e Nuovo Minimo a {gw_sc_win} settimane.")
