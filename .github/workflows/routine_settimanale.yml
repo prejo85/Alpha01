@@ -19,7 +19,7 @@ jobs:
           python-version: "3.11"
 
       - name: Installa librerie
-        run: pip install yfinance pandas numpy scipy scikit-learn requests
+        run: pip install yfinance pandas numpy scipy scikit-learn requests fpdf2
 
       - name: Esegui Scansione Settimanale AI
         env:
