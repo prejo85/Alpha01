@@ -8321,11 +8321,19 @@ if scelta_modulo == "🧭 Scanner Quantitativo 8-Pilastri":
         s8_rischio_pct = st.slider("Rischio per Trade (%):", min_value=0.5, max_value=3.0, value=1.0, step=0.25, key="s8_risk_sl")
 
     s8_custom_tk = st.text_input("Ticker specifici opzionali (vuoto = tutto il paniere):", value="", placeholder="Es: NVDA, AAPL, ENEL.MI, BTC-USD, ETH-USD", key="s8_custom_tk_in").strip().upper()
-    s8_anti_gap = st.checkbox(
-        "🛡️ Controllo Anti-Gap Earnings (Penalizza e blocca ingresso se trimestrale < 12 giorni)",
-        value=True,
-        key="s8_chk_antigap"
-    )
+    chk_s8_1, chk_s8_2 = st.columns(2)
+    with chk_s8_1:
+        s8_anti_gap = st.checkbox(
+            "🛡️ Controllo Anti-Gap Earnings (Penalizza se trimestrale < 12g)",
+            value=True,
+            key="s8_chk_antigap"
+        )
+    with chk_s8_2:
+        s8_filtra_caos = st.checkbox(
+            "🌪️ Filtra Caos Entropia (Penalizza e nascondi titoli con Entropia ≥ 75° pct)",
+            value=False,
+            key="s8_chk_entropia"
+        )
 
     @st.cache_data(ttl=21600, show_spinner=False)
     def _check_earnings_s8(tk_sym):
@@ -8366,6 +8374,39 @@ if scelta_modulo == "🧭 Scanner Quantitativo 8-Pilastri":
         lags = range(10, min(35, len(log_p) // 2))
         tau = [max(1e-8, float(np.std(log_p[lg:] - log_p[:-lg]))) for lg in lags]
         return float(np.clip(np.polyfit(np.log(list(lags)), np.log(tau), 1)[0] * 2.0, 0.05, 0.95)) if len(tau) >= 5 else 0.50
+    
+    def _entropia_veloce_s8(close_series, win_roll=40):
+        ret_s = close_series.pct_change().dropna()
+        if len(ret_s) < win_roll + 30:
+            return 50.0, "⚪ N/D"
+        vol_s = ret_s.rolling(5).std().bfill()
+        skew_s = ret_s.rolling(10).skew().fillna(0.0)
+        r_v, v_v, sk_v = ret_s.values, vol_s.values, skew_s.values
+        n = len(ret_s)
+
+        def _shannon_1d(arr, bins):
+            arr = arr[np.isfinite(arr)]
+            if len(arr) < 10 or np.ptp(arr) < 1e-12:
+                return 0.0
+            cnts, _ = np.histogram(arr, bins=bins)
+            pr = cnts[cnts > 0] / float(np.sum(cnts))
+            return float(np.clip(-np.sum(pr * np.log2(pr)) / np.log2(bins), 0.0, 1.0))
+
+        start_i = max(win_roll, n - 252)
+        serie_ent = [
+            (_shannon_1d(r_v[k - win_roll : k], 12) + _shannon_1d(v_v[k - win_roll : k], 10) + _shannon_1d(sk_v[k - win_roll : k], 10)) / 3.0
+            for k in range(start_i, n)
+        ]
+        ent_now = float(serie_ent[-1])
+        pct_now = float((np.array(serie_ent) <= ent_now).mean() * 100.0)
+        if pct_now <= 30.0:
+            lbl = f"🟢 Ordinato ({pct_now:.0f}° pct)"
+        elif pct_now >= 75.0:
+            lbl = f"🔴 Caotico ({pct_now:.0f}° pct)"
+        else:
+            lbl = f"🟡 Neutro ({pct_now:.0f}° pct)"
+        return round(pct_now, 1), lbl
+
     # ==========================================================================
     # MODULO: SCANNER QUANTITATIVO 8-PILASTRI — BLOCCO 4/9 (PILASTRI 1, 2, 3)
     # ==========================================================================
@@ -8475,11 +8516,14 @@ if scelta_modulo == "🧭 Scanner Quantitativo 8-Pilastri":
                         var95_20 = float(np.percentile(((pend_20 - p_now) / p_now) * 100.0, 5))
                         pt_8_mc = 10 if (pup_20 >= 53.0 and abs(var95_20) <= dist_sl_pct * 2.3) else (5 if pup_20 >= 50.0 else 0)
 
-                        # Controllo Anti-Gap Earnings (< 12 giorni)
+                        # Controllo Anti-Gap Earnings (< 12 giorni) & Filtro Entropia
                         gg_earn_s8, lbl_earn_s8 = _check_earnings_s8(tk)
                         penalita_gap = -20 if (s8_anti_gap and gg_earn_s8 <= 12) else 0
 
-                        score_tot = max(0, pt_1_ath + pt_2_pac + pt_3_sma + pt_4_poc + pt_5_hurst + pt_6_erg + pt_7_vol + pt_8_mc + penalita_gap)
+                        pct_ent_s8, lbl_ent_s8 = _entropia_veloce_s8(c_s)
+                        adj_entropia = 5 if pct_ent_s8 <= 30.0 else (-10 if pct_ent_s8 >= 75.0 else 0)
+
+                        score_tot = max(0, min(100, pt_1_ath + pt_2_pac + pt_3_sma + pt_4_poc + pt_5_hurst + pt_6_erg + pt_7_vol + pt_8_mc + penalita_gap + adj_entropia))
                         if ("Massimi" in s8_approccio and nuovi_max_1y < 5) or ("Ritracciamenti" in s8_approccio and dist_sma200 > 0):
                             score_tot = min(score_tot, 55)
 
@@ -8495,6 +8539,7 @@ if scelta_modulo == "🧭 Scanner Quantitativo 8-Pilastri":
 
                         risultati_s8.append({
                             "Ticker": tk, "Verdetto": verdetto, "Score": score_tot,
+                            "🌪️ Entropia": lbl_ent_s8,
                             "Prossimi Earnings": lbl_earn_s8,
                             "Prezzo": round(p_now, dec), "Stop Loss": round(sl_p, dec),
                             "Take Profit": round(tp_p, dec), "Taglia (Pz)": round(pezzi, 2),
@@ -8534,8 +8579,10 @@ if scelta_modulo == "🧭 Scanner Quantitativo 8-Pilastri":
 
         if solo_entra_s8:
             df_full_8 = df_full_8[df_full_8["Score"] >= 75].reset_index(drop=True)
+        if s8_filtra_caos and "_pct_ent" in df_full_8.columns:
+            df_full_8 = df_full_8[df_full_8["_pct_ent"] < 75.0].reset_index(drop=True)
 
-        cols_show_8 = [c for c in df_full_8.columns if c != "_scores"]
+        cols_show_8 = [c for c in df_full_8.columns if c not in ("_scores", "_pct_ent")]
         st.caption("💡 Clicca su **qualsiasi riga della tabella** (buona o scartata) per aprire qui sotto la **Radiografia Completa degli 8 Pilastri**.")
         ev_s8 = st.dataframe(df_full_8[cols_show_8], use_container_width=True, hide_index=True, on_select="rerun", selection_mode="single-row", key="scanner_8p_tabella_interattiva")
         sel_s8 = ev_s8.get("selection", {}).get("rows", []) if isinstance(ev_s8, dict) else getattr(ev_s8.selection, "rows", [])
@@ -8616,6 +8663,7 @@ if scelta_modulo == "🧭 Scanner Quantitativo 8-Pilastri":
                     st.markdown("##### 📋 Diagnosi Completa degli 8 Pilastri:")
                     st.markdown(f"""
                     * **1️⃣ ATH & Forza Relativa (`{riga_s8['1. ATH 1Y / RS 3M']}`):** Leadership contro `{bench_det}`.
+                    * **🌪️ Entropia & Leggibilità (`{riga_s8.get('🌪️ Entropia', 'N/D')}`):** `< 30° pct` (+5 pt bonus, trend ordinato), `≥ 75° pct` (-10 pt malus, rumore/caos).
                     * **2️⃣ PAC 36 Mesi (`IRR: {riga_s8['2. PAC 3Y %']:+.1f}%`):** Valore `{float(valore_pac_s.iloc[-1]):,.0f}$` su `{float(versato_pac_s.iloc[-1]):,.0f}$` versati.
                     * **3️⃣ Distanza SMA 200 (`{riga_s8['3. Dist SMA200 %']:+.1f}%`):** Prezzo `{riga_s8['Prezzo']}` vs SMA 200 `{float(sma200_d.iloc[-1]):.{dec_det}f}`.
                     * **4️⃣ Triple-POC (`{riga_s8['4. Triple-POC']}`):** POC 5Y: `{poc_st_d:.{dec_det}f}` | POC 90g: `{poc_90_d:.{dec_det}f}`.
