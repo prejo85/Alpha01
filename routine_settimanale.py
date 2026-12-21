@@ -28,7 +28,7 @@ def invia_telegram(testo: str) -> bool:
         return False
     url = f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage"
     payload = {
-        "chat_id": int(T_ID),
+        "chat_id": int(T_ID_RAW),
         "text": testo,
         "parse_mode": "HTML",
         "disable_web_page_preview": True
@@ -52,7 +52,7 @@ def invia_telegram_pdf(percorso_pdf: str, didascalia: str) -> bool:
     with open(percorso_pdf, "rb") as f_pdf:
         res = requests.post(
             url,
-            data={"chat_id": int(T_ID), "caption": didascalia[:1000], "parse_mode": "HTML"},
+            data={"chat_id": int(T_ID_RAW), "caption": didascalia[:1000], "parse_mode": "HTML"},
             files={"document": (os.path.basename(percorso_pdf), f_pdf, "application/pdf")},
             timeout=25
         )
