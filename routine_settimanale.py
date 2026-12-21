@@ -27,7 +27,7 @@ def invia_telegram(testo: str) -> bool:
         return False
     url = f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage"
     payload = {
-        "chat_id": int(T_ID),
+        "chat_id": int(chat_id_pulito),
         "text": testo,
         "parse_mode": "HTML",
         "disable_web_page_preview": True
