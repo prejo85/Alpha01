@@ -1720,6 +1720,7 @@ opzioni_menu = [
     "📉 Area Rischio, Volatilità & Drawdown",
     "💼 Area Portafoglio, Allocation & Bond",
     "🧪 TradingView Pro",
+    "🌪️ Entropia dei Mercati",
     "📁 Analisi Triple-POC",
     "📉 Studio Drawdown & Futures",
     "🎯 Radar POC & Audit AI",
@@ -2085,6 +2086,12 @@ descrizioni_moduli = {
         "**Analisi Flussi Opzioni Reali (Call & Put):** Legge l'intera Option Chain live per individuare "
         "il **Call Wall (Resistenza)**, il **Put Wall (Supporto)**, il livello magnetico di **Max Pain**, "
         "il **Put/Call Ratio (Volumi e Open Interest)** e lo **Skew di Volatilità Implicita**."
+    ),
+    "🌪️ Entropia dei Mercati": (
+        "**Teoria dell'Informazione Applicata ai Mercati (Shannon & Permutation Entropy):** Misura quanto il prezzo "
+        "si muove in modo ordinato e leggibile oppure caotico. Integra i 6 studi completi: **Panoramica 3 Entropie**, "
+        "**Permutation Entropy (P33)**, **Regime → Forward Returns**, **Scatter Entropia vs Ritorni (r e p-value)**, "
+        "**Percentile Storico (<20° / >80°)** e **Heatmap Stagionale Anno × Mese**."
     ),
     "🏔️ Picchi Annuali & Rendimenti Forward": (
         "**Analisi Stagionale dei Massimi Annuali & Distribuzione Probabilistica Forward:** "
@@ -2821,6 +2828,11 @@ if scelta_modulo == "🏠 Home Page":
             "key_cat": "cat_stat_reg",
             "moduli": [
                 {
+                    "titolo": "🌪️ Entropia dei Mercati",
+                    "desc": "Shannon (Returns, Volatilità, Skewness), Permutation Entropy (P33), Forward Returns, Scatter r/p-value e Heatmap.",
+                    "key_btn": "go_entropia_cat"  
+                },
+                {
                     "titolo": "🏔️ Picchi Annuali & Rendimenti Forward",
                     "desc": "Identifica in quali mesi dell'anno l'asset segna il massimo prima di ritracciare e mappa i rendimenti forward (1W–12M).",
                     "key_btn": "go_picchi_cat"
@@ -3081,6 +3093,11 @@ CATEGORIE_PAGINE = {
     "🔬 Area Statistica, Regimi & Stagionalità": {
         "descrizione": "Test econometrici e statistici per identificare la personalità del prezzo, la stagionalità e la solidità del drift.",
         "moduli": [
+             {
+                "titolo": "🌪️ Entropia dei Mercati",
+                "desc": "Shannon (Returns, Volatilità, Skewness), Permutation Entropy (P33), Forward Returns, Scatter r/p-value e Heatmap.",
+                "key_btn": "go_entropia_sub"  
+            },
             {
                 "titolo": "🏔️ Picchi Annuali & Rendimenti Forward",
                 "desc": "Identifica in quali mesi dell'anno l'asset segna il massimo prima di ritracciare e mappa i rendimenti forward (1W–12M).",
@@ -16157,3 +16174,347 @@ if scelta_modulo == "⛓️ Catena Opzioni, Open Interest & Max Pain (Call / Put
                 margin=dict(l=20, r=20, t=40, b=20), showlegend=False
             )
             st.plotly_chart(fig_pay, use_container_width=True, key="opt_chart_payoff_sim")
+
+# ==============================================================================
+# MODULO: ENTROPIA DEI MERCATI (SHANNON & PERMUTATION ENTROPY — 6 STUDI)
+# ==============================================================================
+if scelta_modulo == "🌪️ Entropia dei Mercati":
+
+    st.subheader("🌪️ Entropia dei Mercati — Shannon, Permutation Entropy & Regimi (6 Studi)")
+
+    with st.expander("📖 Guida Operativa: Come Leggere i 6 Studi dell'Entropia dei Mercati", expanded=False):
+        st.markdown("""
+        ### 🎯 Cosa misura l'Entropia dei Mercati?
+        L'entropia misura **quanto il mercato è prevedibile o caotico** in un dato periodo:
+        * **Entropia Alta (vicina a 1 / Zona Rossa > 80° pct):** I rendimenti sono dispersi e casuali. Mercato confuso, alto rischio di falsi segnali.
+        * **Entropia Bassa (Zona Verde < 20° pct o sotto P33):** Il mercato segue un **pattern ripetibile e direzionale**, ideale per strategie di continuazione.
+
+        ---
+
+        ### 📊 I 6 Studi Inclusi
+        1. **Studio 1 — Panoramica Shannon:** Sovrappone al prezzo le 3 entropie normalizzate (**Returns**, **Volatilità**, **Skewness**). Quando tutte e 3 scendono insieme, segnala un **trend forte e leggibile**.
+        2. **Studio 2 — Permutation Entropy:** Misura la complessità dell'ordine dei movimenti (*su/giù*). Sotto il **33° percentile (P33)** segnala sequenze ripetitive sfruttabili (su indici efficienti come l'S&P 500 resta quasi sempre vicina a 1).
+        3. **Studio 3 — Regime → Forward Returns:** Confronta il rendimento futuro medio dopo fasi di **bassa entropia (barre verdi)** rispetto ad **alta entropia (barre rosse)**.
+        4. **Studio 4 — Scatter Entropia vs Ritorni:** Mostra la retta di regressione tra entropia odierna e rendimento futuro con **correlazione $r$ e $p$-value**.
+        5. **Studio 5 — Percentile Storico:** Colloca l'entropia attuale nella storia dell'asset (**Zona Verde < 20°** = direzionalità chiara vs **Zona Rossa > 80°** = caos).
+        6. **Studio 6 — Heatmap Stagionale:** Evidenzia in quali mesi e anni l'asset è stato storicamente più ordinato o caotico.
+        """)
+
+    en_c1, en_c2, en_c3, en_c4 = st.columns([1.2, 1.1, 1.0, 1.0])
+    with en_c1:
+        en_ticker = st.text_input(
+            "Ticker da Analizzare:",
+            value=st.session_state.get("ticker_globale_attivo", "NVDA"),
+            key="entropia_tk_in"
+        ).strip().upper()
+    with en_c2:
+        en_per_lbl = st.selectbox(
+            "Orizzonte Storico:",
+            ["2 Anni", "5 Anni", "10 Anni", "15 Anni", "Storico Massimo (Max)"],
+            index=2,
+            key="entropia_per_sel"
+        )
+        mappa_per_en = {"2 Anni": "2y", "5 Anni": "5y", "10 Anni": "10y", "15 Anni": "15y", "Storico Massimo (Max)": "max"}
+    with en_c3:
+        en_win = st.slider(
+            "Finestra Rolling (Giorni):",
+            min_value=20, max_value=120, value=40, step=5,
+            key="entropia_win_sl"
+        )
+    with en_c4:
+        en_fwd_days = st.selectbox(
+            "Orizzonte Forward Returns:",
+            [5, 10, 20, 40, 60],
+            index=2,
+            format_func=lambda x: f"+{x} Giorni Borsa",
+            key="entropia_fwd_sel"
+        )
+
+    en_p1, en_p2 = st.columns([1.2, 1.8])
+    with en_p1:
+        en_perm_order = st.slider(
+            "Ordine Embedding Permutation Entropy (m):",
+            min_value=3, max_value=5, value=4, step=1,
+            help="Lunghezza delle sequenze ordinali (es. 4 = pattern su 4 giorni consecutivi).",
+            key="entropia_m_sl"
+        )
+    with en_p2:
+        st.markdown("<div style='padding-top: 28px;'></div>", unsafe_allow_html=True)
+        st.caption("💡 Nota: Tutte le entropie sono normalizzate tra **0** (ordine perfetto) e **1** (massimo caos / rumore bianco).")
+
+    # --- FUNZIONI DI CALCOLO ENTROPIA (SHANNON & PERMUTATION) ---
+    def _shannon_entropy_norm(arr, bins=12):
+        arr = np.asarray(arr, dtype=float)
+        arr = arr[np.isfinite(arr)]
+        if len(arr) < 10 or np.ptp(arr) < 1e-12:
+            return 0.0
+        counts, _ = np.histogram(arr, bins=bins)
+        probs = counts[counts > 0] / float(np.sum(counts))
+        ent = -np.sum(probs * np.log2(probs))
+        return float(np.clip(ent / np.log2(bins), 0.0, 1.0))
+
+    def _permutation_entropy_norm(arr, order=4):
+        arr = np.asarray(arr, dtype=float)
+        n = len(arr)
+        if n < order + 5:
+            return np.nan
+        # Costruzione matrice finestre e pattern ordinali
+        idx_mat = np.arange(order)[None, :] + np.arange(n - order + 1)[:, None]
+        windows = arr[idx_mat]
+        # Aggiunge rumore infinitesimo deterministico per risolvere eventuali parità esatte
+        tie_breaker = np.arange(order)[None, :] * 1e-12
+        patterns = np.argsort(windows + tie_breaker, axis=1)
+        _, counts = np.unique(patterns, axis=0, return_counts=True)
+        probs = counts / float(np.sum(counts))
+        ent = -np.sum(probs * np.log2(probs))
+        max_ent = np.log2(float(np.math.factorial(order)))
+        return float(np.clip(ent / max_ent, 0.0, 1.0))
+
+    @st.cache_data(ttl=1800, show_spinner=False)
+    def _calcola_tutti_studi_entropia(tk_sym, per_yf, win_roll, m_order):
+        df_raw = yf.download(tickers=tk_sym, period=per_yf, interval="1d", auto_adjust=True, multi_level_index=False, progress=False)
+        if df_raw is None or df_raw.empty or len(df_raw) < win_roll + 60:
+            return pd.DataFrame()
+
+        df_raw.columns = [str(c).strip() for c in df_raw.columns]
+        c_s = df_raw["Close"].astype(float).dropna()
+        ret_s = c_s.pct_change().dropna()
+        vol_roll_s = ret_s.rolling(5).std().bfill()
+        skew_roll_s = ret_s.rolling(10).skew().fillna(0.0)
+
+        n = len(ret_s)
+        ent_ret = np.full(n, np.nan)
+        ent_vol = np.full(n, np.nan)
+        ent_skew = np.full(n, np.nan)
+        ent_perm = np.full(n, np.nan)
+
+        r_vals = ret_s.values
+        v_vals = vol_roll_s.values
+        sk_vals = skew_roll_s.values
+        p_vals = c_s.loc[ret_s.index].values
+
+        for i in range(win_roll, n):
+            ent_ret[i] = _shannon_entropy_norm(r_vals[i - win_roll : i], bins=12)
+            ent_vol[i] = _shannon_entropy_norm(v_vals[i - win_roll : i], bins=10)
+            ent_skew[i] = _shannon_entropy_norm(sk_vals[i - win_roll : i], bins=10)
+            ent_perm[i] = _permutation_entropy_norm(p_vals[i - win_roll : i], order=m_order)
+
+        df_out = pd.DataFrame({
+            "Close": c_s.loc[ret_s.index],
+            "Ret": r_vals,
+            "Ent_Returns": ent_ret,
+            "Ent_Vol": ent_vol,
+            "Ent_Skew": ent_skew,
+            "Ent_Perm": ent_perm
+        }, index=ret_s.index).dropna()
+
+        df_out["Ent_Media"] = (df_out["Ent_Returns"] + df_out["Ent_Vol"] + df_out["Ent_Skew"]) / 3.0
+        df_out["Pct_Storico"] = df_out["Ent_Media"].rank(pct=True) * 100.0
+        return df_out
+
+    if st.button("🌪️ Avvia Analisi Completa Entropia (6 Studi)", type="primary", use_container_width=True, key="btn_run_entropia"):
+        with st.spinner(f"Calcolo Entropia di Shannon (Returns, Volatilità, Skewness) e Permutation Entropy su {en_ticker}..."):
+            df_en = _calcola_tutti_studi_entropia(en_ticker, mappa_per_en[en_per_lbl], int(en_win), int(en_perm_order))
+
+        if df_en.empty or len(df_en) < 40:
+            st.error("❌ Dati storici insufficienti per calcolare le serie di entropia su questo ticker.")
+            st.stop()
+
+        st.session_state["entropia_cache_df"] = df_en
+        st.session_state["entropia_cache_meta"] = {"ticker": en_ticker, "win": int(en_win), "m": int(en_perm_order)}
+
+    if "entropia_cache_df" in st.session_state and not st.session_state["entropia_cache_df"].empty:
+        df_en = st.session_state["entropia_cache_df"].copy()
+        meta_en = st.session_state["entropia_cache_meta"]
+        tk_en = meta_en["ticker"]
+        fwd_h = int(en_fwd_days)
+
+        df_en["Fwd_Ret"] = ((df_en["Close"].shift(-fwd_h) - df_en["Close"]) / df_en["Close"]) * 100.0
+
+        last_e = df_en.iloc[-1]
+        ent_att = float(last_e["Ent_Media"])
+        pct_att = float(last_e["Pct_Storico"])
+        perm_att = float(last_e["Ent_Perm"])
+        p33_perm = float(np.percentile(df_en["Ent_Perm"], 33))
+
+        # KPI Principali & Diagnosi Regime
+        k1, k2, k3, k4 = st.columns(4)
+        with k1:
+            st.metric("🌪️ Entropia Shannon Media", f"{ent_att:.3f}", f"Ret: {last_e['Ent_Returns']:.2f} | Vol: {last_e['Ent_Vol']:.2f} | Skew: {last_e['Ent_Skew']:.2f}")
+        with k2:
+            stato_pct = "🟢 Zona Direzionale (<20°)" if pct_att < 20 else ("🔴 Zona Caotica (>80°)" if pct_att > 80 else "⚪ Regime Neutro (20°–80°)")
+            st.metric("📊 Percentile Storico", f"{pct_att:.1f}° pct", stato_pct)
+        with k3:
+            st.metric(f"🧬 Permutation Entropy (m={meta_en['m']})", f"{perm_att:.3f}", f"Soglia P33: {p33_perm:.3f} ({'✅ Sotto P33' if perm_att < p33_perm else '⚪ Sopra P33'})")
+        with k4:
+            # Controllo discesa sincronizzata delle 3 entropie negli ultimi 5 giorni
+            d_r = float(df_en["Ent_Returns"].diff(5).iloc[-1])
+            d_v = float(df_en["Ent_Vol"].diff(5).iloc[-1])
+            d_s = float(df_en["Ent_Skew"].diff(5).iloc[-1])
+            tutti_giu = (d_r < 0) and (d_v < 0) and (d_s < 0)
+            st.metric("📉 Sincronia 3 Entropie (5g)", "🟢 TUTTE IN CALO" if tutti_giu else "🟡 MISTA / IN SALITA", "Trend forte se tutte in calo")
+
+        if pct_att < 20.0 or (tutti_giu and perm_att < p33_perm):
+            st.success(f"🟢 **MERCATO ORDINATO E LEGGIBILE ({tk_en}):** Entropia al **{pct_att:.1f}° percentile** (Permutation Entropy: `{perm_att:.3f}` vs P33 `{p33_perm:.3f}`). Struttura favorevole a segnali direzionali.")
+        elif pct_att > 80.0:
+            st.error(f"🔴 **MERCATO CAOTICO E DISPERSO ({tk_en}):** Entropia al **{pct_att:.1f}° percentile** (> 80°). Alta probabilità di falsi breakout e rumore.")
+        else:
+            st.info(f"⚪ **REGIME INTERMEDIO ({tk_en}):** Entropia al **{pct_att:.1f}° percentile**. Attendi compressione sotto il 20° percentile o sotto P33 per massima leggibilità.")
+
+        st.markdown("---")
+
+        # ======================================================================
+        # STUDIO 1 & STUDIO 2: PANORAMICA SHANNON + PERMUTATION ENTROPY (P33)
+        # ======================================================================
+        st.markdown("##### 📈 Studio 1 — Panoramica Shannon (Returns, Volatilità, Skewness) & 🧬 Studio 2 — Permutation Entropy (P33)")
+        fig_s12 = make_subplots(
+            rows=3, cols=1, shared_xaxes=True, vertical_spacing=0.055,
+            row_heights=[0.40, 0.32, 0.28],
+            subplot_titles=(
+                f"Prezzo Chiusura {tk_en} (Evidenziati in verde i momenti in cui tutte e 3 le entropie scendono)",
+                "Studio 1 — Le 3 Entropie di Shannon (Returns, Volatilità, Skewness)",
+                f"Studio 2 — Permutation Entropy (m={meta_en['m']}) vs Soglia P33 ({p33_perm:.3f})"
+            )
+        )
+
+        fig_s12.add_trace(grp.Scatter(x=df_en.index, y=df_en["Close"], mode="lines", name=f"Prezzo {tk_en}", line=dict(color="#38bdf8", width=2.0)), row=1, col=1)
+
+        mask_sync_down = (df_en["Ent_Returns"].diff(5) < 0) & (df_en["Ent_Vol"].diff(5) < 0) & (df_en["Ent_Skew"].diff(5) < 0) & (df_en["Pct_Storico"] < 35.0)
+        df_sync = df_en[mask_sync_down]
+        if not df_sync.empty:
+            fig_s12.add_trace(grp.Scatter(
+                x=df_sync.index, y=df_sync["Close"], mode="markers",
+                name="🟢 3 Entropie in Calo (Trend Leggibile)",
+                marker=dict(color="#22c55e", size=6, opacity=0.8)
+            ), row=1, col=1)
+
+        fig_s12.add_trace(grp.Scatter(x=df_en.index, y=df_en["Ent_Returns"], mode="lines", name="Entropia Returns", line=dict(color="#38bdf8", width=1.5)), row=2, col=1)
+        fig_s12.add_trace(grp.Scatter(x=df_en.index, y=df_en["Ent_Vol"], mode="lines", name="Entropia Volatilità", line=dict(color="#f59e0b", width=1.5)), row=2, col=1)
+        fig_s12.add_trace(grp.Scatter(x=df_en.index, y=df_en["Ent_Skew"], mode="lines", name="Entropia Skewness", line=dict(color="#c084fc", width=1.5)), row=2, col=1)
+
+        fig_s12.add_trace(grp.Scatter(x=df_en.index, y=df_en["Ent_Perm"], mode="lines", name="Permutation Entropy", line=dict(color="#10b981", width=1.8)), row=3, col=1)
+        fig_s12.add_hline(y=p33_perm, line_dash="dash", line_color="#22c55e", annotation_text=f"Soglia P33 ({p33_perm:.3f})", row=3, col=1)
+
+        fig_s12.update_layout(
+            template="plotly_dark", height=720, margin=dict(l=20, r=20, t=35, b=20), dragmode="pan",
+            legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1)
+        )
+        applica_crosshair_tv(fig_s12, hovermode="x", sync_all_x=True)
+        st.plotly_chart(fig_s12, use_container_width=True, key=f"entropia_s12_{tk_en}", config={"scrollZoom": True})
+
+        # ======================================================================
+        # STUDIO 3 & STUDIO 4: REGIME FORWARD RETURNS + SCATTER (r & p-value)
+        # ======================================================================
+        st.markdown(f"##### 📊 Studio 3 — Regime → Forward Returns (+{fwd_h}g) & 🎯 Studio 4 — Scatter Entropia vs Ritorni")
+        df_fwd_valid = df_en.dropna(subset=["Fwd_Ret"]).copy()
+
+        c_s3, c_s4 = st.columns(2)
+        with c_s3:
+            orizz_list = [5, 10, 20, 40, 60]
+            ret_low_ent, ret_mid_ent, ret_high_ent = [], [], []
+            for h_i in orizz_list:
+                fwd_s = ((df_en["Close"].shift(-h_i) - df_en["Close"]) / df_en["Close"]) * 100.0
+                ret_low_ent.append(float(fwd_s[df_en["Pct_Storico"] <= 25.0].dropna().mean()))
+                ret_mid_ent.append(float(fwd_s[(df_en["Pct_Storico"] > 25.0) & (df_en["Pct_Storico"] < 75.0)].dropna().mean()))
+                ret_high_ent.append(float(fwd_s[df_en["Pct_Storico"] >= 75.0].dropna().mean()))
+
+            fig_s3 = grp.Figure()
+            x_h_lbl = [f"+{h_i}g" for h_i in orizz_list]
+            fig_s3.add_trace(grp.Bar(x=x_h_lbl, y=ret_low_ent, name="🟢 Bassa Entropia (≤25° pct — Ordinato)", marker_color="#22c55e"))
+            fig_s3.add_trace(grp.Bar(x=x_h_lbl, y=ret_mid_ent, name="⚪ Media Entropia (25°–75° pct)", marker_color="#64748b"))
+            fig_s3.add_trace(grp.Bar(x=x_h_lbl, y=ret_high_ent, name="🔴 Alta Entropia (≥75° pct — Caotico)", marker_color="#ef4444"))
+            fig_s3.add_hline(y=0, line_color="rgba(255,255,255,0.3)", line_width=1)
+            fig_s3.update_layout(
+                template="plotly_dark", barmode="group", height=390,
+                title="Studio 3: Rendimento Futuro Medio per Regime di Entropia",
+                yaxis_title="Rendimento Medio (%)", margin=dict(l=15, r=15, t=40, b=15),
+                legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1)
+            )
+            st.plotly_chart(fig_s3, use_container_width=True, key=f"entropia_s3_{tk_en}")
+
+        with c_s4:
+            if len(df_fwd_valid) >= 20:
+                x_sc = df_fwd_valid["Ent_Media"].values
+                y_sc = df_fwd_valid["Fwd_Ret"].values
+                r_pearson, p_pearson = stats.pearsonr(x_sc, y_sc)
+                m_reg, q_reg = np.polyfit(x_sc, y_sc, 1)
+                x_line = np.linspace(float(np.min(x_sc)), float(np.max(x_sc)), 50)
+                y_line = m_reg * x_line + q_reg
+
+                fig_s4 = grp.Figure()
+                fig_s4.add_trace(grp.Scatter(
+                    x=x_sc, y=y_sc, mode="markers",
+                    marker=dict(size=5, color="rgba(56, 189, 248, 0.45)"),
+                    name="Giorni Storici",
+                    hovertemplate="Entropia: %{x:.3f}<br>Rendimento +" + str(fwd_h) + "g: %{y:+.2f}%<extra></extra>"
+                ))
+                fig_s4.add_trace(grp.Scatter(
+                    x=x_line, y=y_line, mode="lines",
+                    line=dict(color="#facc15", width=2.4, dash="dash"),
+                    name=f"Regressione (r={r_pearson:.2f}, p={p_pearson:.4f})"
+                ))
+                fig_s4.add_hline(y=0, line_color="rgba(255,255,255,0.25)", line_width=1)
+                fig_s4.update_layout(
+                    template="plotly_dark", height=390,
+                    title=f"Studio 4: Scatter Entropia vs Ritorni +{fwd_h}g (r = {r_pearson:.3f} | p = {p_pearson:.4f})",
+                    xaxis_title="Entropia Media di Shannon", yaxis_title=f"Rendimento +{fwd_h}g (%)",
+                    margin=dict(l=15, r=15, t=40, b=15),
+                    legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1)
+                )
+                st.plotly_chart(fig_s4, use_container_width=True, key=f"entropia_s4_{tk_en}")
+
+        # ======================================================================
+        # STUDIO 5 & STUDIO 6: PERCENTILE STORICO + HEATMAP STAGIONALE
+        # ======================================================================
+        st.markdown("##### 🌡️ Studio 5 — Percentile Storico (<20° Verde / >80° Rosso) & 📅 Studio 6 — Heatmap Stagionale")
+        c_s5, c_s6 = st.columns([1.15, 1.0])
+
+        with c_s5:
+            fig_s5 = grp.Figure()
+            fig_s5.add_trace(grp.Scatter(
+                x=df_en.index, y=df_en["Pct_Storico"], mode="lines",
+                name="Percentile Storico Entropia", line=dict(color="#38bdf8", width=1.8)
+            ))
+            fig_s5.add_hrect(y0=80, y1=100, fillcolor="rgba(239, 68, 68, 0.16)", line_width=0)
+            fig_s5.add_hrect(y0=0, y1=20, fillcolor="rgba(34, 197, 94, 0.16)", line_width=0)
+            fig_s5.add_hline(y=80, line_dash="dash", line_color="#ef4444", annotation_text="Zona Rossa (>80°) — Mercato Confuso")
+            fig_s5.add_hline(y=20, line_dash="dash", line_color="#22c55e", annotation_text="Zona Verde (<20°) — Trend Chiaro")
+            fig_s5.update_layout(
+                template="plotly_dark", height=410,
+                title=f"Studio 5: Percentile Storico Entropia (Oggi: {pct_att:.1f}° pct)",
+                yaxis=dict(title="Percentile (0–100)", range=[0, 100]),
+                margin=dict(l=15, r=15, t=40, b=15), showlegend=False
+            )
+            applica_crosshair_tv(fig_s5, hovermode="x", sync_all_x=False)
+            st.plotly_chart(fig_s5, use_container_width=True, key=f"entropia_s5_{tk_en}", config={"scrollZoom": True})
+
+        with c_s6:
+            df_hm = pd.DataFrame({
+                "Anno": df_en.index.year,
+                "Mese": df_en.index.month,
+                "Entropia": df_en["Ent_Media"].values
+            })
+            nomi_mesi_en = ["Gen", "Feb", "Mar", "Apr", "Mag", "Giu", "Lug", "Ago", "Set", "Ott", "Nov", "Dic"]
+            piv_en = df_hm.pivot_table(index="Anno", columns="Mese", values="Entropia", aggfunc="mean").reindex(columns=range(1, 13))
+            piv_en.columns = nomi_mesi_en
+
+            z_en = piv_en.values
+            txt_en = np.where(np.isnan(z_en), "", np.round(z_en, 2).astype(str))
+            fig_s6 = grp.Figure(data=grp.Heatmap(
+                z=z_en, x=piv_en.columns, y=piv_en.index,
+                colorscale=[[0.0, "#22c55e"], [0.5, "#1e293b"], [1.0, "#ef4444"]],
+                text=txt_en, texttemplate="%{text}", textfont=dict(size=10, color="white")
+            ))
+            fig_s6.update_layout(
+                template="plotly_dark", height=410,
+                title="Studio 6: Heatmap Stagionale (Verde = Ordinato | Rosso = Caotico)",
+                yaxis=dict(autorange="reversed", dtick=1),
+                margin=dict(l=15, r=15, t=40, b=15)
+            )
+            st.plotly_chart(fig_s6, use_container_width=True, key=f"entropia_s6_{tk_en}")
+
+        # Pulsante Rapido verso TradingView Pro
+        def _jump_en_tv(s_tk=tk_en):
+            st.session_state["tv_test_tk"] = s_tk
+            naviga_a("🧪 TradingView Pro")
+        st.button(f"🧪 Apri Grafico Completo {tk_en} su TradingView Pro", use_container_width=True, on_click=_jump_en_tv, key=f"btn_en_tv_{tk_en}")
