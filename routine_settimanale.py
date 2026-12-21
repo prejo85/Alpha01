@@ -11,7 +11,7 @@ import xml.etree.ElementTree as ET
 from fpdf import FPDF
 
 
-T_ID = (os.getenv("TELEGRAM_CHAT_ID") or "2072895073,1142041415").strip()
+T_ID = (os.getenv("TELEGRAM_CHAT_ID") or "2072895073","1142041415").strip()
 BOT_TOKEN = (os.getenv("TELEGRAM_TOKEN") or "").strip()
 APP_URL = (os.getenv("STREAMLIT_APP_URL") or "").strip().rstrip("/")
 
