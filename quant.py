@@ -16513,6 +16513,139 @@ if scelta_modulo == "🌪️ Entropia dei Mercati":
             )
             st.plotly_chart(fig_s6, use_container_width=True, key=f"entropia_s6_{tk_en}")
 
+        # ======================================================================
+        # BOX DIAGNOSTICO & PIANO OPERATIVO AI (COSA FARE DOPO I GRAFICI)
+        # ======================================================================
+        st.markdown("---")
+        st.markdown(f"##### 🧠 Sintesi Diagnostica AI & Piano d'Azione Operativo — **{tk_en}**")
+
+        # 1. Calcolo contesto direzionale (EMA 50 / EMA 200 / Z-Score) per dare direzione all'entropia
+        c_ser_en = df_en["Close"].astype(float)
+        p_now_en = float(c_ser_en.iloc[-1])
+        ema50_en = float(c_ser_en.ewm(span=50, adjust=False).mean().iloc[-1])
+        ema200_en = float(c_ser_en.ewm(span=200, adjust=False).mean().iloc[-1])
+        ma50_z = c_ser_en.rolling(50).mean()
+        sd50_z = c_ser_en.rolling(50).std().replace(0, 1e-6)
+        z_now_en = float(((c_ser_en - ma50_z) / sd50_z).iloc[-1])
+
+        is_uptrend_en = (p_now_en > ema50_en) and (ema50_en >= ema200_en)
+        is_downtrend_en = (p_now_en < ema50_en) and (ema50_en < ema200_en)
+        dir_label = (
+            f"Rialzista (Prezzo {p_now_en:.2f} > EMA50 {ema50_en:.2f} > EMA200 {ema200_en:.2f})"
+            if is_uptrend_en else (
+                f"Ribassista (Prezzo {p_now_en:.2f} < EMA50 {ema50_en:.2f} < EMA200 {ema200_en:.2f})"
+                if is_downtrend_en else
+                f"Transizione / Laterale (Prezzo {p_now_en:.2f} vs EMA200 {ema200_en:.2f})"
+            )
+        )
+
+        # 2. Analisi statistica Studio 3 & 4 (Forward Returns e Significatività r / p-value)
+        ret_bassa_h = ret_low_ent[orizz_list.index(fwd_h)] if fwd_h in orizz_list else 0.0
+        ret_alta_h = ret_high_ent[orizz_list.index(fwd_h)] if fwd_h in orizz_list else 0.0
+        diff_regime_h = ret_bassa_h - ret_alta_h
+
+        if len(df_fwd_valid) >= 20:
+            r_val, p_val = stats.pearsonr(df_fwd_valid["Ent_Media"].values, df_fwd_valid["Fwd_Ret"].values)
+        else:
+            r_val, p_val = 0.0, 1.0
+
+        # 3. Analisi Stagionale del mese corrente dallo Studio 6
+        mese_att_num = int(pd.Timestamp.now().month)
+        nomi_mesi_full = {
+            1: "Gennaio", 2: "Febbraio", 3: "Marzo", 4: "Aprile", 5: "Maggio", 6: "Giugno",
+            7: "Luglio", 8: "Agosto", 9: "Settembre", 10: "Ottobre", 11: "Novembre", 12: "Dicembre"
+        }
+        nome_mese_corr = nomi_mesi_full[mese_att_num]
+        ent_mese_storica = float(df_en[df_en.index.month == mese_att_num]["Ent_Media"].mean()) if not df_en[df_en.index.month == mese_att_num].empty else ent_att
+        ent_globale_media = float(df_en["Ent_Media"].mean())
+        stag_ent_txt = (
+            f"storicamente <b>più ordinato della media</b> ({ent_mese_storica:.2f} vs {ent_globale_media:.2f}), favorendo la tenuta dei trend"
+            if ent_mese_storica < ent_globale_media else
+            f"storicamente <b>più caotico e disperso della media</b> ({ent_mese_storica:.2f} vs {ent_globale_media:.2f}), richiedendo maggiore selettività"
+        )
+
+        # 4. Ragionamento AI & Istruzioni Operative Step-by-Step
+        if pct_att < 25.0 or (tutti_giu and perm_att < p33_perm):
+            stato_ai_badge = "🟢 REGIME AD ALTA LEGGIBILITÀ (MERCATO ORDINATO)"
+            ragionamento_ai = (
+                f"L'entropia di <b>{tk_en}</b> è compressa al <b>{pct_att:.1f}° percentile</b> (Permutation Entropy: <code>{perm_att:.3f}</code>) "
+                f"e le 3 componenti di Shannon (Returns, Volatilità, Skewness) confermano una struttura non casuale. "
+                f"Poiché l'entropia misura l'ordine ma non il segno, incrociandola con la struttura tecnica rileviamo un'impostazione <b>{dir_label}</b> "
+                f"con tensione statistica <b>Z-Score = {z_now_en:+.2f}</b>."
+            )
+            if is_uptrend_en and z_now_en < 1.8:
+                cosa_fare_ai = (
+                    f"✅ <b>COSA FARE ORA (Via Libera a Breakout &amp; Trend-Following):</b><br>"
+                    f"&nbsp;&nbsp;1. <b>Strategia da attivare:</b> È il contesto ideale per strategie direzionali rialziste (<i>Breakout Swing</i> o <i>Scanner 8-Pilastri</i>), perché il rumore di fondo è minimo e i movimenti tendono a proseguire.<br>"
+                    f"&nbsp;&nbsp;2. <b>Gestione ingresso:</b> Entra sulla rottura dei massimi recenti o su micro-ritracciamenti verso EMA 20/50, mantenendo uno Stop Loss basato su ATR (1.5x).<br>"
+                    f"&nbsp;&nbsp;3. <b>Quando uscire:</b> Resta in posizione finché l'entropia resta sotto il 50° percentile; inizia ad alleggerire se risale bruscamente verso la zona rossa (&gt;75°)."
+                )
+            elif is_downtrend_en:
+                cosa_fare_ai = (
+                    f"🔴 <b>COSA FARE ORA (Trend Ribassista Ordinato — Non Comprare al Buio):</b><br>"
+                    f"&nbsp;&nbsp;1. <b>Attenzione alla trappola:</b> La bassa entropia ({pct_att:.1f}° pct) in un trend ribassista indica che la discesa è <b>strutturata e persistente</b>, non un semplice panic selling.<br>"
+                    f"&nbsp;&nbsp;2. <b>Azione pratica:</b> Evita ingressi Long anticipati (rischio 'coltello che cade'). Valuta operatività Short su rimbalzo oppure attendi che l'entropia risalga e si formi un pavimento volumetrico su <i>Radar POC</i>."
+                )
+            else:
+                cosa_fare_ai = (
+                    f"🟡 <b>COSA FARE ORA (Compressione Pronta all'Esplosione):</b><br>"
+                    f"&nbsp;&nbsp;1. <b>Preparazione:</b> Il titolo è ordinato ma ancora in fase di transizione rispetto alle medie di lungo periodo.<br>"
+                    f"&nbsp;&nbsp;2. <b>Azione pratica:</b> Apri <b>TradingView Pro</b>, traccia i livelli di breakout del box attuale e imposta un alert di prezzo: la bassa entropia favorirà la continuazione appena il prezzo sceglierà direzione."
+                )
+
+        elif pct_att > 75.0:
+            stato_ai_badge = "🔴 REGIME AD ALTA ENTROPIA (CAOS & RUMORE BIANCO)"
+            ragionamento_ai = (
+                f"L'entropia di <b>{tk_en}</b> ha raggiunto il <b>{pct_att:.1f}° percentile</b> (&gt;75°–80°, Zona Rossa) con Permutation Entropy a <code>{perm_att:.3f}</code>. "
+                f"I rendimenti sono altamente dispersi e privi di memoria sequenziale: i breakout vengono frequentemente riassorbiti e gli oscillatori danno falsi segnali."
+            )
+            cosa_fare_ai = (
+                f"🛑 <b>COSA FARE ORA (Modalità Difensiva &amp; Mean-Reversion Estrema):</b><br>"
+                f"&nbsp;&nbsp;1. <b>Stop ai Breakout:</b> Non operare in continuazione di trend; i falsi segnali sono statisticamente elevati in questa fascia.<br>"
+                f"&nbsp;&nbsp;2. <b>Taglia ridotta:</b> Se hai posizioni aperte, riduci la size del 30–50% e allarga leggermente gli stop per non farti buttare fuori dal rumore.<br>"
+                f"&nbsp;&nbsp;3. <b>Unica opportunità valida:</b> Lavora solo su eccessi estremi (Z-Score &lt; -2.0 o test del <i>POC Storico</i>) cercando rapidi ritorni alla media, oppure attendi che l'entropia scenda sotto il 40° percentile."
+            )
+
+        else:
+            stato_ai_badge = "🟡 REGIME INTERMEDIO (TRANSIZIONE STATISTICA)"
+            ragionamento_ai = (
+                f"L'entropia di <b>{tk_en}</b> si trova al <b>{pct_att:.1f}° percentile</b> (fascia neutra 25°–75°), con struttura <b>{dir_label}</b> e Z-Score a <code>{z_now_en:+.2f}</code>. "
+                f"Il mercato non è né in pieno caos né in trend perfettamente lineare."
+            )
+            cosa_fare_ai = (
+                f"⚖️ <b>COSA FARE ORA (Selettività &amp; Attesa Conferma):</b><br>"
+                f"&nbsp;&nbsp;1. <b>Filtro operativo:</b> Non forzare ingressi basati solo sull'entropia. Usa una taglia standard (max 1% rischio) solo se confermata da un nodo volumetrico (<i>Triple-POC</i>) o da un <i>Swing High Breakout</i>.<br>"
+                f"&nbsp;&nbsp;2. <b>Cosa monitorare:</b> Se nei prossimi giorni le 3 curve dello Studio 1 scendono insieme sotto il 25° percentile, aumenta la convinzione sul trend in atto."
+            )
+
+        # Valutazione edge statistico Studio 3 & 4
+        if p_val < 0.05 and diff_regime_h > 0:
+            edge_stat_html = (
+                f"Storicamente su <b>{tk_en}</b> l'entropia ha un <b>potere predittivo statisticamente significativo</b> (<code>r = {r_val:+.2f}</code>, <code>p = {p_val:.4f} &lt; 0.05</code>): "
+                f"entrare in regime di bassa entropia ha reso in media <b>{ret_bassa_h:+.2f}%</b> a +{fwd_h}g contro <b>{ret_alta_h:+.2f}%</b> in alta entropia (vantaggio di <b>{diff_regime_h:+.2f}%</b>)."
+            )
+        elif diff_regime_h > 0:
+            edge_stat_html = (
+                f"Nello Studio 3 i periodi a bassa entropia hanno mostrato rendimenti medi superiori a +{fwd_h}g (<b>{ret_bassa_h:+.2f}%</b> vs <b>{ret_alta_h:+.2f}%</b>), "
+                f"ma la correlazione lineare globale è moderata (<code>r = {r_val:+.2f}</code>, <code>p = {p_val:.3f}</code>): usa l'entropia come <b>filtro di qualità del timing</b> insieme ai volumi."
+            )
+        else:
+            edge_stat_html = (
+                f"Su <b>{tk_en}</b> la correlazione lineare diretta tra livello di entropia e rendimento a +{fwd_h}g è debole (<code>r = {r_val:+.2f}</code>, <code>p = {p_val:.3f}</code>): "
+                f"usa questo indicatore soprattutto per <b>evitare i periodi caotici (&gt;80° pct)</b>."
+            )
+
+        st.markdown(f"""
+        <div style='background: rgba(15, 23, 42, 0.88); border: 1px solid rgba(56, 189, 248, 0.40); border-radius: 14px; padding: 20px; line-height: 1.7; color: #e2e8f0; font-size: 14.5px; margin-bottom: 16px;'>
+            <div style='font-size: 16px; font-weight: 700; color: #38bdf8; margin-bottom: 10px;'>
+                🤖 Verdetto &amp; Ragionamento Quantitativo AI — {tk_en} | {stato_ai_badge}
+            </div>
+            <p style='margin-bottom: 10px;'>• <b>1. Diagnosi del Regime Attuale:</b> {ragionamento_ai}</p>
+            <p style='margin-bottom: 10px;'>• <b>2. Evidenza Statistica &amp; Stagionalità ({nome_mese_corr}):</b> {edge_stat_html} Inoltre, dallo Studio 6 emerge che il mese di <b>{nome_mese_corr}</b> per questo titolo è {stag_ent_txt}.</p>
+            <p style='margin-bottom: 0;'>• <b>3. Piano d'Azione Pratico:</b><br>{cosa_fare_ai}</p>
+        </div>
+        """, unsafe_allow_html=True)
+
         # Pulsante Rapido verso TradingView Pro
         def _jump_en_tv(s_tk=tk_en):
             st.session_state["tv_test_tk"] = s_tk
