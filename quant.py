@@ -8551,6 +8551,7 @@ if scelta_modulo == "🧭 Scanner Quantitativo 8-Pilastri":
                             "6. Ergodicità / Kelly": f"{erg_idx:.2f} | {half_kelly:.2f}x",
                             "7. Vol 30g / DD": f"{vol_now:.1f}% / {dd_ath:.1f}%",
                             "8. MC ProbUp / VaR95": f"{pup_20:.0f}% | {var95_20:.1f}%",
+                            "_pct_ent": pct_ent_s8,
                             "_scores": [pt_1_ath, pt_2_pac, pt_3_sma, pt_4_poc, pt_5_hurst, pt_6_erg, pt_7_vol, pt_8_mc]
                         })
 
@@ -13624,6 +13625,7 @@ if scelta_modulo == "📊 Swing-to-Swing Volume Profile":
                 st.stop()
 
             # Filtra tutte le gambe che rientrano nella finestra temporale selezionata (6M, 1A, 2A, 3A o 5A)
+            n_bars_zoom = sv_bars_map[sv_per_lbl] if sv_tf == "1d" else max(40, sv_bars_map[sv_per_lbl] // 5)
             idx_inizio_vis = max(0, len(df_sv) - n_bars_zoom)
             gambe_vis = [g for g in gambe_all_5y if g["i1"] >= idx_inizio_vis]
             dec_sv = 4 if ("=X" in sv_ticker or ("-USD" in sv_ticker and float(df_sv["Close"].iloc[-1]) < 10)) else 2
@@ -13676,7 +13678,6 @@ if scelta_modulo == "📊 Swing-to-Swing Volume Profile":
                     "maxVol": g["max_vol"]
                 })
 
-            n_bars_zoom = sv_bars_map[sv_per_lbl] if sv_tf == "1d" else max(40, sv_bars_map[sv_per_lbl] // 5)
             sv_payload_json = json.dumps({
                 "ticker": sv_ticker,
                 "dp": dec_sv,
@@ -15211,8 +15212,11 @@ if scelta_modulo == "📰 Briefing Domenicale (Piano Settimanale)":
 
             # GJR-GARCH S&P 500
             ret_spx_pct = 100.0 * np.log(c_spx / c_spx.shift(1)).dropna()
-            res_g = arch_model(ret_spx_pct.tail(1260), p=1, o=1, q=1, vol="GARCH", dist="normal").fit(disp="off")
-            cvol_spx = res_g.conditional_volatility * np.sqrt(252.0)
+            try:
+                res_g = arch_model(ret_spx_pct.tail(1260), p=1, o=1, q=1, vol="GARCH", dist="normal").fit(disp="off")
+                cvol_spx = res_g.conditional_volatility * np.sqrt(252.0)
+            except Exception:
+                cvol_spx = ret_spx_pct.rolling(30).std().bfill() * np.sqrt(252.0)
             vol_spx_now = float(cvol_spx.iloc[-1])
             vol_spx_pct = float((cvol_spx.tail(252) <= vol_spx_now).mean() * 100.0)
 
