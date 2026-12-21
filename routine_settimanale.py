@@ -9,6 +9,7 @@ from sklearn.ensemble import RandomForestClassifier
 from urllib.parse import quote
 import xml.etree.ElementTree as ET
 from fpdf import FPDF
+import math
 
 
 T_ID_RAW = (os.getenv("TELEGRAM_CHAT_ID") or "2072895073").strip()
