@@ -16254,21 +16254,21 @@ if scelta_modulo == "🌪️ Entropia dei Mercati":
         return float(np.clip(ent / np.log2(bins), 0.0, 1.0))
 
     def _permutation_entropy_norm(arr, order=4):
+        import math
         arr = np.asarray(arr, dtype=float)
         n = len(arr)
         if n < order + 5:
             return np.nan
-        # Costruzione matrice finestre e pattern ordinali
         idx_mat = np.arange(order)[None, :] + np.arange(n - order + 1)[:, None]
         windows = arr[idx_mat]
-        # Aggiunge rumore infinitesimo deterministico per risolvere eventuali parità esatte
         tie_breaker = np.arange(order)[None, :] * 1e-12
         patterns = np.argsort(windows + tie_breaker, axis=1)
         _, counts = np.unique(patterns, axis=0, return_counts=True)
         probs = counts / float(np.sum(counts))
         ent = -np.sum(probs * np.log2(probs))
-        max_ent = np.log2(float(np.math.factorial(order)))
+        max_ent = np.log2(float(math.factorial(order)))
         return float(np.clip(ent / max_ent, 0.0, 1.0))
+
 
     @st.cache_data(ttl=1800, show_spinner=False)
     def _calcola_tutti_studi_entropia(tk_sym, per_yf, win_roll, m_order):
