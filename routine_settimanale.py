@@ -57,6 +57,82 @@ def invia_telegram_pdf(percorso_pdf: str, didascalia: str) -> bool:
         )
     return res.status_code == 200
 
+# ==============================================================================
+# MOTORE ENTROPIA DEI MERCATI (SHANNON + PERMUTATION ENTROPY)
+# ==============================================================================
+def _shannon_entropy_norm_bot(arr, bins=12) -> float:
+    arr = np.asarray(arr, dtype=float)
+    arr = arr[np.isfinite(arr)]
+    if len(arr) < 10 or np.ptp(arr) < 1e-12:
+        return 0.0
+    counts, _ = np.histogram(arr, bins=bins)
+    probs = counts[counts > 0] / float(np.sum(counts))
+    ent = -np.sum(probs * np.log2(probs))
+    return float(np.clip(ent / np.log2(bins), 0.0, 1.0))
+
+
+def _permutation_entropy_norm_bot(arr, order=4) -> float:
+    arr = np.asarray(arr, dtype=float)
+    n = len(arr)
+    if n < order + 5:
+        return 0.5
+    idx_mat = np.arange(order)[None, :] + np.arange(n - order + 1)[:, None]
+    windows = arr[idx_mat]
+    tie_breaker = np.arange(order)[None, :] * 1e-12
+    patterns = np.argsort(windows + tie_breaker, axis=1)
+    _, counts = np.unique(patterns, axis=0, return_counts=True)
+    probs = counts / float(np.sum(counts))
+    ent = -np.sum(probs * np.log2(probs))
+    max_ent = np.log2(float(math.factorial(order)))
+    return float(np.clip(ent / max_ent, 0.0, 1.0))
+
+
+def analizza_entropia_weekly(close_series: pd.Series, win_roll: int = 40, m_order: int = 4) -> dict:
+    c_s = pd.Series(close_series).astype(float).dropna()
+    ret_s = c_s.pct_change().dropna()
+    if len(ret_s) < win_roll + 30:
+        return {"pct": 50.0, "ent_media": 0.5, "perm": 0.5, "badge": "⚪ N/D", "badge_pdf": "N/D", "caotico": False}
+
+    vol_s = ret_s.rolling(5).std().bfill()
+    skew_s = ret_s.rolling(10).skew().fillna(0.0)
+
+    r_vals = ret_s.values
+    v_vals = vol_s.values
+    sk_vals = skew_s.values
+    p_vals = c_s.loc[ret_s.index].values
+    n = len(ret_s)
+
+    start_calc = max(win_roll, n - 252)
+    serie_media = []
+    for i in range(start_calc, n):
+        e_r = _shannon_entropy_norm_bot(r_vals[i - win_roll : i], bins=12)
+        e_v = _shannon_entropy_norm_bot(v_vals[i - win_roll : i], bins=10)
+        e_s = _shannon_entropy_norm_bot(sk_vals[i - win_roll : i], bins=10)
+        serie_media.append((e_r + e_v + e_s) / 3.0)
+
+    ent_oggi = float(serie_media[-1])
+    pct_oggi = float((np.array(serie_media) <= ent_oggi).mean() * 100.0)
+    perm_oggi = _permutation_entropy_norm_bot(p_vals[-win_roll:], order=m_order)
+
+    if pct_oggi <= 25.0:
+        badge = f"🟢 Ordinato ({pct_oggi:.0f}° pct)"
+        badge_pdf = f"Ordinato ({pct_oggi:.0f} pct)"
+    elif pct_oggi >= 75.0:
+        badge = f"🔴 Caotico ({pct_oggi:.0f}° pct)"
+        badge_pdf = f"Caotico ({pct_oggi:.0f} pct)"
+    else:
+        badge = f"🟡 Neutro ({pct_oggi:.0f}° pct)"
+        badge_pdf = f"Neutro ({pct_oggi:.0f} pct)"
+
+    return {
+        "pct": round(pct_oggi, 1),
+        "ent_media": round(ent_oggi, 3),
+        "perm": round(perm_oggi, 3),
+        "badge": badge,
+        "badge_pdf": badge_pdf,
+        "caotico": (pct_oggi >= 75.0)
+    }
+
 def scarica_calendario_3stelle() -> list:
     giorni_it = {0: "Lunedi", 1: "Martedi", 2: "Mercoledi", 3: "Giovedi", 4: "Venerdi"}
     bandiere = {"USD": "USA (USD)", "EUR": "Eurozona (EUR)", "GBP": "UK (GBP)", "JPY": "Giappone (JPY)", "CHF": "Svizzera (CHF)"}
@@ -101,8 +177,15 @@ def scarica_calendario_3stelle() -> list:
             continue
     return eventi
 
-
-def genera_pdf_settimanale(stato_macro: str, vix_val: float, eventi_macro: list, riepilogo_panieri: dict, nome_file: str):
+def genera_pdf_settimanale(
+    stato_macro: str,
+    vix_val: float,
+    entropia_macro_pdf: list,
+    consiglio_entropia_pdf: str,
+    eventi_macro: list,
+    riepilogo_panieri: dict,
+    nome_file: str
+):
     def _clean(t):
         return str(t).replace("—", "-").replace("–", "-").replace("’", "'").replace("€", "EUR").encode("latin-1", "ignore").decode("latin-1")
 
@@ -123,13 +206,26 @@ def genera_pdf_settimanale(stato_macro: str, vix_val: float, eventi_macro: list,
     pdf.set_font("Helvetica", "I", 9.5)
     pdf.set_x(pdf.l_margin)
     pdf.multi_cell(w, 6, _clean(f"Report Sabato {pd.Timestamp.now().strftime('%d/%m/%Y')} | Regime: {stato_macro} (VIX: {vix_val:.1f})"))
-    pdf.ln(4)
+    pdf.ln(3)
 
-    # 1. Calendario Macro & Piano Giorno per Giorno
+    # 1. Regime Entropia & Leggibilità Mercati
     pdf.set_text_color(15, 23, 42)
     pdf.set_font("Helvetica", "B", 11)
     pdf.set_x(pdf.l_margin)
-    pdf.multi_cell(w, 7, _clean("1. EVENTI MACRO 3 STELLE (FED, CPI, BCE) & GESTIONE RISCHIO SETTIMANA"))
+    pdf.multi_cell(w, 7, _clean("1. ENTROPIA DEI MERCATI (SHANNON & PERMUTATION) - LEGGIBILITA' SETTIMANA"))
+    pdf.set_font("Helvetica", "", 9.2)
+    for r_em in entropia_macro_pdf:
+        pdf.set_x(pdf.l_margin)
+        pdf.multi_cell(w, 5, _clean(f"- {r_em}"))
+    pdf.set_font("Helvetica", "I", 9.2)
+    pdf.set_x(pdf.l_margin)
+    pdf.multi_cell(w, 5, _clean(f"Sintesi Operativa: {consiglio_entropia_pdf}"))
+    pdf.ln(4)
+
+    # 2. Calendario Macro & Piano Giorno per Giorno
+    pdf.set_font("Helvetica", "B", 11)
+    pdf.set_x(pdf.l_margin)
+    pdf.multi_cell(w, 7, _clean("2. EVENTI MACRO 3 STELLE (FED, CPI, BCE) & GESTIONE RISCHIO SETTIMANA"))
     pdf.set_font("Helvetica", "", 9.2)
     if eventi_macro:
         for ev in eventi_macro:
@@ -140,10 +236,10 @@ def genera_pdf_settimanale(stato_macro: str, vix_val: float, eventi_macro: list,
         pdf.multi_cell(w, 5, _clean("- Nessun evento macroeconomico a 3 Stelle rilevato per la settimana entrante: finestre operative regolari."))
     pdf.ln(4)
 
-    # 2. Top Setup trovati dal tuo motore
+    # 3. Top Setup trovati dal motore
     pdf.set_font("Helvetica", "B", 11)
     pdf.set_x(pdf.l_margin)
-    pdf.multi_cell(w, 7, _clean("2. TOP SETUP SELEZIONATI PER LUNEDI (FILTRATI DA EARNINGS & RANDOM FOREST AI)"))
+    pdf.multi_cell(w, 7, _clean("3. TOP SETUP SELEZIONATI PER LUNEDI (FILTRATI DA EARNINGS, ENTROPIA & AI)"))
     pdf.set_font("Helvetica", "", 9.2)
     for pan, lista_top in riepilogo_panieri.items():
         pdf.set_font("Helvetica", "B", 10)
@@ -152,12 +248,12 @@ def genera_pdf_settimanale(stato_macro: str, vix_val: float, eventi_macro: list,
         pdf.set_font("Helvetica", "", 9)
         if not lista_top:
             pdf.set_x(pdf.l_margin)
-            pdf.multi_cell(w, 5, _clean("  Nessun titolo supera i filtri AI/Score questa settimana."))
+            pdf.multi_cell(w, 5, _clean("  Nessun titolo supera i filtri AI/Score/Entropia questa settimana."))
         else:
             for c in lista_top:
                 azione = "Ingresso sopra massimo 20g (Breakout)" if "BREAKOUT" in c["setup"] else "Ingresso su conferma rimbalzo (Bottom/Mean-Reversion)"
                 riga = (
-                    f"  - {c['tk']} ({c['setup']} | Score {c['score']}/100 | AI {c['ai']}%): {azione}. "
+                    f"  - {c['tk']} ({c['setup']} | Score {c['score']}/100 | AI {c['ai']}% | Entropia: {c['ent_pdf']}): {azione}. "
                     f"Entry: {c['entry']} | SL: {c['sl']} | TP: {c['tp']} | Taglia: {c['pz']} Pz | Earnings: {c['earn']}"
                 )
                 pdf.set_x(pdf.l_margin)
@@ -165,6 +261,7 @@ def genera_pdf_settimanale(stato_macro: str, vix_val: float, eventi_macro: list,
         pdf.ln(2)
 
     pdf.output(nome_file)
+
 
 def ottieni_tutti_i_panieri():
     panieri = {}
@@ -275,7 +372,8 @@ def check_earnings_gap(tk: str) -> tuple[int, str]:
     except Exception:
         pass
     return 999, "N/D"
-    
+
+
 def stima_prob_ai(df_in: pd.DataFrame, tipo_setup: str, macro_bull: bool) -> float:
     c_s = df_in["Close"].astype(float)
     h_s = df_in["High"].astype(float)
@@ -336,8 +434,22 @@ def stima_prob_ai(df_in: pd.DataFrame, tipo_setup: str, macro_bull: bool) -> flo
 def esegui_routine_settimanale():
     yf.set_tz_cache_location("/tmp/yf_cache")
 
-    df_mac = yf.download(["^GSPC", "^VIX"], period="1y", interval="1d", auto_adjust=True, threads=False, progress=False)
+    # Download Macro & Indici chiave per calcolo Regime + Entropia Settimanale
+    indici_macro_map = {
+        "🇺🇸 S&P 500": "^GSPC",
+        "🇺🇸 Nasdaq 100": "^NDX",
+        "🇮🇹 FTSE MIB": "FTSEMIB.MI",
+        "🪙 Bitcoin": "BTC-USD"
+    }
+    simboli_macro_dl = list(dict.fromkeys(list(indici_macro_map.values()) + ["^VIX"]))
+    df_mac = yf.download(simboli_macro_dl, period="2y", interval="1d", auto_adjust=True, threads=False, progress=False)
+
     macro_bull, vix_now = True, 18.0
+    righe_entropia_tg = []
+    righe_entropia_pdf = []
+    count_caotici = 0
+    count_ordinati = 0
+
     if df_mac is not None and not df_mac.empty and isinstance(df_mac.columns, pd.MultiIndex):
         c_mac = df_mac["Close"]
         if "^GSPC" in c_mac.columns and len(c_mac["^GSPC"].dropna()) >= 200:
@@ -346,14 +458,41 @@ def esegui_routine_settimanale():
         if "^VIX" in c_mac.columns and not c_mac["^VIX"].dropna().empty:
             vix_now = float(c_mac["^VIX"].dropna().iloc[-1])
 
+        for nome_m, tk_m in indici_macro_map.items():
+            if tk_m in c_mac.columns and len(c_mac[tk_m].dropna()) >= 75:
+                res_em = analizza_entropia_weekly(c_mac[tk_m].dropna())
+                if res_em["caotico"]:
+                    count_caotici += 1
+                elif res_em["pct"] <= 25.0:
+                    count_ordinati += 1
+                righe_entropia_tg.append(f"• {nome_m}: {res_em['badge']} (Perm: <code>{res_em['perm']:.2f}</code>)")
+                righe_entropia_pdf.append(f"{nome_m}: {res_em['badge_pdf']} (Permutation Entropy: {res_em['perm']:.2f})")
+
+    if count_caotici >= 2:
+        consiglio_ent_tg = "⚠️ <b>Mercati ad alta entropia (rumorosi):</b> privilegia size ridotte, stop larghi o rimbalzi su <i>Radar POC</i>; evita breakout aggressivi."
+        consiglio_ent_pdf = "Mercati ad alta entropia (rumorosi): privilegia size ridotte, stop larghi o rimbalzi su Radar POC; evita breakout aggressivi."
+    elif count_ordinati >= 2:
+        consiglio_ent_tg = "🚀 <b>Mercati ordinati e direzionali:</b> bassa entropia favorevole a <i>Breakout Swing</i> e continuazione di trend."
+        consiglio_ent_pdf = "Mercati ordinati e direzionali: bassa entropia favorevole a Breakout Swing e continuazione di trend."
+    else:
+        consiglio_ent_tg = "⚖️ <b>Regime misto:</b> seleziona solo singoli titoli con entropia &lt; 40° pct e forte confluenza volumetrica."
+        consiglio_ent_pdf = "Regime misto: seleziona solo singoli titoli con entropia < 40 pct e forte confluenza volumetrica."
+
     stato_macro_txt = "🟢 RISK-ON (S&P > SMA200)" if macro_bull else "🔴 RISK-OFF (Difensivo)"
     rischio_usd = CAPITALE_OPERATIVO * (RISCHIO_PCT / 100.0)
 
     panieri_live = ottieni_tutti_i_panieri()
 
+    blocco_ent_msg = (
+        "\n\n🌪️ <b>ENTROPIA &amp; LEGGIBILITÀ MERCATI:</b>\n"
+        + "\n".join(righe_entropia_tg)
+        + f"\n💡 {consiglio_ent_tg}\n\n"
+    ) if righe_entropia_tg else "\n\n"
+
     invia_telegram(
         f"📅 <b>ROUTINE SETTIMANALE QUANTANALISYS PRO</b>\n"
-        f"🌐 <b>Regime Macro:</b> {stato_macro_txt} | VIX: <code>{vix_now:.1f}</code>\n"
+        f"🌐 <b>Regime Macro:</b> {stato_macro_txt} | VIX: <code>{vix_now:.1f}</code>"
+        f"{blocco_ent_msg}"
         f"<i>Avvio scansione AI dinamica su {len(panieri_live)} panieri live...</i>"
     )
 
@@ -402,6 +541,11 @@ def esegui_routine_settimanale():
                     l_s = df_t["Low"].astype(float)
                     p_now = float(c_s.iloc[-1])
 
+                    # Controllo Entropia sul singolo titolo (scarta mercati troppo caotici >= 80° pct)
+                    res_ent_tk = analizza_entropia_weekly(c_s)
+                    if res_ent_tk["pct"] >= 80.0:
+                        continue
+
                     lr = np.log(c_s / c_s.shift(1)).dropna().values
                     cagr = ((p_now / float(c_s.iloc[0])) ** (252.0 / len(lr)) - 1.0) * 100.0
                     _, pv_d = stats.ttest_1samp(lr, 0.0)
@@ -426,7 +570,8 @@ def esegui_routine_settimanale():
                     if prob_ai < MIN_PROB_AI:
                         continue
 
-                    score_tot = min(100, max(sc_brk, sc_bot) + (20 if prob_ai >= 65 else 10))
+                    bonus_ent = 5 if res_ent_tk["pct"] <= 30.0 else 0
+                    score_tot = min(100, max(sc_brk, sc_bot) + (20 if prob_ai >= 65 else 10) + bonus_ent)
                     if score_tot < 65:
                         continue
 
@@ -446,7 +591,9 @@ def esegui_routine_settimanale():
 
                     candidati.append({
                         "tk": tk, "setup": tipo_setup, "score": score_tot, "ai": prob_ai,
-                        "entry": entry_p, "sl": sl_p, "tp": tp_p, "pz": taglia_pz, "earn": lbl_earn
+                        "entry": entry_p, "sl": sl_p, "tp": tp_p, "pz": taglia_pz, "earn": lbl_earn,
+                        "ent_tg": res_ent_tk["badge"], "ent_pdf": res_ent_tk["badge_pdf"],
+                        "perm": res_ent_tk["perm"]
                     })
                 except Exception:
                     continue
@@ -466,7 +613,7 @@ def esegui_routine_settimanale():
                 righe_pan.append(
                     f"{c['setup']} <b>#{tk_clean}</b> (Score: {c['score']}/100 | AI: {c['ai']}%){link_txt}\n"
                     f"   ▪️ Entry: <code>{c['entry']}</code> | SL: <code>{c['sl']}</code> | TP: <code>{c['tp']}</code>\n"
-                    f"   ▪️ Taglia: <b>{c['pz']} Pz</b> | Earnings: {c['earn']}\n"
+                    f"   ▪️ Taglia: <b>{c['pz']} Pz</b> | Entropia: {c['ent_tg']} (Perm: <code>{c['perm']:.2f}</code>) | Earnings: {c['earn']}\n"
                 )
             invia_telegram("\n".join(righe_pan))
 
@@ -480,11 +627,18 @@ def esegui_routine_settimanale():
 
     eventi_3s = scarica_calendario_3stelle()
     nome_pdf = f"Piano_Settimanale_{pd.Timestamp.now().strftime('%Y_%m_%d')}.pdf"
-    genera_pdf_settimanale(stato_macro_txt, vix_now, eventi_3s, riepilogo_per_pdf, nome_pdf)
-    invia_telegram_pdf(nome_pdf, "📄 <b>Piano d'Azione Settimanale (PDF)</b> — Setup AI + Eventi Macro 3 Stelle.")
+    genera_pdf_settimanale(
+        stato_macro_txt,
+        vix_now,
+        righe_entropia_pdf,
+        consiglio_ent_pdf,
+        eventi_3s,
+        riepilogo_per_pdf,
+        nome_pdf
+    )
+    invia_telegram_pdf(nome_pdf, "📄 <b>Piano d'Azione Settimanale (PDF)</b> — Setup AI + Entropia + Eventi Macro 3 Stelle.")
     
     print("✅ Routine settimanale completata.")
-
 
 if __name__ == "__main__":
     esegui_routine_settimanale()
