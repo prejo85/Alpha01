@@ -11,7 +11,7 @@ import xml.etree.ElementTree as ET
 from fpdf import FPDF
 
 
-T_ID_RAW = (os.getenv("TELEGRAM_CHAT_ID") or "2072895073,1142041415").strip()
+T_ID_RAW = (os.getenv("TELEGRAM_CHAT_ID") or "2072895073").strip()
 BOT_TOKEN = (os.getenv("TELEGRAM_TOKEN") or "").strip()
 APP_URL = (os.getenv("STREAMLIT_APP_URL") or "").strip().rstrip("/")
 
@@ -27,7 +27,7 @@ def invia_telegram(testo: str) -> bool:
         return False
     url = f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage"
     payload = {
-        "chat_id": int(chat_id_pulito),
+        "chat_id": int(T_ID),
         "text": testo,
         "parse_mode": "HTML",
         "disable_web_page_preview": True
