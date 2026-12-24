@@ -325,19 +325,6 @@
         "Soglia_Corpo_Pct": 0,
         "Stato": "ATTIVO"
     },
-    "INTU_1d_horizontal_28": {
-        "Ticker": "INTU",
-        "Timeframe_Label": "Giornaliero (1D)",
-        "Timeframe": "1d",
-        "Tipo_Geometria": "horizontal",
-        "x0": "2026-12-07",
-        "x1": "2026-12-07",
-        "y0": 283.66,
-        "y1": 283.66,
-        "Regola": "Livello Orizzontale (283.66)",
-        "Soglia_Corpo_Pct": 0,
-        "Stato": "ATTIVO"
-    },
     "TTD_1d_horizontal_30": {
         "Ticker": "TTD",
         "Timeframe_Label": "Giornaliero (1D)",
