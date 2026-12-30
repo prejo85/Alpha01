@@ -4586,6 +4586,12 @@ if scelta_modulo == "🧪 TradingView Pro":
     if tv_tf in ["1h", "4h"] and tv_per in ["1mo", "3mo", "6mo", "1y", "2y"]:
         n_barre_init = n_barre_init * (6 if tv_tf == "1h" else 2)
 
+    db_drawings_all = carica_json_cloud("drawings_tv_v1.json")
+    chiave_draw_curr = f"{tv_ticker}_{tv_tf}"
+    disegni_salvati_curr = db_drawings_all.get(chiave_draw_curr, [])
+    if not isinstance(disegni_salvati_curr, list):
+        disegni_salvati_curr = [] 
+    
     tv_payload_json = json.dumps({
         "ticker": tv_ticker, "tf": tv_tf, "tfLabel": tv_tf_label,
         "isIntraday": is_intraday, "logScale": False,
@@ -4605,6 +4611,8 @@ if scelta_modulo == "🧪 TradingView Pro":
         "ghBranch": "main",
         "showSwVp": False,
         "svLegs": sv_legs_tv_js,
+        "ghDrawPath": "drawings_tv_v1.json",
+        "savedDrawings": disegni_salvati_curr,
 
     })
 
@@ -4677,7 +4685,8 @@ if scelta_modulo == "🧪 TradingView Pro":
       <option value="98">Marubozu 100%</option>
       <option value="0">Immediato (0%)</option>
     </select>
-    <button type="button" class="btn save-gh" id="tv-save-gh">💾 Salva Alert su GitHub (0)</button>
+    <button type="button" class="btn save-gh" id="tv-save-gh">💾 Salva Alert (0)</button>
+    <button type="button" class="btn" style="background:#2563eb; border-color:#3b82f6; color:#fff; font-weight:700;" id="tv-save-draw">☁️ Salva Disegni (0)</button>
   </div>
 
   <!-- RIGA 2: INDICATORI SUL GRAFICO -->
@@ -4720,7 +4729,7 @@ const P = __TV_PAYLOAD__;
     # MODULO: TRADINGVIEW PRO — MOTORE JS CANDELE & LIVELLI (BLOCCO 4/6)
     # ==========================================================================
     html_tv_2 = """
-const ST = { mode: "cursor", p1: null, p2: null, drawn: new Array(), panes: new Array(), vpSegs: new Array(), rangeVPSegs: new Array(), vpRaf: 0 };
+const ST = { mode: "cursor", p1: null, p2: null, drawn: Array.isArray(P.savedDrawings) ? P.savedDrawings : new Array(), panes: new Array(), vpSegs: new Array(), rangeVPSegs: new Array(), vpRaf: 0 };
 const $ = (id) => document.getElementById(id);
 const lastBar = P.bars.length ? P.bars[P.bars.length - 1] : new Array(0, 0, 0, 0, 0, 0);
 const dp = lastBar[4] < 10 ? 4 : 2;
@@ -5389,9 +5398,11 @@ function setM(m) {
 }
 
 function updOut() {
-  const box = $("tv-out-box"), tb = $("tv-tbl"), btn = $("tv-save-gh");
+  const box = $("tv-out-box"), tb = $("tv-tbl"), btn = $("tv-save-gh"), btnDraw = $("tv-save-draw");
   const alertable = ST.drawn.filter((d) => ["horizontal", "vertical", "trendline", "rect", "rr_tool", "zscore_line"].includes(d.type));
-  if (btn) btn.textContent = `💾 Salva Alert su GitHub (${alertable.length})`;
+  const savableDrawings = ST.drawn.filter((d) => d.type !== "measure");
+  if (btn) btn.textContent = `💾 Salva Alert (${alertable.length})`;
+  if (btnDraw) btnDraw.textContent = `☁️ Salva Disegni (${savableDrawings.length})`;
   if (!ST.drawn.length) {
     if (box) box.style.display = "none";
     return;
@@ -5401,6 +5412,66 @@ function updOut() {
     tb.innerHTML = `<table><thead><tr><th>Strumento</th><th>Dettaglio / Misura</th></tr></thead><tbody>${ST.drawn.map((d) => `<tr><td><b>${d.type.toUpperCase()}</b></td><td>${d.Regola}</td></tr>`).join("")}</tbody></table>`;
   }
 }
+
+async function salvaTuttiDisegniSuGitHub() {
+  if (!P.ghToken || !P.ghRepo) {
+    $("tv-hint").textContent = "❌ Credenziali GitHub mancanti (GITHUB_TOKEN / GITHUB_REPO).";
+    return;
+  }
+  const btnD = $("tv-save-draw");
+  btnD.disabled = true;
+  btnD.textContent = "⏳ Salvataggio disegni...";
+
+  try {
+    const drawPath = P.ghDrawPath || "drawings_tv_v1.json";
+    const apiUrl = `https://api.github.com/repos/${P.ghRepo}/contents/${P.ghPath}?ref=${P.ghBranch || "main"}`;
+    const headers = {
+      "Authorization": `Bearer ${P.ghToken}`,
+      "Accept": "application/vnd.github.v3+json",
+      "Content-Type": "application/json"
+    };
+
+    let dbDraw = {};
+    let sha = null;
+    const resGet = await fetch(apiUrl, { headers, cache: "no-store" });
+    if (resGet.ok) {
+      const fileData = await resGet.json();
+      sha = fileData.sha;
+      const decoded = decodeURIComponent(escape(atob(fileData.content.replace(/[^A-Za-z0-9+/=]/g, ""))));
+      dbDraw = decoded.trim() ? JSON.parse(decoded) : {};
+    }
+
+    const keyTickerTf = `${P.ticker}_${P.tf}`;
+    const daSalvare = ST.drawn.filter((d) => d.type !== "measure");
+    if (daSalvare.length > 0) {
+      dbDraw[keyTickerTf] = daSalvare;
+    } else {
+      delete dbDraw[keyTickerTf];
+    }
+
+    const jsonStr = JSON.stringify(dbDraw, null, 2);
+    const contentB64 = btoa(unescape(encodeURIComponent(jsonStr)));
+    const putBody = {
+      message: `Aggiornati disegni grafici ${keyTickerTf}`,
+      content: contentB64,
+      branch: P.ghBranch || "main"
+    };
+    if (sha) putBody.sha = sha;
+
+    const resPut = await fetch(`${baseApi}${P.ghRepo}/contents/${drawPath}`, {
+      method: "PUT", headers, body: JSON.stringify(putBody)
+    });
+
+    if (!resPut.ok) throw new Error(`HTTP ${resPut.status}`);
+    $("tv-hint").innerHTML = `<span style="color:#38bdf8;">☁️ ${daSalvare.length} disegni salvati permanentemente per ${P.ticker} (${P.tf})!</span>`;
+  } catch (err) {
+    $("tv-hint").innerHTML = `<span style="color:#ef4444;">❌ Errore salvataggio disegni: ${err.message}</span>`;
+  } finally {
+    btnD.disabled = false;
+    updOut();
+  }
+}
+
 
 async function salvaDisegniSuGitHub() {
   const alertable = ST.drawn.filter((d) => ["horizontal", "vertical", "trendline", "rect", "rr_tool", "zscore_line"].includes(d.type));
@@ -5538,6 +5609,7 @@ async function salvaDisegniSuGitHub() {
 
 document.querySelectorAll("#tv-tb button[data-m]").forEach((b) => b.addEventListener("click", () => setM(b.dataset.m === ST.mode && b.dataset.m !== "cursor" ? "cursor" : b.dataset.m)));
 if ($("tv-save-gh")) $("tv-save-gh").addEventListener("click", salvaDisegniSuGitHub);
+if ($("tv-save-draw")) $("tv-save-draw").addEventListener("click", salvaTuttiDisegniSuGitHub);
 
 function bootTVPro() {
   $("chk-vol").checked = Boolean(P.showVol);
