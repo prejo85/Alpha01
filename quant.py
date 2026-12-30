@@ -4570,16 +4570,21 @@ if scelta_modulo == "🧪 TradingView Pro":
     cloud_lines_js = []
     cloud_z_js = []
     for k_gv, cfg_gv in db_geo_view.items():
-        if isinstance(cfg_gv, dict) and cfg_gv.get("Ticker") == tv_ticker and cfg_gv.get("Stato") == "ATTIVO":
-            tg_v = cfg_gv.get("Tipo_Geometria")
-            if tg_v == "horizontal":
-                hlines_auto.append({"price": round(float(cfg_gv["y0"]), dec_tv), "color": "#22c55e", "title": "🔔 ALERT", "style": 0, "cat": "alert"})
-            elif tg_v == "line":
-                cloud_lines_js.append({"t1": str(cfg_gv["x0"])[:10], "p1": float(cfg_gv["y0"]), "t2": str(cfg_gv["x1"])[:10], "p2": float(cfg_gv["y1"]), "title": "🔔"})
-            elif tg_v == "vertical":
-                markers_js.append({"time": str(cfg_gv["x0"])[:10], "position": "aboveBar", "color": "#c084fc", "shape": "circle", "text": "⏳ TIME"})
-            elif tg_v == "zscore":
-                cloud_z_js.append(round(float(cfg_gv["y0"]), 2))
+        if isinstance(cfg_gv, dict) and cfg_gv.get("Ticker") == tv_ticker:
+            stato_al = str(cfg_gv.get("Stato", "")).upper()
+            if stato_al in ("ATTIVO", "SCATTATO", "TRIGGERED", "ESEGUITO"):
+                is_triggered = stato_al != "ATTIVO"
+                col_al = "#f59e0b" if is_triggered else "#22c55e"
+                lbl_al = "✅ SCATTATO" if is_triggered else "🔔 ALERT"
+                tg_v = cfg_gv.get("Tipo_Geometria")
+                if tg_v == "horizontal":
+                    hlines_auto.append({"price": round(float(cfg_gv["y0"]), dec_tv), "color": col_al, "title": lbl_al, "style": 2 if is_triggered else 0, "cat": "alert"})
+                elif tg_v == "line":
+                    cloud_lines_js.append({"t1": str(cfg_gv["x0"])[:10], "p1": float(cfg_gv["y0"]), "t2": str(cfg_gv["x1"])[:10], "p2": float(cfg_gv["y1"]), "title": lbl_al, "color": col_al})
+                elif tg_v == "vertical":
+                    markers_js.append({"time": str(cfg_gv["x0"])[:10], "position": "aboveBar", "color": col_al, "shape": "circle", "text": "⏳ TIME"})
+                elif tg_v == "zscore":
+                    cloud_z_js.append(round(float(cfg_gv["y0"]), 2))
 
     mappa_barre_per = {"5d": 150, "1mo": 30, "60d": 60, "3mo": 65, "6mo": 126, "1y": 252, "2y": 504, "5y": 1260, "max": 999999}
     n_barre_init = mappa_barre_per.get(tv_per, 252)
@@ -4635,8 +4640,7 @@ if scelta_modulo == "🧪 TradingView Pro":
   </script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { background: #090b11; color: #e2e8f0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 13px; }
-    .tb-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; background: #111622; padding: 7px 10px; border: 1px solid #1e293b; border-radius: 10px; margin-bottom: 6px; }
+    body { background: #090b11; color: #e2e8f0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 13px; padding-bottom: 30px; }    .tb-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; background: #111622; padding: 7px 10px; border: 1px solid #1e293b; border-radius: 10px; margin-bottom: 6px; }
     .tb-lbl { font-size: 11px; font-weight: 700; color: #38bdf8; text-transform: uppercase; letter-spacing: 0.4px; margin-right: 6px; min-width: 85px; }
     .tb-lbl.osc { color: #c084fc; }
     .btn { background: #1e293b; color: #e2e8f0; border: 1px solid #334155; padding: 5px 9px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600; }
@@ -4651,9 +4655,9 @@ if scelta_modulo == "🧪 TradingView Pro":
     label.chk:hover { border-color: #38bdf8; color: #fff; }
     #tv-leg { background: #0f172a; padding: 7px 10px; border-radius: 6px; border: 1px solid #1e293b; margin-bottom: 6px; font-size: 12px; line-height: 1.5; }
     #tv-wrap { border: 1px solid #1e293b; border-radius: 10px; overflow: hidden; background: #131722; }
-    #tv-main { position: relative; width: 100%; height: 480px; }
+    #tv-main { position: relative; width: 100%; height: 500px; }
     #tv-vp-cv { position: absolute; top: 0; left: 0; pointer-events: none; z-index: 4; }
-    .sub-wrap { position: relative; width: 100%; height: 140px; border-top: 1px solid #1e293b; }
+    .sub-wrap { position: relative; width: 100%; height: 150px; border-top: 1px solid #1e293b; }
     .sub-lbl { position: absolute; top: 6px; left: 10px; z-index: 10; background: rgba(15, 23, 42, 0.85); padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 700; pointer-events: none; border: 1px solid rgba(148,163,184,0.2); }
     #tv-hint { margin-top: 6px; color: #fbbf24; font-weight: 600; min-height: 18px; font-size: 12px; }
     .out-box { margin-top: 8px; background: #111622; border: 1px solid #1e293b; border-radius: 10px; padding: 10px; }
@@ -4878,7 +4882,7 @@ function renderTV(keepRange) {
   const lCfg = (c, w = 1.6, st = 0, title = "") => ({ color: c, lineWidth: w, lineStyle: st, title: title, lastValueVisible: Boolean(title), priceLineVisible: false, crosshairMarkerVisible: false });
 
   const elM = $("tv-main");
-  const main = LightweightCharts.createChart(elM, mkOpts(elM, 480, P.logScale));
+  const main = LightweightCharts.createChart(elM, mkOpts(elM, 500, P.logScale));
   const candle = main.addCandlestickSeries({
     upColor: "#089981", downColor: "#f23645", wickUpColor: "#089981", wickDownColor: "#f23645",
     borderVisible: false, priceFormat: { type: "price", precision: dp, minMove: Math.pow(10, -dp) }
@@ -5033,7 +5037,7 @@ function renderTV(keepRange) {
     const wrap = document.createElement("div"); wrap.className = "sub-wrap";
     const lbl = document.createElement("div"); lbl.className = "sub-lbl"; lbl.style.color = "#22c55e"; wrap.appendChild(lbl);
     subBox.appendChild(wrap);
-    const ch = LightweightCharts.createChart(wrap, mkOpts(wrap, 140, false));
+    const ch = LightweightCharts.createChart(wrap, mkOpts(wrap, 150, false));
     const s1 = ch.addLineSeries(lCfg("#22c55e", 1.8, 0, "RS"));
     const s2 = ch.addLineSeries(lCfg("#f59e0b", 1.3, 2, "EMA20 RS"));
     s1.createPriceLine({ price: 100, color: "rgba(148, 163, 184, 0.45)", lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: "100" });
@@ -5639,7 +5643,10 @@ if (typeof LightweightCharts !== "undefined") bootTVPro();
 """
 
     import streamlit.components.v1 as components
-    components.html(html_tv_1 + html_tv_2 + html_tv_3, height=920, scrolling=False)
+    n_osc_attivi = 2  # RS e RSI attivi di default
+    altezza_iframe = 760 + (155 * n_osc_attivi)
+    components.html(html_tv_1 + html_tv_2 + html_tv_3, height=altezza_iframe, scrolling=True)
+
     
     # ==========================================================================
     # MODULO: TRADINGVIEW PRO — CALCOLATORE FINECOX OMS (BLOCCO 6/9)
@@ -5713,12 +5720,15 @@ if (typeof LightweightCharts !== "undefined") bootTVPro();
         righe_alert_tv = []
         chiavi_alert_tv = []
         for k_al, v_al in db_geo_view.items():
-            if isinstance(v_al, dict) and v_al.get("Stato") == "ATTIVO":
+            if isinstance(v_al, dict) and str(v_al.get("Stato", "")).upper() in ("ATTIVO", "SCATTATO", "TRIGGERED", "ESEGUITO"):
                 chiavi_alert_tv.append(k_al)
+                stato_str = str(v_al.get("Stato", "ATTIVO")).upper()
+                badge_stato = "🟢 ATTIVO" if stato_str == "ATTIVO" else "✅ SCATTATO"
                 t_g_str = str(v_al.get("Tipo_Geometria", "")).upper()
                 rif_str = str(v_al.get("x0", ""))[:10] if t_g_str == "VERTICAL" else f"{float(v_al.get('y0', 0.0)):.{dec_tv}f}"
                 righe_alert_tv.append({
                     "ID": k_al,
+                    "Stato": badge_stato,
                     "Ticker": v_al.get("Ticker"),
                     "Timeframe": v_al.get("Timeframe_Label"),
                     "Tipo": t_g_str,
@@ -5726,6 +5736,7 @@ if (typeof LightweightCharts !== "undefined") bootTVPro();
                     "Regola": v_al.get("Regola", ""),
                     "Corpo %": f"{int(v_al.get('Soglia_Corpo_Pct', 0))}%"
                 })
+
         if righe_alert_tv:
             st.markdown("##### 📋 Registro Alert Attivi sul Cloud (Prezzo, Tempo & Indicatori)")
             st.dataframe(pd.DataFrame(righe_alert_tv), use_container_width=True, hide_index=True)
