@@ -637,5 +637,18 @@
     "Regola": "Rottura Livello Orizzontale (284.44)",
     "Soglia_Corpo_Pct": 80,
     "Stato": "ATTIVO"
+  },
+  "CPR.MI_1d_horizontal_49": {
+    "Ticker": "CPR.MI",
+    "Timeframe_Label": "Giornaliero (1D)",
+    "Timeframe": "1d",
+    "Tipo_Geometria": "horizontal",
+    "x0": "2026-10-30",
+    "x1": "2026-12-30",
+    "y0": 6.9078,
+    "y1": 6.9078,
+    "Regola": "Rottura Livello Orizzontale (6.9078)",
+    "Soglia_Corpo_Pct": 80,
+    "Stato": "ATTIVO"
   }
 }
