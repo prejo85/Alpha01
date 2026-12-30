@@ -4612,7 +4612,8 @@ if scelta_modulo == "🧪 TradingView Pro":
     # ==========================================================================
     # MODULO: TRADINGVIEW PRO — HTML & TOOLBAR (BLOCCO 3/6)
     # ==========================================================================
-    html_tv_1 = """<!DOCTYPE html>
+
+      html_tv_1 = """<!DOCTYPE html>
 <html lang="it">
 <head>
   <meta charset="utf-8">
@@ -4629,16 +4630,16 @@ if scelta_modulo == "🧪 TradingView Pro":
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { background: #090b11; color: #e2e8f0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 13px; }
     .tb-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; background: #111622; padding: 7px 10px; border: 1px solid #1e293b; border-radius: 10px; margin-bottom: 6px; }
-    .tb-lbl { font-size: 11px; font-weight: 700; color: #38bdf8; text-transform: uppercase; letter-spacing: 0.4px; margin-right: 6px; min-width: 95px; }
+    .tb-lbl { font-size: 11px; font-weight: 700; color: #38bdf8; text-transform: uppercase; letter-spacing: 0.4px; margin-right: 6px; min-width: 85px; }
     .tb-lbl.osc { color: #c084fc; }
-    .btn { background: #1e293b; color: #e2e8f0; border: 1px solid #334155; padding: 5px 10px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600; }
+    .btn { background: #1e293b; color: #e2e8f0; border: 1px solid #334155; padding: 5px 9px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600; }
     .btn:hover { border-color: #38bdf8; color: #fff; }
     .btn.on { background: rgba(56, 189, 248, 0.22); border-color: #38bdf8; color: #38bdf8; }
     .btn.rr.on { background: rgba(34, 197, 94, 0.22); border-color: #22c55e; color: #22c55e; }
     .btn.del.on { background: rgba(239, 68, 68, 0.22); border-color: #ef4444; color: #ef4444; }
     .btn.save-gh { background: #16a34a; border-color: #22c55e; color: #fff; font-weight: 700; }
     .btn.save-gh:hover { background: #15803d; }
-    .sep { width: 1px; height: 18px; background: #334155; margin: 0 3px; }
+    .sep { width: 1px; height: 18px; background: #334155; margin: 0 2px; }
     label.chk { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; font-size: 12px; color: #cbd5e1; user-select: none; padding: 3px 7px; background: rgba(30, 41, 59, 0.55); border: 1px solid rgba(51, 65, 85, 0.6); border-radius: 6px; }
     label.chk:hover { border-color: #38bdf8; color: #fff; }
     #tv-leg { background: #0f172a; padding: 7px 10px; border-radius: 6px; border: 1px solid #1e293b; margin-bottom: 6px; font-size: 12px; line-height: 1.5; }
@@ -4655,20 +4656,23 @@ if scelta_modulo == "🧪 TradingView Pro":
   </style>
 </head>
 <body>
-  <!-- RIGA 1: STRUMENTI DI DISEGNO & SALVATAGGIO DIRETTO -->
+  <!-- RIGA 1: STRUMENTI DI DISEGNO AVANZATI -->
   <div class="tb-row" id="tv-tb">
     <span class="tb-lbl">✏️ Disegno:</span>
     <button type="button" class="btn on" data-m="cursor">🖱️ Cursore</button>
-    <button type="button" class="btn" data-m="h">➖ Orizzontale (1 Clic)</button>
-    <button type="button" class="btn" data-m="t">📐 Trendline (2 Clic)</button>
-    <button type="button" class="btn" data-m="v">⏳ Verticale Tempo (1 Clic)</button>
-    <button type="button" class="btn" data-m="rect">⬜ Rettangolo (2 Clic)</button>
-    <button type="button" class="btn" data-m="fib">🌀 Fibonacci (2 Clic)</button>
-    <button type="button" class="btn rr" data-m="rr">🎯 Posizione R:R + Size (2 Clic)</button>
+    <button type="button" class="btn" data-m="h">➖ Orizz.</button>
+    <button type="button" class="btn" data-m="t">📐 Trendline</button>
+    <button type="button" class="btn" data-m="channel">🛤️ Canale (3 Clic)</button>
+    <button type="button" class="btn" data-m="v">⏳ Verticale</button>
+    <button type="button" class="btn" data-m="rect">⬜ Rettangolo</button>
+    <button type="button" class="btn" data-m="fib">🌀 Fibo</button>
+    <button type="button" class="btn" data-m="avwap">⚓ VWAP Ancorato</button>
+    <button type="button" class="btn" data-m="vp_range">📊 VP Intervallo</button>
+    <button type="button" class="btn" data-m="measure">📏 Righello</button>
+    <button type="button" class="btn rr" data-m="rr">🎯 Pos. R:R</button>
     <button type="button" class="btn del" data-m="del">🗑️ Elimina</button>
     <div class="sep"></div>
-    <label class="chk"><input type="checkbox" id="tv-mag" checked> 🧲 Calamita OHLC</label>
-    <div class="sep"></div>
+    <label class="chk"><input type="checkbox" id="tv-mag" checked> 🧲 Calamita</label>
     <select id="tv-maru" class="btn" style="padding:4px 6px;">
       <option value="80">Corpo ≥ 80%</option>
       <option value="98">Marubozu 100%</option>
@@ -4677,7 +4681,7 @@ if scelta_modulo == "🧪 TradingView Pro":
     <button type="button" class="btn save-gh" id="tv-save-gh">💾 Salva Alert su GitHub (0)</button>
   </div>
 
-  <!-- RIGA 2: SOLO INDICATORI SUL GRAFICO -->
+  <!-- RIGA 2: INDICATORI SUL GRAFICO -->
   <div class="tb-row" id="tv-ind-bar">
     <span class="tb-lbl">📊 Indicatori:</span>
     <label class="chk"><input type="checkbox" id="chk-vol"> Volumi</label>
@@ -4694,7 +4698,7 @@ if scelta_modulo == "🧪 TradingView Pro":
     <label class="chk"><input type="checkbox" id="chk-smc"> 📐 SMC (CHoCH+Fib)</label>
   </div>
 
-  <!-- RIGA 3 (A CAPO): SOLO OSCILLATORI INFERIORI -->
+  <!-- RIGA 3: OSCILLATORI INFERIORI -->
   <div class="tb-row" id="tv-osc-bar">
     <span class="tb-lbl osc">📉 Oscillatori:</span>
     <label class="chk"><input type="checkbox" id="chk-rs"> Forza Relativa (RS)</label>
@@ -4717,7 +4721,7 @@ const P = __TV_PAYLOAD__;
     # MODULO: TRADINGVIEW PRO — MOTORE JS CANDELE & LIVELLI (BLOCCO 4/6)
     # ==========================================================================
     html_tv_2 = """
-const ST = { mode: "cursor", p1: null, drawn: new Array(), panes: new Array(), vpSegs: new Array(), vpRaf: 0 };
+const ST = { mode: "cursor", p1: null, p2: null, drawn: new Array(), panes: new Array(), vpSegs: new Array(), rangeVPSegs: new Array(), vpRaf: 0 };
 const $ = (id) => document.getElementById(id);
 const lastBar = P.bars.length ? P.bars[P.bars.length - 1] : new Array(0, 0, 0, 0, 0, 0);
 const dp = lastBar[4] < 10 ? 4 : 2;
@@ -4765,6 +4769,47 @@ function zscore(close, n) {
     z[i] = (close[i] - teor) / std;
   }
   return z;
+}
+
+function calcRangeVP(bars, iStart, iEnd, numBins = 45) {
+  const a = Math.max(0, Math.min(iStart, iEnd));
+  const z = Math.min(bars.length - 1, Math.max(iStart, iEnd));
+  if (z <= a) return null;
+  let rMin = Infinity, rMax = -Infinity;
+  for (let i = a; i <= z; i++) {
+    if (bars[i][3] < rMin) rMin = bars[i][3];
+    if (bars[i][2] > rMax) rMax = bars[i][2];
+  }
+  if (!Number.isFinite(rMin) || rMax <= rMin) return null;
+  const rowH = Math.max((rMax - rMin) / numBins, 1e-9);
+  const vols = new Array(numBins).fill(0);
+  let totVol = 0;
+  for (let i = a; i <= z; i++) {
+    const lo = bars[i][3], hi = bars[i][2], v = bars[i][5] || 1;
+    totVol += v;
+    const b0 = Math.max(0, Math.floor((lo - rMin) / rowH));
+    const b1 = Math.min(numBins - 1, Math.floor((hi - rMin) / rowH));
+    const span = Math.max(1, b1 - b0 + 1);
+    for (let k = b0; k <= b1; k++) vols[k] += v / span;
+  }
+  let pocK = 0, maxVol = -1;
+  for (let k = 0; k < numBins; k++) {
+    if (vols[k] > maxVol) { maxVol = vols[k]; pocK = k; }
+  }
+  let curV = vols[pocK], targetV = totVol * 0.70, loK = pocK, hiK = pocK;
+  while (curV < targetV && (loK > 0 || hiK < numBins - 1)) {
+    const vDn = loK > 0 ? vols[loK - 1] : -1;
+    const vUp = hiK < numBins - 1 ? vols[hiK + 1] : -1;
+    if (vDn < 0 && vUp < 0) break;
+    if (vDn >= vUp) { loK--; curV += vDn; } else { hiK++; curV += vUp; }
+  }
+  const rows = vols.map((v, k) => ({ p0: rMin + k * rowH, p1: rMin + (k + 1) * rowH, v, inVA: k >= loK && k <= hiK }));
+  return {
+    i0: a, i1: z, rows, maxVol,
+    poc: Number((rMin + (pocK + 0.5) * rowH).toFixed(dp)),
+    vah: Number((rMin + (hiK + 1) * rowH).toFixed(dp)),
+    val: Number((rMin + loK * rowH).toFixed(dp))
+  };
 }
 
 function buildTripleVP(bars) {
@@ -4871,7 +4916,8 @@ function renderTV(keepRange) {
   });
 
   ST.vpSegs = $("chk-poc").checked ? buildTripleVP(bars) : new Array();
-  
+  ST.rangeVPSegs = new Array();
+
   ST.svLegs = $("chk-swvp").checked ? (P.svLegs || new Array()) : new Array();
   ST.svLegs.forEach((g) => {
     if (g.t0 !== g.t1) {
@@ -4887,31 +4933,68 @@ function renderTV(keepRange) {
     }
   });
 
-
   const mks = new Array(...(P.markers || new Array()), ...($("chk-swings").checked ? (P.swingMarkers || new Array()) : new Array()));
- 
-  const drawLine = (t1, p1, t2, p2, col, title = "") => {
+
+  const drawLine = (t1, p1, t2, p2, col, title = "", style = 0, extendRight = true) => {
     const i1 = tMap.get(t1), i2 = tMap.get(t2);
     if (i1 !== undefined && i2 !== undefined && i1 !== i2) {
-      const s = main.addLineSeries({ color: col, lineWidth: 2, lastValueVisible: Boolean(title), title, priceLineVisible: false, crosshairMarkerVisible: false });
+      const s = main.addLineSeries({ color: col, lineWidth: 2, lineStyle: style, lastValueVisible: Boolean(title), title, priceLineVisible: false, crosshairMarkerVisible: false });
       const pts = new Array({ time: times[i1], value: p1 }, { time: times[i2], value: p2 });
-      if (N - 1 > i2) pts.push({ time: times[N - 1], value: p1 + ((p2 - p1) / (i2 - i1)) * (N - 1 - i1) });
+      if (extendRight && N - 1 > i2) pts.push({ time: times[N - 1], value: p1 + ((p2 - p1) / (i2 - i1)) * (N - 1 - i1) });
       s.setData(pts);
     }
   };
   (P.tlines || []).forEach((tl) => drawLine(tl.t1, tl.p1, tl.t2, tl.p2, "#22c55e", tl.title));
-
 """
+
 
     # ==========================================================================
     # MODULO: TRADINGVIEW PRO — DISEGNO & OSCILLATORI JS (BLOCCO 5/6)
     # ==========================================================================
     html_tv_3 = """
   ST.drawn.forEach((d) => {
-    if (d.type === "horizontal") candle.createPriceLine({ price: d.y0, color: "#06b6d4", lineWidth: 2, axisLabelVisible: true, title: "🔔" });
-    else if (d.type === "vertical") mks.push({ time: d.x0, position: "aboveBar", color: "#c084fc", shape: "circle", text: "⏳ " + String(d.x0).slice(0, 10) });
-    else if (d.type === "trendline") drawLine(d.x0, d.y0, d.x1, d.y1, "#d946ef", "🔔");
-    else if (d.type === "rect") {
+    if (d.type === "horizontal") {
+      candle.createPriceLine({ price: d.y0, color: "#06b6d4", lineWidth: 2, axisLabelVisible: true, title: "🔔" });
+    } else if (d.type === "vertical") {
+      mks.push({ time: d.x0, position: "aboveBar", color: "#c084fc", shape: "circle", text: "⏳ " + String(d.x0).slice(0, 10) });
+    } else if (d.type === "trendline") {
+      drawLine(d.x0, d.y0, d.x1, d.y1, "#d946ef", "🔔", 0, true);
+    } else if (d.type === "channel") {
+      const i0 = tMap.get(d.x0), i1 = tMap.get(d.x1);
+      if (i0 !== undefined && i1 !== undefined && i0 !== i1) {
+        const slope = (d.y1 - d.y0) / (i1 - i0);
+        const offset = d.offset;
+        drawLine(d.x0, d.y0, d.x1, d.y1, "#38bdf8", "CH 1", 0, true);
+        drawLine(d.x0, d.y0 + offset, d.x1, d.y1 + offset, "#38bdf8", "CH 2", 0, true);
+        drawLine(d.x0, d.y0 + offset * 0.5, d.x1, d.y1 + offset * 0.5, "#94a3b8", "", 2, true);
+      }
+    } else if (d.type === "avwap") {
+      const i0 = tMap.get(d.x0);
+      if (i0 !== undefined) {
+        let cumPV = 0, cumV = 0;
+        const ptsAv = [];
+        for (let k = i0; k < N; k++) {
+          const tp = (bars[k][2] + bars[k][3] + bars[k][4]) / 3.0;
+          const v = bars[k][5] > 0 ? bars[k][5] : 1;
+          cumPV += tp * v;
+          cumV += v;
+          ptsAv.push({ time: times[k], value: Number((cumPV / cumV).toFixed(dp + 2)) });
+        }
+        main.addLineSeries({ color: "#fbbf24", lineWidth: 2.2, lineStyle: 0, title: "⚓ AVWAP", lastValueVisible: true, priceLineVisible: false, crosshairMarkerVisible: false }).setData(ptsAv);
+        mks.push({ time: d.x0, position: "belowBar", color: "#fbbf24", shape: "arrowUp", text: "⚓ AVWAP" });
+      }
+    } else if (d.type === "vp_range") {
+      const vpObj = calcRangeVP(bars, d.i0, d.i1, 45);
+      if (vpObj) {
+        ST.rangeVPSegs.push(vpObj);
+        candle.createPriceLine({ price: vpObj.poc, color: "#f97316", lineWidth: 2, lineStyle: 0, axisLabelVisible: true, title: "📊 Range POC" });
+        candle.createPriceLine({ price: vpObj.vah, color: "#38bdf8", lineWidth: 1.2, lineStyle: 2, axisLabelVisible: true, title: "VAH" });
+        candle.createPriceLine({ price: vpObj.val, color: "#38bdf8", lineWidth: 1.2, lineStyle: 2, axisLabelVisible: true, title: "VAL" });
+      }
+    } else if (d.type === "measure") {
+      drawLine(d.x0, d.y0, d.x1, d.y1, "#facc15", "", 2, false);
+      mks.push({ time: d.x1, position: d.y1 >= d.y0 ? "aboveBar" : "belowBar", color: "#facc15", shape: "circle", text: d.badge });
+    } else if (d.type === "rect") {
       candle.createPriceLine({ price: Math.max(d.y0, d.y1), color: "#facc15", lineWidth: 1.6, lineStyle: 2, axisLabelVisible: true, title: "ZONA TOP" });
       candle.createPriceLine({ price: Math.min(d.y0, d.y1), color: "#facc15", lineWidth: 1.6, lineStyle: 2, axisLabelVisible: true, title: "ZONA BOT" });
     } else if (d.type === "fibo") {
@@ -4925,7 +5008,11 @@ function renderTV(keepRange) {
       candle.createPriceLine({ price: d.tp, color: "#22c55e", lineWidth: 2, axisLabelVisible: true, title: `🎯 TP (1:${P.rrMult})` });
     }
   });
+
   if (ST.p1) candle.createPriceLine({ price: ST.p1.y, color: "#facc15", lineWidth: 1, lineStyle: 3, axisLabelVisible: true, title: "1° Punto" });
+  if (ST.p1 && ST.p2 && ST.mode === "channel") {
+    drawLine(ST.p1.x, ST.p1.y, ST.p2.x, ST.p2.y, "#38bdf8", "Base Canale", 2, true);
+  }
 
   mks.sort((a, b) => (a.time < b.time ? -1 : a.time > b.time ? 1 : 0));
   candle.setMarkers(mks);
@@ -4958,7 +5045,6 @@ function renderTV(keepRange) {
       s1.setData(toL(rsNormArr));
       s2.setData(toL(ema(rsNormArr, 20)));
     };
-
     renormalizeRS(P.nBarsInit >= N ? 0 : N - P.nBarsInit);
 
     const updRs = (i) => {
@@ -5069,7 +5155,8 @@ function renderTV(keepRange) {
 
     const hasTriple = ST.vpSegs && ST.vpSegs.length > 0;
     const hasSwVp = ST.svLegs && ST.svLegs.length > 0;
-    if (!hasTriple && !hasSwVp) return;
+    const hasRangeVp = ST.rangeVPSegs && ST.rangeVPSegs.length > 0;
+    if (!hasTriple && !hasSwVp && !hasRangeVp) return;
 
     const main = ST.panes[0].chart, candle = ST.panes[0].series, ts = main.timeScale();
     const plotR = w - 74, plotB = h - 26;
@@ -5078,7 +5165,6 @@ function renderTV(keepRange) {
     g.rect(0, 0, plotR, plotB);
     g.clip();
 
-    // 1. Triple Volume Profile (se attivo)
     if (hasTriple) {
       ST.vpSegs.forEach((seg) => {
         const x0 = ts.logicalToCoordinate(seg.i0), x1 = ts.logicalToCoordinate(seg.i1);
@@ -5093,7 +5179,6 @@ function renderTV(keepRange) {
       });
     }
 
-    // 2. Swing-to-Swing Volume Profile Inside-Leg (indipendente dal Triple VP)
     if (hasSwVp) {
       ST.svLegs.forEach((leg) => {
         if (!leg.vpRows || !leg.vpRows.length || !(leg.maxVol > 0)) return;
@@ -5105,6 +5190,24 @@ function renderTV(keepRange) {
           const ya = candle.priceToCoordinate(r.p1), yb = candle.priceToCoordinate(r.p0);
           if (ya === null || yb === null) return;
           g.fillRect(x0, ya, (r.v / leg.maxVol) * legW, Math.max(1.2, yb - ya - 0.5));
+        });
+      });
+    }
+
+    if (hasRangeVp) {
+      ST.rangeVPSegs.forEach((rvp) => {
+        const x0 = ts.logicalToCoordinate(rvp.i0), x1 = ts.logicalToCoordinate(rvp.i1);
+        if (x0 === null || x1 === null || x1 < 0 || x0 > plotR) return;
+        const spanW = Math.max(30, (x1 - x0) * 0.85);
+        g.strokeStyle = "rgba(249, 115, 22, 0.45)";
+        g.setLineDash([4, 4]);
+        g.strokeRect(x0, 2, x1 - x0, plotB - 4);
+        g.setLineDash([]);
+        rvp.rows.forEach((r) => {
+          const ya = candle.priceToCoordinate(r.p1), yb = candle.priceToCoordinate(r.p0);
+          if (ya === null || yb === null) return;
+          g.fillStyle = r.inVA ? "rgba(249, 115, 22, 0.42)" : "rgba(56, 189, 248, 0.16)";
+          g.fillRect(x0, ya, (r.v / rvp.maxVol) * spanW, Math.max(1.5, yb - ya - 0.5));
         });
       });
     }
@@ -5123,7 +5226,8 @@ function renderTV(keepRange) {
         c.priceToCoordinate(1),
         c.priceToCoordinate(1000),
         $("chk-poc").checked,
-        $("chk-swvp").checked
+        $("chk-swvp").checked,
+        ST.rangeVPSegs.length
       ].join("|");
       if (s2 !== vpSig) {
         vpSig = s2;
@@ -5177,14 +5281,14 @@ function renderTV(keepRange) {
       lockCross = false;
     });
   });
-
   main.subscribeClick((p) => {
     if (ST.mode === "cursor" || !p || !p.point) return;
     if (ST.mode === "del") { if (ST.drawn.length) { ST.drawn.pop(); updOut(); renderTV(true); } return; }
     let price = candle.coordinateToPrice(p.point.y);
     if (price == null || !Number.isFinite(price)) return;
-    const idx = p.time && tMap.has(p.time) ? tMap.get(p.time) : undefined;
-    if ($("tv-mag").checked && idx !== undefined) {
+    const idx = p.time && tMap.has(p.time) ? tMap.get(p.time) : (N - 1);
+
+    if ($("tv-mag").checked && idx !== undefined && ST.mode !== "measure") {
       const b = bars[idx], p2 = candle.coordinateToPrice(p.point.y + 18), tol = p2 == null ? 0 : Math.abs(p2 - price);
       let best = price, bd = tol;
       [b[1], b[2], b[3], b[4]].forEach((v) => { const d = Math.abs(v - price); if (d <= bd) { bd = d; best = v; } });
@@ -5199,14 +5303,63 @@ function renderTV(keepRange) {
     } else if (ST.mode === "v") {
       ST.drawn.push({ ticker: P.ticker, type: "vertical", x0: tStr.slice(0, 10), y0: price, Regola: `⏳ Scadenza Temporale (${tStr.slice(0, 10)})` });
       setM("cursor"); updOut(); renderTV(true);
+    } else if (ST.mode === "avwap") {
+      ST.drawn.push({ ticker: P.ticker, type: "avwap", x0: tStr, i0: idx, y0: price, Regola: `⚓ VWAP Ancorato dal ${tStr.slice(0, 10)}` });
+      setM("cursor"); updOut(); renderTV(true);
+    } else if (ST.mode === "channel") {
+      if (!ST.p1) {
+        ST.p1 = { x: tStr, y: price, i: idx };
+        $("tv-hint").textContent = `1° Punto fissato (${price}) — Clicca il 2° punto della trendline...`;
+        renderTV(true);
+      } else if (!ST.p2) {
+        if (ST.p1.i === idx) return;
+        ST.p2 = { x: tStr, y: price, i: idx };
+        $("tv-hint").textContent = "2° Punto fissato — Ora clicca un 3° punto per impostare la larghezza del canale...";
+        renderTV(true);
+      } else {
+        const a = ST.p1, b = ST.p2;
+        ST.p1 = null; ST.p2 = null;
+        const slope = (b.y - a.y) / (b.i - a.i);
+        const yOnLineAtClick = a.y + slope * (idx - a.i);
+        const offset = Number((price - yOnLineAtClick).toFixed(dp));
+        ST.drawn.push({
+          ticker: P.ticker, type: "channel", x0: a.x, y0: a.y, x1: b.x, y1: b.y, offset: offset,
+          Regola: `🛤️ Canale Parallelo (${a.y} -> ${b.y} | Ampiezza: ${offset > 0 ? "+" + offset : offset})`
+        });
+        setM("cursor"); updOut(); renderTV(true);
+      }
     } else {
-      if (!ST.p1) { ST.p1 = { x: tStr, y: price }; $("tv-hint").textContent = `1° Punto fissato a ${price} — Ora clicca il 2° punto...`; renderTV(true); }
-      else {
+      if (!ST.p1) {
+        ST.p1 = { x: tStr, y: price, i: idx };
+        $("tv-hint").textContent = `1° Punto fissato a ${price} — Ora clicca il 2° punto...`;
+        renderTV(true);
+      } else {
         const a = ST.p1; ST.p1 = null;
-        if (ST.mode === "t" && a.x !== tStr) ST.drawn.push({ ticker: P.ticker, type: "trendline", x0: a.x, y0: a.y, x1: tStr, y1: price, Regola: `Breakout Trendline (${a.y} -> ${price})` });
-        else if (ST.mode === "rect") ST.drawn.push({ ticker: P.ticker, type: "rect", x0: a.x, y0: a.y, x1: tStr, y1: price, Regola: `Breakout Rettangolo (${Math.min(a.y, price)} - ${Math.max(a.y, price)})` });
-        else if (ST.mode === "fib") ST.drawn.push({ ticker: P.ticker, type: "fibo", x0: a.x, y0: Math.min(a.y, price), x1: tStr, y1: Math.max(a.y, price), Regola: `Fibonacci (${Math.min(a.y, price)} - ${Math.max(a.y, price)})` });
-        else if (ST.mode === "rr" && a.y !== price) {
+        if (ST.mode === "t" && a.x !== tStr) {
+          ST.drawn.push({ ticker: P.ticker, type: "trendline", x0: a.x, y0: a.y, x1: tStr, y1: price, Regola: `Breakout Trendline (${a.y} -> ${price})` });
+        } else if (ST.mode === "rect") {
+          ST.drawn.push({ ticker: P.ticker, type: "rect", x0: a.x, y0: a.y, x1: tStr, y1: price, Regola: `Breakout Rettangolo (${Math.min(a.y, price)} - ${Math.max(a.y, price)})` });
+        } else if (ST.mode === "fib") {
+          ST.drawn.push({ ticker: P.ticker, type: "fibo", x0: a.x, y0: Math.min(a.y, price), x1: tStr, y1: Math.max(a.y, price), Regola: `Fibonacci (${Math.min(a.y, price)} - ${Math.max(a.y, price)})` });
+        } else if (ST.mode === "vp_range" && a.i !== idx) {
+          const vpCalc = calcRangeVP(bars, a.i, idx, 45);
+          if (vpCalc) {
+            ST.drawn.push({
+              ticker: P.ticker, type: "vp_range", x0: a.x, x1: tStr, i0: a.i, i1: idx, y0: vpCalc.poc,
+              Regola: `📊 VP Intervallo (${String(a.x).slice(0,10)} -> ${String(tStr).slice(0,10)}) | POC: ${vpCalc.poc}`
+            });
+          }
+        } else if (ST.mode === "measure") {
+          const diffP = price - a.y;
+          const pctP = a.y !== 0 ? ((diffP / a.y) * 100.0) : 0.0;
+          const nBars = Math.abs(idx - a.i);
+          const sign = diffP >= 0 ? "+" : "";
+          const badgeTxt = `📏 ${sign}${diffP.toFixed(dp)} (${sign}${pctP.toFixed(2)}%) | ${nBars} barre`;
+          ST.drawn.push({
+            ticker: P.ticker, type: "measure", x0: a.x, y0: a.y, x1: tStr, y1: price, badge: badgeTxt,
+            Regola: badgeTxt
+          });
+        } else if (ST.mode === "rr" && a.y !== price) {
           const tp = Number((a.y + (a.y - price) * P.rrMult).toFixed(dp));
           const pz = Number(((P.capitale * (P.rischioPct / 100)) / Math.abs(a.y - price)).toFixed(2));
           ST.drawn.push({ ticker: P.ticker, type: "rr_tool", x0: a.x, y0: a.y, x1: tStr, y1: price, tp, pezzi: pz, Regola: `Setup R:R Entry ${a.y} | SL ${price} | TP ${tp} (${pz} Pz)` });
@@ -5218,28 +5371,42 @@ function renderTV(keepRange) {
 }
 
 function setM(m) {
-  ST.mode = m; ST.p1 = null;
+  ST.mode = m; ST.p1 = null; ST.p2 = null;
   document.querySelectorAll("#tv-tb button[data-m]").forEach((b) => b.classList.toggle("on", b.dataset.m === m));
-  const h = { h: "Clicca sul grafico (o sullo Z-Score) per linea orizzontale...", v: "Clicca la data per linea verticale temporale...", t: "Clicca il 1° punto della trendline...", rect: "Clicca il 1° angolo del rettangolo...", fib: "Clicca il 1° estremo di Fibonacci...", rr: "Clicca il livello di ENTRY (poi lo Stop Loss)...", del: "Clicca sul grafico per rimuovere l'ultimo disegno..." };
+  const h = {
+    h: "Clicca sul grafico (o sullo Z-Score) per linea orizzontale...",
+    v: "Clicca la data per linea verticale temporale...",
+    t: "Clicca il 1° punto della trendline...",
+    channel: "1° Clic: inizio trendline base del canale...",
+    avwap: "Clicca sulla candela di ancoraggio (es. minimo o massimo chiave) per il VWAP...",
+    vp_range: "1° Clic: inizio intervallo per calcolare il Volume Profile...",
+    measure: "1° Clic: punto di partenza per misurare variazione % e barre...",
+    rect: "Clicca il 1° angolo del rettangolo...",
+    fib: "Clicca il 1° estremo di Fibonacci...",
+    rr: "Clicca il livello di ENTRY (poi lo Stop Loss)...",
+    del: "Clicca sul grafico per rimuovere l'ultimo disegno..."
+  };
   $("tv-hint").textContent = h[m] || "";
 }
 
 function updOut() {
   const box = $("tv-out-box"), tb = $("tv-tbl"), btn = $("tv-save-gh");
-  if (btn) btn.textContent = `💾 Salva Alert su GitHub (${ST.drawn.length})`;
+  const alertable = ST.drawn.filter((d) => ["horizontal", "vertical", "trendline", "rect", "rr_tool", "zscore_line"].includes(d.type));
+  if (btn) btn.textContent = `💾 Salva Alert su GitHub (${alertable.length})`;
   if (!ST.drawn.length) {
     if (box) box.style.display = "none";
     return;
   }
   if (box) box.style.display = "block";
   if (tb) {
-    tb.innerHTML = `<table><thead><tr><th>Strumento</th><th>Dettaglio Alert Pronto</th></tr></thead><tbody>${ST.drawn.map((d) => `<tr><td><b>${d.type.toUpperCase()}</b></td><td>${d.Regola}</td></tr>`).join("")}</tbody></table>`;
+    tb.innerHTML = `<table><thead><tr><th>Strumento</th><th>Dettaglio / Misura</th></tr></thead><tbody>${ST.drawn.map((d) => `<tr><td><b>${d.type.toUpperCase()}</b></td><td>${d.Regola}</td></tr>`).join("")}</tbody></table>`;
   }
 }
 
 async function salvaDisegniSuGitHub() {
-  if (!ST.drawn.length) {
-    $("tv-hint").textContent = "⚠️ Disegna prima una linea sul grafico o clicca un livello sullo Z-Score.";
+  const alertable = ST.drawn.filter((d) => ["horizontal", "vertical", "trendline", "rect", "rr_tool", "zscore_line"].includes(d.type));
+  if (!alertable.length) {
+    $("tv-hint").textContent = "⚠️ Nessun alert geometrico da salvare (Righello, AVWAP, Canale e VP Intervallo restano visibili sul grafico).";
     return;
   }
   if (!P.ghToken || !P.ghRepo) {
@@ -5274,7 +5441,7 @@ async function salvaDisegniSuGitHub() {
     const dEndStr = String(P.bars[P.bars.length - 1][0]).slice(0, 10);
     let aggiunti = 0;
 
-    ST.drawn.forEach((shp) => {
+    alertable.forEach((shp) => {
       const stT = shp.type;
       if (stT === "zscore_line") {
         const kId = `${P.ticker}_${P.tf}_zscore_${baseIdx + aggiunti}`;
@@ -5347,17 +5514,17 @@ async function salvaDisegniSuGitHub() {
     };
     if (sha) putBody.sha = sha;
 
-    const resPut = await fetch(`https://api.github.com/repos/${P.ghRepo}/contents/${P.ghPath}`, {
+    const resPut = await fetch('https://api.github.com/repos/${P.ghRepo}/contents/${P.ghPath}`, {
       method: "PUT", headers, body: JSON.stringify(putBody)
     });
 
     if (!resPut.ok) throw new Error(`HTTP ${resPut.status}`);
 
-    ST.drawn.forEach((d) => {
+    alertable.forEach((d) => {
       if (d.type === "horizontal") (P.hlines = P.hlines || []).push({ price: d.y0, color: "#22c55e", title: "🔔 ALERT", style: 0 });
       if (d.type === "zscore_line") (P.zlines = P.zlines || []).push(d.y0);
     });
-    ST.drawn = [];
+    ST.drawn = ST.drawn.filter((d) => !["horizontal", "vertical", "trendline", "rect", "rr_tool", "zscore_line"].includes(d.type));
     updOut();
     renderTV(true);
     $("tv-hint").innerHTML = `<span style="color:#22c55e;">✅ ${aggiunti} alert salvati istantaneamente su GitHub!</span>`;
@@ -5365,7 +5532,8 @@ async function salvaDisegniSuGitHub() {
     $("tv-hint").innerHTML = `<span style="color:#ef4444;">❌ Errore salvataggio GitHub: ${err.message}</span>`;
   } finally {
     btn.disabled = false;
-    btn.textContent = `💾 Salva Alert su GitHub (${ST.drawn.length})`;
+    const remAlert = ST.drawn.filter((d) => ["horizontal", "vertical", "trendline", "rect", "rr_tool", "zscore_line"].includes(d.type)).length;
+    btn.textContent = `💾 Salva Alert su GitHub (${remAlert})`;
   }
 }
 
