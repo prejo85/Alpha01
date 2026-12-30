@@ -4612,8 +4612,7 @@ if scelta_modulo == "🧪 TradingView Pro":
     # ==========================================================================
     # MODULO: TRADINGVIEW PRO — HTML & TOOLBAR (BLOCCO 3/6)
     # ==========================================================================
-
-      html_tv_1 = """<!DOCTYPE html>
+    html_tv_1 = """<!DOCTYPE html>
 <html lang="it">
 <head>
   <meta charset="utf-8">
