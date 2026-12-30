@@ -166,6 +166,19 @@ def esegui_vigilante():
                     scattato = True
                     dettaglio_esito = f"🔴 USCITA RIBASSISTA da Box ({y_bot:.2f}–{y_top:.2f}) | Close: <code>{c_now:.2f}</code>"
 
+            elif tipo == "zscore":
+                close_s = df["Close"].astype(float)
+                win_z = int(cfg.get("y1", 50))
+                liv_z = float(cfg.get("y0", 0.0))
+                if len(close_s) >= win_z + 2:
+                    ma_z = close_s.rolling(win_z).mean()
+                    sd_z = close_s.rolling(win_z).std().replace(0, 1e-6)
+                    z_s = (close_s - ma_z) / sd_z
+                    z_now, z_prev = float(z_s.iloc[-2]), float(z_s.iloc[-3])
+                    if (z_prev < liv_z <= z_now) or (z_prev > liv_z >= z_now):
+                        scattato = True
+                        dettaglio_esito = f"🌀 Z-Score ({win_z}) incrocia <b>{liv_z:+.2f}</b> (Attuale: <code>{z_now:+.2f}</code>)"
+
             elif tipo == "indicator":
                 close_s = df["Close"].astype(float)
                 if "EMA 200" in regola and len(close_s) >= 200:
