@@ -46,17 +46,33 @@ def invia_telegram(testo: str) -> bool:
         return False
 
 def invia_telegram_pdf(percorso_pdf: str, didascalia: str) -> bool:
-    if not BOT_TOKEN or not os.path.exists(percorso_pdf):
+    if not BOT_TOKEN:
+        print("❌ BOT_TOKEN mancante per invio PDF.")
+        return False
+    if not os.path.exists(percorso_pdf):
+        print(f"❌ File PDF non trovato: {percorso_pdf}")
+        invia_telegram(f"⚠️ Errore: il file PDF <code>{percorso_pdf}</code> non è stato generato.")
         return False
     url = f"https://api.telegram.org/bot{BOT_TOKEN}/sendDocument"
-    with open(percorso_pdf, "rb") as f_pdf:
-        res = requests.post(
-            url,
-            data={"chat_id": int(T_ID_RAW), "caption": didascalia[:1000], "parse_mode": "HTML"},
-            files={"document": (os.path.basename(percorso_pdf), f_pdf, "application/pdf")},
-            timeout=25
-        )
-    return res.status_code == 200
+    try:
+        with open(percorso_pdf, "rb") as f_pdf:
+            res = requests.post(
+                url,
+                data={"chat_id": int(T_ID_RAW), "caption": didascalia[:1000], "parse_mode": "HTML"},
+                files={"document": (os.path.basename(percorso_pdf), f_pdf, "application/pdf")},
+                timeout=30
+            )
+        if res.status_code == 200:
+            print("✅ PDF settimanale inviato con successo su Telegram!")
+            return True
+        print(f"❌ Errore API Telegram sendDocument ({res.status_code}): {res.text}")
+        invia_telegram(f"⚠️ Errore invio PDF Telegram ({res.status_code}): <code>{res.text[:200]}</code>")
+        return False
+    except Exception as ex:
+        print(f"❌ Eccezione invio PDF: {ex}")
+        invia_telegram(f"⚠️ Eccezione invio PDF: <code>{ex}</code>")
+        return False
+
 
 # ==============================================================================
 # MOTORE ENTROPIA DEI MERCATI (SHANNON + PERMUTATION ENTROPY)
@@ -188,7 +204,8 @@ def genera_pdf_settimanale(
     nome_file: str
 ):
     def _clean(t):
-        return str(t).replace("—", "-").replace("–", "-").replace("’", "'").replace("€", "EUR").encode("latin-1", "ignore").decode("latin-1")
+        s = str(t).replace("—", "-").replace("–", "-").replace("’", "'").replace("€", "EUR")
+        return s.encode("latin-1", "ignore").decode("latin-1").strip() or "-"
 
     pdf = FPDF()
     pdf.set_margins(left=12, top=12, right=12)
@@ -201,55 +218,55 @@ def genera_pdf_settimanale(
     pdf.set_text_color(255, 255, 255)
     pdf.set_font("Helvetica", "B", 13)
     pdf.set_x(pdf.l_margin)
-    pdf.multi_cell(w, 9, _clean("QUANTANALISYS PRO - PIANO D'AZIONE SETTIMANALE"), fill=True)
+    pdf.multi_cell(w, 9, _clean("QUANTANALISYS PRO - PIANO D'AZIONE SETTIMANALE"), fill=True, wrapmode="CHAR")
 
     pdf.set_text_color(80, 80, 80)
     pdf.set_font("Helvetica", "I", 9.5)
     pdf.set_x(pdf.l_margin)
-    pdf.multi_cell(w, 6, _clean(f"Report Sabato {pd.Timestamp.now().strftime('%d/%m/%Y')} | Regime: {stato_macro} (VIX: {vix_val:.1f})"))
+    pdf.multi_cell(w, 6, _clean(f"Report {pd.Timestamp.now().strftime('%d/%m/%Y')} | Regime: {stato_macro} (VIX: {vix_val:.1f})"), wrapmode="CHAR")
     pdf.ln(3)
 
     # 1. Regime Entropia & Leggibilità Mercati
     pdf.set_text_color(15, 23, 42)
     pdf.set_font("Helvetica", "B", 11)
     pdf.set_x(pdf.l_margin)
-    pdf.multi_cell(w, 7, _clean("1. ENTROPIA DEI MERCATI (SHANNON & PERMUTATION) - LEGGIBILITA' SETTIMANA"))
+    pdf.multi_cell(w, 7, _clean("1. ENTROPIA DEI MERCATI (SHANNON & PERMUTATION) - LEGGIBILITA' SETTIMANA"), wrapmode="CHAR")
     pdf.set_font("Helvetica", "", 9.2)
     for r_em in entropia_macro_pdf:
         pdf.set_x(pdf.l_margin)
-        pdf.multi_cell(w, 5, _clean(f"- {r_em}"))
+        pdf.multi_cell(w, 5, _clean(f"- {r_em}"), wrapmode="CHAR")
     pdf.set_font("Helvetica", "I", 9.2)
     pdf.set_x(pdf.l_margin)
-    pdf.multi_cell(w, 5, _clean(f"Sintesi Operativa: {consiglio_entropia_pdf}"))
+    pdf.multi_cell(w, 5, _clean(f"Sintesi Operativa: {consiglio_entropia_pdf}"), wrapmode="CHAR")
     pdf.ln(4)
 
-    # 2. Calendario Macro & Piano Giorno per Giorno
+    # 2. Calendario Macro
     pdf.set_font("Helvetica", "B", 11)
     pdf.set_x(pdf.l_margin)
-    pdf.multi_cell(w, 7, _clean("2. EVENTI MACRO 3 STELLE (FED, CPI, BCE) & GESTIONE RISCHIO SETTIMANA"))
+    pdf.multi_cell(w, 7, _clean("2. EVENTI MACRO 3 STELLE (FED, CPI, BCE) & GESTIONE RISCHIO SETTIMANA"), wrapmode="CHAR")
     pdf.set_font("Helvetica", "", 9.2)
     if eventi_macro:
         for ev in eventi_macro:
             pdf.set_x(pdf.l_margin)
-            pdf.multi_cell(w, 5, _clean(f"- [{ev['giorno']} {ev['ora']}] {ev['area']} - {ev['titolo']} (Prev: {ev['prev']} | Prec: {ev['prec']}) -> Evita nuovi ingressi 30 min prima del dato."))
+            pdf.multi_cell(w, 5, _clean(f"- [{ev['giorno']} {ev['ora']}] {ev['area']} - {ev['titolo']} (Prev: {ev['prev']} | Prec: {ev['prec']}) -> Evita nuovi ingressi 30 min prima del dato."), wrapmode="CHAR")
     else:
         pdf.set_x(pdf.l_margin)
-        pdf.multi_cell(w, 5, _clean("- Nessun evento macroeconomico a 3 Stelle rilevato per la settimana entrante: finestre operative regolari."))
+        pdf.multi_cell(w, 5, _clean("- Nessun evento macroeconomico a 3 Stelle rilevato per la settimana entrante: finestre operative regolari."), wrapmode="CHAR")
     pdf.ln(4)
 
     # 3. Top Setup trovati dal motore
     pdf.set_font("Helvetica", "B", 11)
     pdf.set_x(pdf.l_margin)
-    pdf.multi_cell(w, 7, _clean("3. TOP SETUP SELEZIONATI PER LUNEDI (FILTRATI DA EARNINGS, ENTROPIA & AI)"))
+    pdf.multi_cell(w, 7, _clean("3. TOP SETUP SELEZIONATI PER LUNEDI (FILTRATI DA EARNINGS, ENTROPIA & AI)"), wrapmode="CHAR")
     pdf.set_font("Helvetica", "", 9.2)
     for pan, lista_top in riepilogo_panieri.items():
         pdf.set_font("Helvetica", "B", 10)
         pdf.set_x(pdf.l_margin)
-        pdf.multi_cell(w, 6, _clean(f"[{pan}]"))
+        pdf.multi_cell(w, 6, _clean(f"[{pan}]"), wrapmode="CHAR")
         pdf.set_font("Helvetica", "", 9)
         if not lista_top:
             pdf.set_x(pdf.l_margin)
-            pdf.multi_cell(w, 5, _clean("  Nessun titolo supera i filtri AI/Score/Entropia questa settimana."))
+            pdf.multi_cell(w, 5, _clean("  Nessun titolo supera i filtri AI/Score/Entropia questa settimana."), wrapmode="CHAR")
         else:
             for c in lista_top:
                 azione = "Ingresso sopra massimo 20g (Breakout)" if "BREAKOUT" in c["setup"] else "Ingresso su conferma rimbalzo (Bottom/Mean-Reversion)"
@@ -258,7 +275,7 @@ def genera_pdf_settimanale(
                     f"Entry: {c['entry']} | SL: {c['sl']} | TP: {c['tp']} | Taglia: {c['pz']} Pz | Earnings: {c['earn']}"
                 )
                 pdf.set_x(pdf.l_margin)
-                pdf.multi_cell(w, 5, _clean(riga))
+                pdf.multi_cell(w, 5, _clean(riga), wrapmode="CHAR")
         pdf.ln(2)
 
     pdf.output(nome_file)
